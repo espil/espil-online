@@ -133,7 +133,7 @@
       }
     });
   }
-  function socialBundle() { load('social.js'); load('stall2.js'); load('tutorial.js'); load('panels.js'); }
+  function socialBundle() { load('social.js'); load('stall2.js'); load('panels.js'); }
   function storePair() { load('store.js'); load('store-page-link.js'); }
   /* PLACE SPACE branch (Han 2026-11-16, design 9-5): in a
      place-space child window (the boot shell's mark in this
@@ -166,7 +166,7 @@
   var arenaChild = !!(placeMark && placeMark.slug === 'arena');
   if (placeChild) {
     if (arenaChild) {
-      load('arena-space.js'); load('monsters.js'); load('arena.js'); load('panels.js'); load('cashshop.js');
+      load('monsters.js'); load('panels.js'); load('cashshop.js');
     } else {
       load('place-space.js'); load('panels.js'); load('story.js');
     }
@@ -177,14 +177,9 @@
     };
     return;
   }
-  /* The city-switch dive dispatches espil-dive-start on window;
-     the standard gate entry does not, so the tutorial also rides
-     the arrival bundle above - its own boot watcher only starts
-     the flow once the player has landed in the map. */
-  window.addEventListener('espil-dive-start', function () { load('tutorial.js'); });
   window.addEventListener('espil-guide', function (e) {
     var d = e && e.detail; if (!d) return;
-    if (d.type === 'arrival') { socialBundle(); load('monsters.js'); load('cashshop.js'); load('comm-portal.js'); load('arena.js'); load('story.js'); load('vehicles.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
+    if (d.type === 'arrival') { socialBundle(); load('monsters.js'); load('cashshop.js'); load('comm-portal.js'); load('story.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
     if (d.type === 'interior') { storePair(); load('panels.js'); }
   });
   window.addEventListener('espil-party-frame', socialBundle);
@@ -252,7 +247,7 @@
      interception must be resident before the Enter click. 600 ms,
      and each arm is a no-op once loaded. */
   setInterval(function () {
-    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('monsters.js'); load('cashshop.js'); load('comm-portal.js'); load('arena.js'); load('story.js'); load('vehicles.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
+    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('monsters.js'); load('cashshop.js'); load('comm-portal.js'); load('story.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
     if (window.__espilInside) storePair();
     var bp = document.getElementById('bldg-panel');
     if (bp && bp.getAttribute('aria-hidden') === 'false') load('store-page-link.js');
