@@ -495,54 +495,6 @@
     '}';
   document.head.appendChild(b5Style);
 
-  function b5Move(id) {
-    return function (e) {
-      e.preventDefault();
-      if (e.currentTarget.classList.contains('b5-off')) return;
-      try {
-        if (window.__espilSkills && window.__espilSkills.move) window.__espilSkills.move(id);
-        else sendKey(id === 'defense' ? 'r' : id,
-                     id === 'defense' ? 'KeyR' : 'Key' + id.toUpperCase());
-      } catch (err) {}
-    };
-  }
-  var b5Combat = null;
-  function b5BuildCombat() {
-    if (b5Combat || !document.body) return;
-    b5Combat = document.createElement('div');
-    b5Combat.id = 'espil-mmo-combat';
-    b5Combat.setAttribute('aria-label', 'Combat shortcuts');
-    /* Combat spec (Han 2026-11-26): the cluster carries the
-       ASDF patterns + Defense. The retired moves (punch / kick /
-       throw / dash / spin / wave / art as separate buttons) are
-       gone - A IS the punch pattern, S the kick, D Dash Strike,
-       F the weapon art; Quote Tool / Spinning Strike / Ranged
-       Wave are closed as independent skills. */
-    var defs = [
-      { move: 'a', icon: '👊', label: 'A' },
-      { move: 's', icon: '🦵', label: 'S' },
-      { move: 'd', icon: '💨', label: 'D' },
-      { move: 'f', icon: '⚔️', label: 'F' },
-      { move: 'defense', icon: '🛡️', label: 'DEFENSE' },
-      { fly: true, icon: '✈️', label: 'TELEPORT' }
-    ];
-    defs.forEach(function (d) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      if (d.move) { b.setAttribute('data-move', d.move); b.addEventListener('pointerdown', b5Move(d.move)); }
-      if (d.fly) {
-        b.setAttribute('data-fly', '1');
-        b.addEventListener('pointerdown', function (e) { e.preventDefault(); sendKey('b', 'KeyB'); });
-      }
-      b.setAttribute('aria-label', d.label);
-      b.innerHTML = '<span class="ci">' + d.icon + '</span><span class="cl">' + d.label + '</span>';
-      b5Combat.appendChild(b);
-    });
-    document.body.appendChild(b5Combat);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', b5BuildCombat);
-  else b5BuildCombat();
-
   var b5Menu4 = null;
   var b5MenuTimer = setInterval(function () {
     if (b5Menu4) { clearInterval(b5MenuTimer); return; }
@@ -556,10 +508,6 @@
       { id: 'bag', icon: '🎒', label: 'Bag', fn: function () { sendKey('i', 'KeyI'); } },
       { id: 'profile', icon: '👤', label: 'Profile', fn: function () {
           if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
-          else sendKey('p', 'KeyP');
-        } },
-      { id: 'loadout', icon: '⚔️', label: 'Loadout', fn: function () {
-          if (window.__espilGearWindow && window.__espilGearWindow.openProfile) window.__espilGearWindow.openProfile();
           else sendKey('p', 'KeyP');
         } },
       { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { sendKey('y', 'KeyY'); } }
@@ -576,20 +524,6 @@
     mp.parentNode.insertBefore(b5Menu4, mp.nextSibling);
     clearInterval(b5MenuTimer);
   }, 700);
-
-  /* store-interior sync: the attack trio goes disabled + inert
-     while the player is inside (item 5c) or the store page holds
-     the world; DEFENSE / TELEPORT keep their own indoor rules in
-     the monolith (fly summon already refuses indoors). */
-  setInterval(function () {
-    if (!b5Combat) return;
-    var off = false;
-    try { off = !!window.__espilInside || !!window.__espilStorePaused; } catch (e) {}
-    Array.prototype.forEach.call(b5Combat.children, function (b) {
-      var mv = b.getAttribute('data-move');
-      if (mv && mv !== 'defense') b.classList.toggle('b5-off', off);
-    });
-  }, 400);
 
   window.__espilMMOHudState = function () {
     var mw = document.getElementById('minimap-wrap');
@@ -1144,10 +1078,6 @@
     '<span class="h2-act">👾 <span class="h2-act-n">0</span></span>');
   score.setAttribute('aria-label', 'Score');
   var timefps = mk('div', 'espil-hud2-timefps', '<span class="h2-clock">--:--</span><span class="h2-fps">FPS -</span>');
-  var bars = mk('div', 'espil-hud2-bars',
-    '<div class="h2-hprow"><span class="h2-lv">Lv 1</span>' +
-    '<div class="h2-track hp"><i></i><span class="h2-hp-num">100/100</span></div></div>' +
-    '<div class="h2-track mp"><i></i></div>');
   var chars = mk('div', 'espil-hud2-chars');
   chars.setAttribute('aria-label', 'Nearby characters');
   var chatBtn = mk('button', 'espil-hud2-chat', '💬');
@@ -1353,9 +1283,6 @@
   var sheet = mk('div', 'espil-hud2-sheet');
   sheet.setAttribute('aria-hidden', 'true');
   var SHEET = [
-    { id: 'loadout', icon: '⚔️', label: 'Loadout', key: '1-4', fn: function () {
-        if (window.__espilGearWindow && window.__espilGearWindow.openProfile) window.__espilGearWindow.openProfile();
-        else sendKey('p', 'KeyP'); } },
     { id: 'items', icon: '🧰', label: 'Items', key: 'P', fn: function () {
         if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
         else sendKey('p', 'KeyP'); } },
@@ -1477,11 +1404,6 @@
      pointers only - under fine pointers none of this is built. */
   var BK_PAGES = [
     { id: 'index', title: 'Menu' },
-    { id: 'loadout', title: 'Loadout', panelId: 'inventory-panel', closeId: 'inv-close',
-      open: function () {
-        if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
-        else sendKey('i', 'KeyI');
-      } },
     { id: 'items', title: 'Items', panelId: 'character-panel', closeId: 'char-close',
       open: function () {
         if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
@@ -1573,9 +1495,7 @@
     var s = el('bk-status');
     if (!s) return;
     var leo = coin.querySelector('.h2-num');
-    var lv = bars.querySelector('.h2-lv');
-    s.textContent = (lv && lv.textContent ? lv.textContent + ' · ' : '') +
-      'Leo ' + (leo && leo.textContent ? leo.textContent : '');
+    s.textContent = 'Leo ' + (leo && leo.textContent ? leo.textContent : '');
   }
   function bkPaintMapStage() {
     var s = el('bk-map-stage');
@@ -1914,7 +1834,7 @@
     status.className = 'bk-status';
     idxWrap.appendChild(status);
     var rowMeta = {
-      loadout: SHEET[0], items: SHEET[1], bag: SHEET[2], map: SHEET[3], stall: SHEET[4],
+      items: SHEET[0], bag: SHEET[1], map: SHEET[2], stall: SHEET[3],
       friends: { icon: '👥', key: 'O' }, settings: { icon: '⚙️', key: '' }, portal: { icon: '💬', key: '' }
     };
     BK_PAGES.forEach(function (p, i) {
@@ -1941,7 +1861,7 @@
       '<button type="button" class="h2-sheet-row" id="bk-map-cycle">' +
       '<span class="si">🗺️</span><span>Change map size</span><span class="sk">M</span></button>' +
       '<p class="bk-map-note">Cycles the minimap through its three sizes, exactly as the M key does.</p>';
-    BK_PAGES[4].slot.appendChild(mapWrap);
+    BK_PAGES[3].slot.appendChild(mapWrap);
     mapWrap.querySelector('#bk-map-cycle').addEventListener('click', function () {
       sendKey('m', 'KeyM');
       setTimeout(bkPaintMapStage, 60);
@@ -1997,225 +1917,15 @@
     actions.appendChild(b);
     actBtns[key] = b;
   }
-  addAction('atk', { 'data-atk': '1' }, '⚔️', 'ATK', fireSurface('map-attack'));
   addAction('use', {}, '✋', 'USE', fireSurface('map-interact'), 'h2-util');
   addAction('jump', {}, '⬆️', 'JUMP', fireSurface('map-jump'), 'h2-util');
   addAction('fly', { 'data-fly': '1' }, '✈️', '', function (e) { e.preventDefault(); sendKey('b', 'KeyB'); });
   actBtns.fly.setAttribute('aria-label', 'TELEPORT');
 
-  /* ---- quick slots (Han 2026-11-11) ------------------------------
-     Four slots, each holding one of the game's five patterns
-     (combat spec 2026-11-26: ASDF + Defense). Tap fires through
-     the exact desktop path (__espilSkills.move === doMove); a
-     long press (>=480ms, near-stationary) opens the
-     assign sheet instead, and tapping an EMPTY slot opens it too.
-     Assignment persists with the skill state: the companion record
-     espil_quickslots_v1, mirrored into __espilSkills.state.qs so
-     it also rides the espil_skills_v1 record whenever the
-     monolith saves skills after the HUD has set it (the loader
-     there picks named fields only, so the HUD reads the raw
-     record back as its fallback). Cooldowns paint from the game's
-     own cooldown map (__espilCombatState().cd, seconds left); the
-     sweep fraction divides by the pattern def's own cooldown. */
-  var QS_KEY = 'espil_quickslots_v1';
-  var QS_MOVES = {
-    a:       { name: 'Punch (A pattern)', icon: '👊', cd: 0.45, key: 'A' },
-    s:       { name: 'Kick (S pattern)',  icon: '🦵', cd: 0.65, key: 'S' },
-    d:       { name: 'Dash Strike',     icon: '💨', cd: 0.8,  key: 'D' },
-    f:       { name: 'Weapon Art',        icon: '⚔️', cd: 2.2,  key: 'F' },
-    defense: { name: 'Defense',           icon: '🛡️', cd: 2.5,  key: 'R' }
-  };
-  var QS_ORDER = ['a', 's', 'd', 'f', 'defense'];
-  /* Retired move ids -> their pattern successors (combat spec
-     2026-11-26). throw / spin / wave are closed as independent
-     skills (spec Q5 draft) and have no successor: they sanitize
-     to an empty slot, so a stored bar from the tree era still
-     resolves instead of going blank. */
-  var QS_LEGACY = { punch: 'a', kick: 's', dash: 'd', art: 'f', defense: 'defense' };
-  function qsSanitize(a) {
-    if (!Array.isArray(a) || a.length !== 4) return null;
-    return a.map(function (v) { return QS_MOVES[v] ? v : (QS_LEGACY[v] || null); });
-  }
-  function qsLoad() {
-    try {
-      var a = qsSanitize(JSON.parse(localStorage.getItem(QS_KEY) || 'null'));
-      if (a) return a;
-    } catch (e) {}
-    try {
-      var s = JSON.parse(localStorage.getItem('espil_skills_v1') || 'null');
-      var b = s && qsSanitize(s.qs);
-      if (b) return b;
-    } catch (e) {}
-    return ['a', 's', 'd', 'defense'];
-  }
-  var qsSlots = qsLoad();
-  function qsSave() {
-    try { localStorage.setItem(QS_KEY, JSON.stringify(qsSlots)); } catch (e) {}
-    try {
-      if (window.__espilSkills && window.__espilSkills.state)
-        window.__espilSkills.state.qs = qsSlots.slice();
-    } catch (e) {}
-    qsPaint();
-  }
-  var quick = mk('div', 'espil-hud2-quick');
-  quick.setAttribute('aria-label', 'Quick slots');
-  var slotBtns = [];
-  function qsPaint() {
-    slotBtns.forEach(function (b, i) {
-      var id = qsSlots[i];
-      var m = id ? QS_MOVES[id] : null;
-      b.classList.toggle('h2-empty', !m);
-      b.setAttribute('data-move', id || '');
-      b.setAttribute('aria-label', m ? ('Quick slot ' + (i + 1) + ': ' + m.name) : ('Quick slot ' + (i + 1) + ': empty'));
-      b.querySelector('.ci').textContent = m ? m.icon : '＋';
-      b.querySelector('.al').textContent = m ? m.name.split(' ')[0].toUpperCase() : 'EMPTY';
-    });
-  }
-  var assignSheet = mk('div', 'espil-hud2-assign');
-  assignSheet.setAttribute('aria-hidden', 'true');
-  var assignSlot = -1;
-  function assignOpen() { return assignSheet.classList.contains('open'); }
-  function closeAssign() {
-    assignSheet.classList.remove('open');
-    assignSheet.setAttribute('aria-hidden', 'true');
-    assignSlot = -1;
-  }
-  function openAssign(i) {
-    assignSlot = i;
-    var title = assignSheet.querySelector('.h2-sheet-title span');
-    if (title) title.textContent = 'Quick slot ' + (i + 1);
-    Array.prototype.forEach.call(assignSheet.querySelectorAll('[data-assign]'), function (r) {
-      r.classList.toggle('h2-cur', r.getAttribute('data-assign') === (qsSlots[i] || ''));
-    });
-    var clr = assignSheet.querySelector('[data-clear]');
-    if (clr) clr.style.display = qsSlots[i] ? '' : 'none';
-    assignSheet.classList.add('open');
-    assignSheet.setAttribute('aria-hidden', 'false');
-  }
-  (function buildAssign() {
-    var card = mk('div', null);
-    card.className = 'h2-sheet-card';
-    var title = mk('div', null, '<span>Quick slot</span>');
-    title.className = 'h2-sheet-title';
-    var x = document.createElement('button');
-    x.type = 'button';
-    x.className = 'h2-sheet-close';
-    x.setAttribute('aria-label', 'Close');
-    x.textContent = '✕';
-    x.addEventListener('pointerdown', function (e) { e.preventDefault(); closeAssign(); });
-    title.appendChild(x);
-    card.appendChild(title);
-    QS_ORDER.forEach(function (id) {
-      var m = QS_MOVES[id];
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'h2-sheet-row' + (m.tree ? ' h2-locked' : '');
-      b.setAttribute('data-assign', id);
-      b.setAttribute('aria-label', m.name);
-      b.innerHTML = '<span class="si">' + m.icon + '</span><span>' + m.name +
-        (m.tree ? ' · skill tree' : '') + '</span><span class="sk">' + m.key + '</span>';
-      b.addEventListener('pointerdown', function (e) {
-        e.preventDefault();
-        if (assignSlot >= 0) { qsSlots[assignSlot] = id; qsSave(); }
-        closeAssign();
-      });
-      card.appendChild(b);
-    });
-    var clr = document.createElement('button');
-    clr.type = 'button';
-    clr.className = 'h2-sheet-row';
-    clr.setAttribute('data-clear', '1');
-    clr.setAttribute('aria-label', 'Clear slot');
-    clr.innerHTML = '<span class="si">🧹</span><span>Clear slot</span>';
-    clr.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      if (assignSlot >= 0) { qsSlots[assignSlot] = null; qsSave(); }
-      closeAssign();
-    });
-    card.appendChild(clr);
-    assignSheet.appendChild(card);
-    assignSheet.addEventListener('pointerdown', function (e) { if (e.target === assignSheet) closeAssign(); });
-  })();
-  for (var qi = 0; qi < 4; qi++) {
-    (function (i) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'h2-slot';
-      b.setAttribute('data-slot', String(i));
-      b.innerHTML = '<span class="ci">＋</span><span class="al">EMPTY</span>' +
-        '<span class="h2-slotn">' + (i + 1) + '</span><span class="h2-cd"></span>';
-      var lpTimer = null, lpFired = false, downAt = null;
-      b.addEventListener('pointerdown', function (e) {
-        e.preventDefault();
-        if (b.classList.contains('h2-off')) return;
-        lpFired = false;
-        downAt = { x: e.clientX, y: e.clientY };
-        lpTimer = setTimeout(function () { lpFired = true; openAssign(i); }, 480);
-      });
-      function cancelLp() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
-      b.addEventListener('pointermove', function (e) {
-        if (!downAt || !lpTimer) return;
-        var dx = e.clientX - downAt.x, dy = e.clientY - downAt.y;
-        if (dx * dx + dy * dy > 100) cancelLp();
-      });
-      b.addEventListener('pointercancel', function () { cancelLp(); downAt = null; });
-      b.addEventListener('pointerleave', cancelLp);
-      b.addEventListener('pointerup', function (e) {
-        cancelLp();
-        var wasLp = lpFired;
-        lpFired = false;
-        downAt = null;
-        if (wasLp) return;
-        e.preventDefault();
-        if (b.classList.contains('h2-off')) return;
-        var id = qsSlots[i];
-        if (!id) { openAssign(i); return; }
-        try {
-          if (window.__espilSkills && window.__espilSkills.move) window.__espilSkills.move(id);
-          else if (KEYMAP[id]) sendKey(KEYMAP[id][0], KEYMAP[id][1]);
-        } catch (err) {}
-      });
-      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      quick.appendChild(b);
-      slotBtns.push(b);
-    })(qi);
-  }
-  actions.appendChild(quick);
-  qsPaint();
-  /* cooldown painter: the game's own per-move seconds-left map */
-  setInterval(function () {
-    if (!coarse()) return;
-    var cds = null;
-    try {
-      var cs = window.__espilCombatState ? window.__espilCombatState() : null;
-      if (cs && cs.cd) cds = cs.cd;
-    } catch (e) {}
-    if (!cds) {
-      try {
-        if (window.__espilSkills && window.__espilSkills.state && window.__espilSkills.state.cd)
-          cds = window.__espilSkills.state.cd;
-      } catch (e) {}
-    }
-    if (!cds) return;
-    slotBtns.forEach(function (b, i) {
-      var id = qsSlots[i];
-      var ov = b.querySelector('.h2-cd');
-      if (!ov) return;
-      var rem = id ? (cds[id] || 0) : 0;
-      if (!id || !(rem > 0.03)) { ov.style.display = 'none'; return; }
-      var base = QS_MOVES[id].cd || 1;
-      var frac = Math.max(0, Math.min(1, rem / base));
-      ov.style.display = 'flex';
-      ov.style.background = 'conic-gradient(rgba(4,6,8,.62) 0 ' + (frac * 100).toFixed(1) +
-        '%, transparent ' + (frac * 100).toFixed(1) + '% 100%)';
-      ov.textContent = rem >= 0.1 ? rem.toFixed(1) : '';
-    });
-  }, 100);
-
   var mounted = false;
   function mount() {
     if (!document.body) return;
-    [coin, score, timefps, menu, bars, chars, chatBtn, chatTab, actions, sheet, assignSheet, book, portalBtn].forEach(function (n) {
+    [coin, score, timefps, menu, chars, chatBtn, chatTab, actions, sheet, book, portalBtn].forEach(function (n) {
       if (n && !n.parentNode) document.body.appendChild(n);
     });
     var wrap = el('minimap-wrap');
@@ -2411,33 +2121,6 @@
     var fe = timefps.querySelector('.h2-fps');
     var ft = 'FPS ' + (fpsHist.length ? fpsAvg : '-');
     if (fe && fe.textContent !== ft) fe.textContent = ft;
-    /* HP / MP + level */
-    try {
-      var ss = window.__espilSkills ? window.__espilSkills.state : null;
-      if (ss) {
-        /* HEAL FX (2026-11-13): while monolith's heal animation runs,
-           render its display values so this bar fills smoothly and
-           its number counts up with the flasks; the hook already
-           falls back to true state when no animation is active. */
-        var hd = null;
-        try { hd = window.__espilHealDisplay ? window.__espilHealDisplay() : null; } catch (e) {}
-        var hpv = hd ? hd.hp : ss.hp;
-        var mpv = hd ? hd.mp : ss.mp;
-        var hpf = Math.max(0, Math.min(100, hpv / (ss.maxhp || 100) * 100));
-        var mpf = Math.max(0, Math.min(100, mpv / (ss.maxmp || 50) * 100));
-        bars.querySelector('.h2-track.hp i').style.width = hpf + '%';
-        bars.querySelector('.h2-track.mp i').style.width = mpf + '%';
-        var hn = bars.querySelector('.h2-hp-num');
-        var ht = Math.ceil(hpv) + '/' + ss.maxhp;
-        if (hn && hn.textContent !== ht) hn.textContent = ht;
-      }
-      var lvl = 1;
-      var lvv = parseInt(localStorage.getItem('espil_level') || '1', 10);
-      if (!isNaN(lvv) && lvv > 0) lvl = lvv;
-      var lve = bars.querySelector('.h2-lv');
-      var lvt = 'Lv ' + lvl;
-      if (lve && lve.textContent !== lvt) lve.textContent = lvt;
-    } catch (e) {}
     paintMarkers();
     paintChars(pose);
   }
@@ -2455,11 +2138,6 @@
       var isAtk = b.hasAttribute('data-atk');
       if (isAtk) b.classList.toggle('h2-off', off);
     }
-    /* quick slots follow the same indoor rule: every move but
-       Defense goes inert inside the store */
-    slotBtns.forEach(function (b, i) {
-      b.classList.toggle('h2-off', off && qsSlots[i] !== 'defense');
-    });
   }, 400);
 
   /* extend the room's state hook */
@@ -2477,12 +2155,9 @@
     s.fps = fpsAvg;
     s.attacksOff = !!(actBtns.atk && actBtns.atk.classList.contains('h2-off'));
     s.leoText = (coin.querySelector('.h2-num') || {}).textContent || '';
-    /* 2026-11-11 directive surface: quick slots + the menu sheet */
-    s.quickslots = qsSlots.slice();
-    s.quickKey = QS_KEY;
+    /* 2026-11-11 directive surface: the menu sheet */
     s.menuButtons = menu.querySelectorAll('button').length;
     s.sheetOpen = sheetOpen();
-    s.assignOpen = assignOpen();
     /* flip book (Han 2026-11-16): null on fine pointers, where
        the book is never built. */
     s.book = book ? { open: bkIsOpen(), page: bkCur, pages: BK_PAGES.length } : null;

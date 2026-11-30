@@ -2738,14 +2738,6 @@
       }
       espilVillageNotice(espilTailT('noFood'));
     }
-    function espilLandmarkArena(){
-      /* Design section 5.2: the gallery geography does not move -
-         the row writes the handoff mark and reloads; the street
-         page consumes the mark at the next arrival (espilEntryStart)
-         and that one entry is an ordinary gallery entry. */
-      try{ sessionStorage.setItem('espil_arena_handoff_v1',JSON.stringify({city:espilCityKey(),at:Date.now()})); }catch(e){}
-      location.reload();
-    }
     function espilLmUiBuild(){
       if(document.getElementById('espil-lm-btn'))return;
       var st=document.createElement('style');
@@ -2814,7 +2806,6 @@
         if(window.__espilFishing&&typeof window.__espilFishing.guide==='function'){ window.__espilFishing.guide(); }
         else espilVillageNotice(espilTailT('fishGuideNotice'));
       });
-      if(acts.indexOf('arena')>=0)row(espilTailT('lmArena'),espilLandmarkArena);
       /* The account line is always the last row (the upgrade door). */
       row(espilTailT('lmLogin'),function(){
         if(typeof window.__espilOpenAuth==='function'){ window.__espilOpenAuth(); }
@@ -7177,85 +7168,27 @@
       else window.addEventListener('load',onReady);
     })();
     /* ================================================================
-       Combat — the pattern system (Han 2026-11-26 combat spec).
-       There is no skill tree: attack skills come WITH weapons.
-       ASDF are the attack patterns (A hand, S leg, D body - Dash
-       Strike, F finisher - the equipped weapon's art) and R is
-       Defense; weapons are held in a 4-slot loadout switched
-       with the number keys. MOVES holds the body-technique defs;
-       ESPIL_FAMILY_PATTERNS resolves the pattern per equipped
-       family; every hit rides the one damage path
-       (espilApplyMoveHit -> __espilMonsterHit).
-              ================================================================ */
-    var MOVE_ORDER=['a','s','d','f','defense'];
-    /* FIX-7 item 6 (Han 2026-11-12): every skill's effect RANGE
-       widened +50% (punch 2.2->3.3, kick 2.8->4.2, dash 3.4->5.1,
-       art base 3->4.5; the Weapon Art family forms in
-       ESPIL_ART_MOVES widened the same way). Damage / cooldown /
-       arc / MP untouched - ranges are Han's feel call; defense
-       has no spatial effect and is unchanged. */
-    var MOVES={
-      punch:{name:'Punch',key:'A',icon:'👊',color:0xbfe9ff,css:'#bfe9ff',
-        dmg:8,range:3.3,cd:.45,arc:1.9,y:1.05,
-        desc:'A quick punch.'},
-      kick:{name:'Kick',key:'S',icon:'🦵',color:0x7dfce6,css:'#7dfce6',
-        dmg:13,range:4.2,cd:.65,arc:2.2,y:.6,
-        desc:'A heavy kick. Slower, longer reach.'},
-      defense:{name:'Defense',key:'R',icon:'🛡️',color:0x9fe8b3,css:'#9fe8b3',
-        dmg:0,range:0,cd:2.5,arc:0,y:1.0,guard:true,
-        desc:'Raise your guard. Blocks while active.'},
-      /* Dash Strike is the D pattern (body) - a basic technique
-         every player has (combat spec 2026-11-26). MP cost stays
-         0 - Han decision D7 (MP costs) is undecided; do not
-         invent costs. Quote Tool / Spinning Strike / Ranged Wave
-         are closed as independent skills (spec Q5 draft). */
-      dash:{name:'Dash Strike',key:'D',icon:'💨',art:'dash',color:0x9fd8ff,css:'#9fd8ff',
-        dmg:11,range:5.1,cd:.8,arc:1.7,y:1.0,dashMove:true,
-        desc:'Dash forward and strike whatever you reach.'}
-    };
-    /* Pattern row (combat spec, Han 2026-11-26): the ASDF keys
-       are the attack patterns - A hand, S leg, D body (Dash
-       Strike), F finisher (the equipped weapon's art). R keeps
-       Defense (its slot is undecided in the spec's reflection
-       note, so v1 leaves it where it lives). Q/W/E are unbound
-       now: Punch is the A pattern's unarmed form, Kick is the
-       S pattern, and Quote Tool / Spinning Strike / Ranged Wave
-       are closed as independent skills. */
-    var SKILL_SLOTS=[
-      {key:'a',move:'a'},
-      {key:'s',move:'s'},
-      {key:'d',move:'d'},
-      {key:'f',move:'f'},
-      {key:'r',move:'defense'}
-    ];
-    function skillSlotForKey(key){
-      for(var i=0;i<SKILL_SLOTS.length;i++)if(SKILL_SLOTS[i].key===key)return SKILL_SLOTS[i];
-      return null;
-    }
-    /* ESPIL_FAMILY_PATTERNS: the pattern def for a slot, per
-       equipped weapon family. A (hand), S (leg) and D (body) are
-       body techniques - one def for every family today, exactly
-       the live Punch / Kick / Dash Strike defs; the weapon
-       differentiates them in play through espilWeaponFactor and
-       the element tag, the same way it always has. F is the
-       family's Weapon Art and is resolved live by espilArtMoveDef
-       (ESPIL_ART_MOVES + the unarmed fallback), so it is not
-       duplicated here. The table is family-keyed so a family's
-       A/S/D can diverge later without touching doMove. */
-    var ESPIL_FAMILY_PATTERNS={
-      unarmed:{a:MOVES.punch,s:MOVES.kick,d:MOVES.dash},
-      sword:{a:MOVES.punch,s:MOVES.kick,d:MOVES.dash},
-      staff:{a:MOVES.punch,s:MOVES.kick,d:MOVES.dash},
-      bow:{a:MOVES.punch,s:MOVES.kick,d:MOVES.dash},
-      dagger:{a:MOVES.punch,s:MOVES.kick,d:MOVES.dash}
-    };
-    function espilPatternDef(slot){
-      if(slot==='defense')return MOVES.defense;
-      if(slot==='f')return espilArtMoveDef();
-      var fam=espilFamilyEquipped()||'unarmed';
-      var t=ESPIL_FAMILY_PATTERNS[fam]||ESPIL_FAMILY_PATTERNS.unarmed;
-      return t?t[slot]:null;
-    }
+       REMOVAL PACKAGE 2 (plan R-1a / R-1e, 5.5): the combat pattern
+       section is cut. The residue below is what its still-live
+       readers require:
+       - moveSpeeds(): the movement tuning (walk 5 / run 8 / swim 4 /
+         jump bases), read UNGUARDED by the jump and the main
+         movement loop - kept verbatim.
+       - skillState + the espil_skills_v1 load + saveSkills(): the
+         uncut fall-damage and death/revive code still writes hp
+         through this record - kept verbatim (the stored record is
+         neither deleted nor migrated: option A).
+       - gainKnowledge() and paintStatus(): called by uncut code
+         (the __espilSkills assembly, the recovery and revive
+         paths) - kept verbatim.
+       - The seam stubs (skillSlotForKey / doMove /
+         espilSwitchLoadout / paintMoveSlots / paintCooldowns /
+         updateSkillFx) are defined no-ops, so the main key
+         dispatch, the HUD paint callers and the main loop never
+         throw and ASDF / R / 1-4 fire nothing; updateSkillFx
+         still advances espilGameT, the clock the revive grace
+         reads. Removal owners: the D-1 / D-2 packages.
+       ================================================================ */
     function moveSpeeds(){
       /* TUNING (Han 2026-11-23, FINAL): walk 5.0 / run 8.0 /
          swim 4 and the jump bases, exactly as confirmed. The
@@ -7274,47 +7207,6 @@
          constants so the home pace can be tuned alone. */
       if(window.__espilInside&&window.__espilInside.home){ r.walk=ESPIL_HOME_WALK; r.run=ESPIL_HOME_RUN; }
       return r;
-    }
-    /* MapleStory-style pixel skill icons, drawn on a 16x16 canvas at runtime. */
-    var SKILL_ICONS={};
-    function pxIcon(art){
-      if(SKILL_ICONS[art]!==undefined)return SKILL_ICONS[art];
-      var url='';
-      try{
-        var c=document.createElement('canvas');c.width=c.height=16;
-        var g=c.getContext('2d');if(!g)throw 0;
-        var R=function(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);};
-        R(0,0,16,16,'#141a28');
-        R(0,0,16,1,'#2c3a55');R(0,15,16,1,'#2c3a55');R(0,0,1,16,'#2c3a55');R(15,0,1,16,'#2c3a55');
-        if(art==='punch'){
-          R(4,5,2,2,'#f2c48d');R(7,4,2,3,'#f2c48d');R(10,4,2,3,'#f2c48d');
-          R(4,7,8,4,'#eab276');R(3,8,1,3,'#eab276');R(12,8,1,3,'#eab276');
-          R(4,11,8,1,'#c98f5f');R(5,5,1,1,'#fff3d6');
-        }else if(art==='kick'){
-          R(6,3,4,6,'#8a5a33');R(6,3,4,1,'#6e4525');
-          R(5,9,7,3,'#a06a3c');R(5,12,7,1,'#4e3018');R(6,4,1,4,'#c98f5f');
-        }else if(art==='defense'){
-          R(4,3,8,2,'#9fe8b3');R(4,5,8,5,'#3fae6a');R(7,5,2,5,'#2e8b52');
-          R(5,10,6,2,'#3fae6a');R(6,12,4,1,'#2e8b52');R(7,13,2,1,'#256b40');
-          R(4,5,1,5,'#c9f5d8');
-        }else if(art==='dash'){
-          R(2,6,5,2,'#9fd8ff');R(1,9,6,2,'#9fd8ff');R(3,12,4,2,'#9fd8ff');
-          R(9,5,4,6,'#e8f4ff');R(12,7,2,2,'#bfe9ff');
-        }else if(art==='art'){
-          R(4,11,7,2,'#8a5a33');R(9,3,3,9,'#ffd76e');R(10,2,1,3,'#fff3b0');
-          R(3,12,3,1,'#ffd76e');
-        }else if(art==='sword'){
-          R(10,2,3,9,'#cfd8de');R(9,10,5,2,'#8a6a3f');R(10,12,2,3,'#5d4630');
-        }else if(art==='staff'){
-          R(7,5,2,10,'#8a6844');R(6,2,4,4,'#c9a6ff');R(7,3,2,2,'#efe6ff');
-        }else if(art==='bow'){
-          R(4,2,2,12,'#8a6844');R(4,2,8,1,'#e8e0cc');R(4,13,8,1,'#e8e0cc');R(11,7,2,1,'#ffd76e');
-        }else if(art==='dagger'){
-          R(10,3,3,7,'#e8eef2');R(9,10,4,2,'#7a4a8c');R(10,12,2,2,'#3a2a5e');
-        }
-        url=c.toDataURL();
-      }catch(e){}
-      SKILL_ICONS[art]=url;return url;
     }
     /* skillState is the live combat state (hp / mp / cd / exp
        ride this one object). Its Knowledge balance and the tree
@@ -7341,8 +7233,8 @@
       }
     }catch(e){}
     /* Make sure every move has a cooldown slot (saves from older builds may not). */
-    for(var _mi=0;_mi<MOVE_ORDER.length;_mi++){
-      if(typeof skillState.cd[MOVE_ORDER[_mi]]!=='number')skillState.cd[MOVE_ORDER[_mi]]=0;
+    for(var _mi=0,_mo=['a','s','d','f','defense'];_mi<_mo.length;_mi++){
+      if(typeof skillState.cd[_mo[_mi]]!=='number')skillState.cd[_mo[_mi]]=0;
     }
     function saveSkills(){try{window.localStorage.setItem('espil_skills_v1',JSON.stringify(skillState));}catch(e){}}
     /* Knowledge contact (combat spec 4.4): the balance's one
@@ -7357,198 +7249,6 @@
       saveSkills();paintStatus();
       if(window.__espilToast)window.__espilToast('📚 +'+n+' Knowledge'+(source?' — '+source:''));
     }
-    /* Pattern stats (combat spec 2026-11-26): the def IS the
-       stat line now. The tree terms that used to adjust it -
-       character rank (+5%/rank), swift cooldown, reach, the
-       weapon-tree damage multiplier and Mastery range - are
-       retired with the trees (section 4.2 states the drops);
-       the equipped weapon still scales damage through
-       espilWeaponFactor inside espilApplyMoveHit, and Defense
-       keeps its authored 1.2 s guard duration (the m_defense
-       rank term is gone with the ranks). */
-    function moveStats(id){
-      var md=espilPatternDef(id);
-      if(!md)return null;
-      return { m:md, dmg:md.dmg, range:md.range, cd:md.cd, guardDur:md.guard?1.2:0 };
-    }
-    /* Synthesized swing / impact sounds — no audio assets needed. */
-    function skillSfx(kind){
-      try{
-        if(!walkAudioCtx)walkAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
-        if(walkAudioCtx.state==='suspended')walkAudioCtx.resume();
-        var ctx=walkAudioCtx,t=ctx.currentTime;
-        if(kind==='thud'){
-          var o=ctx.createOscillator(),g=ctx.createGain();
-          o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(48,t+.12);
-          g.gain.setValueAtTime(.28,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
-          o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.18);
-        }
-        if(kind==='guard'){
-          var og=ctx.createOscillator(),gg=ctx.createGain();
-          og.type='square';og.frequency.setValueAtTime(220,t);og.frequency.exponentialRampToValueAtTime(110,t+.1);
-          gg.gain.setValueAtTime(.16,t);gg.gain.exponentialRampToValueAtTime(.001,t+.15);
-          og.connect(gg);gg.connect(ctx.destination);og.start(t);og.stop(t+.17);
-        }
-        var len=Math.floor(ctx.sampleRate*.25),buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
-        for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-        var src=ctx.createBufferSource();src.buffer=buf;
-        var f=ctx.createBiquadFilter();f.type='bandpass';f.Q.value=1.1;
-        var base=kind==='whoosh-hi'?2600:(kind==='whoosh-lo'?520:(kind==='thud'?700:(kind==='guard'?900:1400)));
-        f.frequency.setValueAtTime(base,t);f.frequency.exponentialRampToValueAtTime(Math.max(80,base*.32),t+.2);
-        var g2=ctx.createGain();g2.gain.setValueAtTime(.22,t);g2.gain.exponentialRampToValueAtTime(.001,t+.24);
-        src.connect(f);f.connect(g2);g2.connect(ctx.destination);src.start(t);
-      }catch(e){}
-    }
-    /* Slash arc effect pool. Horizontal ring-sectors, additive, expanding +
-       fading; centered on the player's facing direction. */
-    var fxPool=[];
-    function spawnArc(colorHex,range,arc,y,life,s0,s1){
-      if(!mapScene||!walkPlayer)return;
-      var p=walkPlayer;
-      var geo=new THREE.RingGeometry(Math.max(.3,range*.45),range,40,1,0,arc);
-      var mat=new THREE.MeshBasicMaterial({color:colorHex,transparent:true,opacity:.9,
-        side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
-      var mesh=new THREE.Mesh(geo,mat);
-      mesh.rotation.x=-Math.PI/2;
-      mesh.renderOrder=5;mesh.frustumCulled=false;
-      var grp=new THREE.Group();
-      grp.add(mesh);
-      grp.position.set(p.pos.x,y,p.pos.z);
-      /* Ring theta starts at local +X; this yaw centers the arc on the facing dir. */
-      grp.rotation.y=p.faceY+Math.PI/2-arc/2;
-      mapScene.add(grp);
-      fxPool.push({grp:grp,mat:mat,geo:geo,t:0,life:life,s0:s0,s1:s1,o0:.9,sprite:null});
-    }
-    function spawnFlash(colorHex,dist,px,pz,py){
-      if(!mapScene||!walkPlayer||typeof glowTex==='undefined')return;
-      var p=walkPlayer;
-      var sm=new THREE.SpriteMaterial({map:glowTex,color:colorHex,transparent:true,opacity:.85,
-        blending:THREE.AdditiveBlending,depthWrite:false});
-      var sp=new THREE.Sprite(sm);
-      var fx=-Math.sin(p.faceY),fz=-Math.cos(p.faceY);
-      sp.position.set(
-        (typeof px==='number')?px:p.pos.x+fx*dist,
-        (typeof py==='number')?py:1.25,
-        (typeof pz==='number')?pz:p.pos.z+fz*dist);
-      sp.scale.set(.9,.9,1);
-      mapScene.add(sp);
-      fxPool.push({grp:sp,mat:sm,geo:null,t:0,life:.18,s0:.9,s1:2.6,o0:.85,sprite:sp});
-    }
-    function spawnProjectile(m){
-      if(!mapScene||!walkPlayer||typeof glowTex==='undefined')return;
-      var p=walkPlayer;
-      var sm=new THREE.SpriteMaterial({map:glowTex,color:m.color,transparent:true,opacity:.95,
-        blending:THREE.AdditiveBlending,depthWrite:false});
-      var sp=new THREE.Sprite(sm);
-      var fx=-Math.sin(p.faceY),fz=-Math.cos(p.faceY);
-      sp.position.set(p.pos.x+fx*.8,m.y,p.pos.z+fz*.8);
-      sp.scale.set(.7,.7,1);
-      mapScene.add(sp);
-      var speed=14,life=m.range/speed;
-      fxPool.push({grp:sp,mat:sm,geo:null,t:0,life:life,s0:.7,s1:.7,o0:.95,sprite:sp,
-        proj:{vx:fx*speed,vz:fz*speed}});
-    }
-    /* Guard bubble: follows the player while Defense is active. */
-    function spawnGuard(m,dur){
-      if(!mapScene||!walkPlayer)return;
-      var p=walkPlayer;
-      var geo=new THREE.SphereGeometry(1.7,24,16);
-      var mat=new THREE.MeshBasicMaterial({color:m.color,transparent:true,opacity:.3,
-        side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
-      var mesh=new THREE.Mesh(geo,mat);
-      mesh.renderOrder=5;mesh.frustumCulled=false;
-      mesh.position.set(p.pos.x,1.1,p.pos.z);
-      mapScene.add(mesh);
-      fxPool.push({grp:mesh,mat:mat,geo:geo,t:0,life:dur,s0:.7,s1:1.02,o0:.3,sprite:null,follow:true,uniform:true});
-      p.guarding=dur;
-    }
-    function updateSkillFx(dt){
-      espilGameT+=dt; /* SURVIVAL S1: the combat clock is game time */
-      var i;
-      var anyCd=false;
-      for(i=0;i<MOVE_ORDER.length;i++){
-        var mid=MOVE_ORDER[i];
-        if(skillState.cd[mid]>0){skillState.cd[mid]=Math.max(0,skillState.cd[mid]-dt);anyCd=true;}
-      }
-      if(anyCd)paintCooldowns();
-      espilHealTick(dt); /* HEAL FX (2026-11-13): drives the heal bar/count animation + world FX */
-      if(skillState.mp<skillState.maxmp){skillState.mp=Math.min(skillState.maxmp,skillState.mp+5*dt);paintStatus();}
-      if(walkPlayer&&walkPlayer.guarding>0)walkPlayer.guarding-=dt;
-      for(i=fxPool.length-1;i>=0;i--){
-        var f=fxPool[i];f.t+=dt;var k=f.t/f.life;
-        if(k>=1){
-          /* Cited tool bursts where it lands. */
-          if(f.proj)spawnFlash(f.mat.color,0,f.grp.position.x,f.grp.position.z,f.grp.position.y);
-          mapScene.remove(f.grp);
-          if(f.geo)f.geo.dispose();
-          if(f.mat)f.mat.dispose();
-          fxPool.splice(i,1);continue;
-        }
-        if(f.proj){f.grp.position.x+=f.proj.vx*dt;f.grp.position.z+=f.proj.vz*dt;}
-        if(f.follow&&walkPlayer){f.grp.position.set(walkPlayer.pos.x,1.1,walkPlayer.pos.z);}
-        var s=f.s0+(f.s1-f.s0)*k;
-        if(f.sprite){f.sprite.scale.set(s,s,1);}else if(f.uniform){f.grp.scale.set(s,s,s);}else{f.grp.scale.set(s,1,s);}
-        f.mat.opacity=f.o0*(1-k);
-      }
-    }
-    function doMove(id){
-      if(typeof espilKbFpvActive==='function'&&espilKbFpvActive())return; /* KONBINIYA FPV: attack inputs are inert inside (Han 2026-11-08) - every attack entry point funnels through here */
-      if(window.__espilEntryMode==='shop')return; /* SHOP MODE (landing flow, Han 2026-11-09): combat inputs are disabled for the whole session - the last input path of MONOLITH-SEAM item 1 (monsters.js already gates spawns/targets/hits; the DOM buttons are inert there) */
-      if(!cityPhaseActive||!walkPlayer)return;
-      if(espilDead)return; /* SURVIVAL S1: the death choice owns the body */
-      /* Combat spec (Han 2026-11-26): ASDF are the attack
-         patterns and R is Defense. Patterns are never locked -
-         they come with the equipped weapon, and the A/S/D body
-         techniques work unarmed too - so the tree unlock gates
-         that used to stand here are gone with the trees.
-         Cooldowns are keyed by pattern slot (Q9 draft: shared
-         per slot, never per weapon), so a loadout switch can
-         neither reset nor inherit a pattern cooldown. */
-      if(id!=='a'&&id!=='s'&&id!=='d'&&id!=='f'&&id!=='defense')return;
-      if(skillState.cd[id]>0)return;
-      var st=moveStats(id); if(!st)return;
-      var m=st.m,p=walkPlayer;
-      skillState.cd[id]=st.cd;
-      /* Dash Strike (the D pattern) first closes the gap
-         (collision-grid steps), then the strike lands from the
-         new spot. */
-      if(m.dashMove){
-        var dfx=-Math.sin(p.faceY), dfz=-Math.cos(p.faceY), dleft=st.range*.8;
-        while(dleft>0){
-          var step=Math.min(.3,dleft), nx=p.pos.x+dfx*step, nz=p.pos.z+dfz*step, blocked=false;
-          try{ var pr=window.__espilCollisionProbe?window.__espilCollisionProbe(nx,nz):null; if(pr&&pr.blocked)blocked=true; }catch(e){}
-          try{ if(!blocked&&espilPolyPointBlocked(nx,nz,p.pos.y))blocked=true; }catch(e){} /* COLLISION FIX (Han 2026-11-26, directive 7): the dash also consults the building records, not only the class grid */
-          if(blocked)break;
-          p.pos.x=nx; p.pos.z=nz; dleft-=step;
-        }
-      }
-      /* Play attack animation (male_attack.glb) — replaces procedural lunge */
-      if(p.av&&p.av.playOneShot)p.av.playOneShot('attack');
-      p.lungeT=(id==='defense'?.12:.22); /* fallback procedural motion */
-      if(m.guard){
-        espilDefenseAt=espilGameT; /* SURVIVAL S1: perfect-window clock */
-        spawnGuard(m,st.guardDur);
-        skillSfx('guard');
-      }else if(st.m.proj){
-        spawnArc(st.m.color,2.2,st.m.arc,st.m.y,.2,.5,1.1);
-        spawnFlash(st.m.color,1.5);
-        spawnProjectile(st.m);
-        skillSfx('whoosh-hi');
-      }else{
-        spawnArc(st.m.color,st.range,st.m.arc,st.m.y,.24,.55,1.15);
-        spawnFlash(st.m.color,st.range*.6);
-        if(id==='s'){skillSfx('whoosh-lo');skillSfx('thud');}
-        else{skillSfx('whoosh');}
-      }
-      /* FEEL: the D and F patterns stamp their range mesh - a
-         ground disc fading through a 50% gradient to the edge
-         (the Batch 6 stamp, kept for the two patterns that
-         descend from the skills that carried it). */
-      if(id==='d'||id==='f')spawnRangeMesh(st);
-      if(!m.guard)espilApplyMoveHit(id,st); /* SURVIVAL S1: hits land */
-      paintCooldowns();
-    }
-    /* ---- HUD ---- */
     function paintStatus(){
       var lv=document.getElementById('ms-lv');
       if(lv)lv.textContent='KEEPER';
@@ -7581,41 +7281,12 @@
       if(exp)exp.style.width=expPct+'%';
       if(expt)expt.textContent=Math.round(expPct)+'%';
     }
-    /* The two Knowledge displays (status window + tree panel)
-       are retired with the tree (combat spec 4.1 / 4.4): the
-       balance itself stays in espil_skills_v1, unread here. */
-    function paintMoveSlots(){
-      SKILL_SLOTS.forEach(function(s){
-        if(!s.move)return;
-        var st=moveStats(s.move);
-        var b=document.getElementById('slot-'+s.key);
-        if(!b||!st)return;
-        b.title=st.m.name+' ('+s.key.toUpperCase()+'): '+st.dmg+' dmg · '+st.range.toFixed(1)+'m · '+st.cd.toFixed(2)+'s — '+st.m.desc;
-        b.setAttribute('aria-label',st.m.name+', key '+s.key.toUpperCase());
-        var sic=pxIcon(st.m.art||s.move);
-        var ic=b.querySelector('.sicon');
-        if(ic)ic.innerHTML=sic?'<img alt="" src="'+sic+'">':(st.m.icon||'');
-        var mn=b.querySelector('.mn');
-        if(mn)mn.textContent=st.m.name.toUpperCase();
-      });
-    }
-    function paintCooldowns(){
-      MOVE_ORDER.forEach(function(id){
-        var el=document.getElementById('move-cd-'+id);
-        if(!el)return;
-        var st=moveStats(id);
-        if(!st)return;
-        var pct=st.cd>0?Math.max(0,Math.min(1,skillState.cd[id]/st.cd))*100:0;
-        el.style.setProperty('--cdp',pct+'%');
-      });
-    }
-    /* The Keeper skill tree and the three gear trees are
-       retired (combat spec 2026-11-26, section 4.1): the
-       panel, its renderers and the Knowledge spend are gone.
-       The stored records (espil_skills_v1 alloc/knowledge,
-       espil_trees_v1) are neither deleted nor migrated -
-       section 4.3 - and the proficiency counters in
-       espil_trees_v1 keep counting (section 6, Q10 draft). */
+    function skillSlotForKey(){ return null; }
+    function doMove(){}
+    function espilSwitchLoadout(){}
+    function paintMoveSlots(){}
+    function paintCooldowns(){}
+    function updateSkillFx(dt){ espilGameT+=dt; }
     /* QA #14 (UI room, 2026-10-06): I/M/H/P hotkeys. K already bound above. */
     var inventoryOpen=false,characterOpen=false;
     function toggleInventory(force){
@@ -9121,71 +8792,9 @@
       espilCloseShop();
       if(out){ p.pos.set(out.x,out.y,out.z); p.velY=0; }
     }
-    /* ============ ARENA SPACE (arena build seam item 4) =====
-       The run's ground: a personal instance on the interior
-       pattern - own far-offset anchor (ESPIL_ARENA_INT), entry /
-       exit teleports, saved outside point - but an outdoor-style
-       combat ground, NOT a store interior: no building record is
-       attached (espilInsideRec stays null, so the Konbiniya FPV
-       predicate - which keys on the interior record - never
-       engages here and the normal third-person follow camera
-       applies), no shop fitout, no kiosk. While
-       window.__espilInside.arena is set the indoors rules apply
-       (monsters.js's field director pauses, no field summoning
-       around the space, no NPC summoning, no flying).
-       modules/arena.js picks these hooks up through its
-       enterSpace()/exitSpace() adapters. */
-    var espilArenaGroup=null;
-    function espilBuildArenaSpace(){
-      if(espilArenaGroup)return;
-      var g=new THREE.Group(); g.position.set(ESPIL_ARENA_INT.x,0,ESPIL_ARENA_INT.z);
-      espilArenaGroup=g;
-      function M(geo,mat,x,y,z,ry){
-        var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); if(ry)m.rotation.y=ry;
-        m.frustumCulled=false; g.add(m); return m;
-      }
-      var floorMat=new THREE.MeshLambertMaterial({color:0x3f4652});
-      var fl=M(new THREE.CircleGeometry(26,56),floorMat,0,0.01,0); fl.rotation.x=-Math.PI/2;
-      var innerMat=new THREE.MeshLambertMaterial({color:0x4a4238});
-      var inn=M(new THREE.CircleGeometry(9,40),innerMat,0,0.03,0); inn.rotation.x=-Math.PI/2;
-      /* rim ring in the zone-glow gold grammar (0xf2b63c) */
-      var rimMat=new THREE.MeshBasicMaterial({color:0xf2b63c});
-      var rim=M(new THREE.RingGeometry(25.1,26,72),rimMat,0,0.04,0); rim.rotation.x=-Math.PI/2;
-      /* exit door marker at centre + (0, +9): frame posts + the
-         EXIT sign, in the interior door convention */
-      var postMat=new THREE.MeshLambertMaterial({color:0x6d5a41});
-      M(new THREE.BoxGeometry(0.5,3.2,0.5),postMat,-1.4,1.6,9);
-      M(new THREE.BoxGeometry(0.5,3.2,0.5),postMat,1.4,1.6,9);
-      M(new THREE.BoxGeometry(3.3,0.5,0.5),postMat,0,3.2,9);
-      var exitCvs=document.createElement('canvas'); exitCvs.width=256; exitCvs.height=96;
-      var ectx=exitCvs.getContext('2d');
-      ectx.fillStyle='#20242c'; ectx.fillRect(0,0,256,96);
-      ectx.fillStyle='#f2b63c'; ectx.font='700 56px "Avenir Next","Segoe UI",sans-serif';
-      ectx.textAlign='center'; ectx.textBaseline='middle'; ectx.fillText('EXIT',128,50);
-      var exitMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(exitCvs)});
-      var ex=M(new THREE.PlaneGeometry(1.5,0.56),exitMat,0,2.5,9); ex.rotation.y=Math.PI;
-      mapScene.add(g);
-    }
-    window.__espilArenaCentre=function(){ return {x:ESPIL_ARENA_INT.x,z:ESPIL_ARENA_INT.z}; };
-    window.__espilArenaEnterSpace=function(){
-      var p=walkPlayer; if(!p)return null;
-      if(p.flying||p._fall)espilFlyClear(); /* fly state clears on space entry, as on interior entry */
-      espilBuildArenaSpace();
-      espilInsideDoor={x:ESPIL_ARENA_INT.x,z:ESPIL_ARENA_INT.z+9};
-      espilInsideOutside={x:p.pos.x,y:p.pos.y,z:p.pos.z};
-      espilFadeThrough(function(){
-        p.pos.set(ESPIL_ARENA_INT.x,0.05,ESPIL_ARENA_INT.z); p.velY=0; p.onGround=true;
-        window.__espilInside={name:'Arena',interior:true,arena:true,routedFrom:null,door:{x:ESPIL_ARENA_INT.x,z:ESPIL_ARENA_INT.z+9},x:11,z:33};
-      });
-      return {x:ESPIL_ARENA_INT.x,z:ESPIL_ARENA_INT.z};
-    };
-    window.__espilArenaExitSpace=function(){
-      var p=walkPlayer; if(!p)return;
-      var out=espilInsideOutside;
-      espilInsideDoor=null; espilInsideOutside=null; espilInsideHint=false;
-      window.__espilInside=null;
-      if(out){ p.pos.set(out.x,out.y,out.z); p.velY=0; }
-    };
+    /* R-2 (removal package 2): the arena space block is cut.
+       ESPIL_ARENA_INT, declared with the interior constants,
+       stays - unread. */
     /* ============ PLACE SPACE (building spaces, Han 2026-11-16) =====
        A building's OWN space, on the arena-space pattern: an
        instance slot in the store band (z >= 12000, derived by
@@ -10755,42 +10364,6 @@
       showChatBubble(t); /* Han 2026-10-16 #11 */
     }
     function initSkillHud(){
-      var row=document.getElementById('move-row');
-      if(row&&!row.children.length){
-        SKILL_SLOTS.forEach(function(s){
-          var b=document.createElement('button');
-          b.type='button';b.className='move-slot';b.id='slot-'+s.key;
-          var st=moveStats(s.move);
-          var md=st?st.m:MOVES.defense;
-          var sic=pxIcon(md.art||s.move);
-          b.setAttribute('aria-label',md.name+', key '+s.key.toUpperCase());
-          b.innerHTML='<span class="key">'+s.key.toUpperCase()+'</span>'+
-            '<span class="sicon">'+(sic?'<img alt="" src="'+sic+'">':md.icon)+'</span>'+
-            '<span class="mn">'+md.name.toUpperCase()+'</span>'+
-            '<span class="cd" id="move-cd-'+s.move+'"></span>';
-          (function(mid){b.addEventListener('pointerdown',function(e){e.preventDefault();doMove(mid);});})(s.move);
-          row.appendChild(b);
-        });
-      }
-      /* Loadout row (combat spec 2026-11-26, P2): the 1-4 slots
-         hold designated weapons; a press (or the number keys)
-         switches the equipped weapon through panels' own equip
-         write. This build only creates the cells - their
-         contents are painted by paintLoadoutRow(). The cells
-         keep the QA #13 placeholder ids (item-1..4). */
-      var irow=document.getElementById('item-row');
-      if(irow&&!irow.children.length){
-        ['1','2','3','4'].forEach(function(k,ix){
-          var b=document.createElement('button');
-          b.type='button';b.className='move-slot loadout-slot';b.id='item-'+k;
-          b.innerHTML='<span class="key">'+k+'</span>'+
-            '<span class="sicon"></span>'+
-            '<span class="mn">—</span>';
-          (function(n){b.addEventListener('pointerdown',function(e){e.preventDefault();espilSwitchLoadout(n);});})(ix);
-          irow.appendChild(b);
-        });
-        paintLoadoutRow();
-      }
       /* QA (UI room, 2026-10-08): keyboard-style menu buttons on right (desktop only). */
       var kbm=document.getElementById('kb-menu');
       if(kbm&&!kbm.children.length){
@@ -10827,630 +10400,40 @@
       });
     }
     /* ================================================================
-       SURVIVAL S1 - canonical combat core (Han ruling 2026-11-06).
-       Damage = fixed move damage (the MOVES table) x weapon factor:
-       the panels __espilWeaponAtkMid mid-range / 5, clamped to
-       0.8..3.0, factor 1 when the hook is absent. Crit is the
-       Zealandia canon (FEEL.md item 3): 15% chance, x1.5, rolled
-       here and passed to the monster as opts.crit. The MONSTER side
-       then mitigates (defense / evasion / traits, in monsters.js);
-       the number the player sees is the mitigated applied damage.
-       Guard (ruling): leaving the strike point already fizzles a
-       monster's strike (monsters.js wind-up); a Defense triggered
-       inside the perfect window EVADES outright; guarding outside
-       the window soaks max(0, monster ATK - player DEF), DEF from
-       panels __espilPlayerDef(). Death is a CHOICE (ruling): return
-       to the village (Art Gallery spawn) at HP/MP 10%, or spend a
-       Revival Potion to revive in place at 50%/50%. The potion is a
-       cash item (10 for $1 in the cash shop) - the cash shop is
-       CLOSED by Han's order, so no purchase path exists; the item
-       can be owned and used, nothing more. Falls still cannot kill
-       (espilChargeFallDamage clamps at 1). MP costs stay 0. All
-       combat timing runs on accumulated game time (espilGameT,
-       advanced in updateSkillFx), the same dt-clamped clock the
-       rest of the build lives on.
+       REMOVAL PACKAGE 2 (plan R-1b / R-1d / R-1f, 5.5): the damage
+       core, the hit-stop block and the heal FX block are cut.
+       Residue:
+       - The four state lines stay verbatim: the uncut death /
+         revive complex teleports to ESPIL_SPAWN and reads
+         ESPIL_REVIVE_GRACE_S; the main loop and the revive math
+         read espilGameT / espilDead / espilGraceEnd /
+         espilDefenseAt / espilLastHit.
+       - window.__espilPlayerDamage: monsters.js (D-1, untouched)
+         calls this seam when a monster attack lands; the stub
+         reports every hit ignored - the player takes no damage
+         and nothing throws. Removal owner: the D-1 package.
+       - espilHealTrigger: the uncut recovery / revive code calls
+         it unguarded; defined no-op. Owner: D-1 / D-2 packages.
+       - window.__espilHitStop / window.__espilHitStopUntil:
+         monsters.js requests hit-stop through a typeof guard and
+         reads the shared deadline with || 0; the seam stays a
+         defined no-op with the deadline at 0. Owner: D-1 package.
+       - ESPIL_HIT_STOP_SCOPE stays verbatim: two main loops read
+         it UNGUARDED every frame; with the deadline pinned at 0
+         their dt is never zeroed - a world where hit-stop simply
+         never fires.
        ================================================================ */
-    var ESPIL_CRIT_CHANCE=.15, ESPIL_CRIT_MULT=1.5;
-    var ESPIL_PERFECT_WINDOW_S=.25;      /* Defense timing-evade window */
     var ESPIL_REVIVE_GRACE_S=1.5;        /* combat-damage grace after a revive */
     var ESPIL_SPAWN={x:3,z:33};          /* Art Gallery front (the village) */
-    /* Leo per kill (Han: monster kills earn Leo): zone base + grade
-       bonus. rat/wisp 1, stray 4, shambler 5, brute 9, wraith 10,
-       hound 18, titan 20. */
-    var ESPIL_LEO_ZONE={tutorial:1,low:3,mid:6,high:12};
-    var ESPIL_LEO_GRADE={white:0,yellow:1,green:2,blue:3,purple:4,red:6,gold:8,pink:8};
     var espilGameT=0;
     var espilDead=false, espilGraceEnd=0, espilDefenseAt=-1e9, espilLastHit=null;
-    function espilWeaponFactor(){
-      var mid=null;
-      try{ if(typeof window.__espilWeaponAtkMid==='function')mid=window.__espilWeaponAtkMid(); }catch(e){}
-      if(typeof mid!=='number'||!isFinite(mid))return 1;
-      return Math.max(.8,Math.min(3,mid/5));
-    }
-    function espilWeaponElementTag(){
-      try{ if(typeof window.__espilWeaponElement==='function')return window.__espilWeaponElement()||'neutral'; }catch(e){}
-      return 'neutral';
-    }
-    function espilPlayerDefValue(){
-      var base=0;
-      try{ if(typeof window.__espilPlayerDef==='function')base=window.__espilPlayerDef()||0; }catch(e){}
-      return base; /* combat spec 4.2: the armour tree's a_guard bonus is retired with the trees - gear DEF only */
-    }
-    function espilLeoBalance(){
-      var v=parseInt(localStorage.getItem('espil_leo_balance'),10);
-      return isNaN(v)?1000:v;
-    }
-    function espilGrantKillLeo(res){
-      if(res&&res.instance)return; /* ARENA SEAM: instance kills are paid by the arena's per-round guarantee, never per kill */
-      var amt=(ESPIL_LEO_ZONE[res.zone]||0)+(ESPIL_LEO_GRADE[res.grade]||0);
-      if(amt<=0)return;
-      try{ localStorage.setItem('espil_leo_balance',String(espilLeoBalance()+amt)); }catch(e){}
-      try{ window.dispatchEvent(new CustomEvent('espil-guide',{detail:{type:'monster-kill',id:res.id,kind:res.kind,grade:res.grade,leo:amt}})); }catch(e){}
-    }
-    /* One move's hit application. Melee hits every target inside
-       the move's range and frontal arc (the arc the FX draws);
-       the thrown tool flies the facing ray and lands on the
-       nearest target it would cross. */
-    function espilApplyMoveHit(id,st){
-      if(!walkPlayer)return;
-      if(typeof window.__espilMonsterHit!=='function'||typeof window.__espilMonsterTargets!=='function')return;
-      var p=walkPlayer;
-      var factor=espilWeaponFactor(), element=espilWeaponElementTag();
-      var fx=-Math.sin(p.faceY), fz=-Math.cos(p.faceY);
-      var targets=[];
-      try{ targets=window.__espilMonsterTargets()||[]; }catch(e){}
-      var hits=[],i,t;
-      if(st.m.proj){
-        var best=null,bestAlong=1e12;
-        for(i=0;i<targets.length;i++){
-          t=targets[i];
-          var vx=t.x-p.pos.x, vz=t.z-p.pos.z;
-          var along=vx*fx+vz*fz;
-          if(along<0||along>st.range)continue;
-          var ox=t.x-(p.pos.x+fx*along), oz=t.z-(p.pos.z+fz*along);
-          if(Math.sqrt(ox*ox+oz*oz)<=t.r+.45&&along<bestAlong){bestAlong=along;best=t;}
-        }
-        if(best)hits.push(best);
-      }else{
-        var cosLim=Math.cos((st.m.arc||1.9)/2+.3);
-        for(i=0;i<targets.length;i++){
-          t=targets[i];
-          var wx=t.x-p.pos.x, wz=t.z-p.pos.z;
-          var d=Math.sqrt(wx*wx+wz*wz);
-          if(d>st.range+t.r)continue;
-          if(d<.01||(wx*fx+wz*fz)/d>=cosLim)hits.push(t);
-        }
-      }
-      for(i=0;i<hits.length;i++){
-        var crit=Math.random()<ESPIL_CRIT_CHANCE;
-        /* PATTERN WIRING (combat spec 2026-11-26): st.dmg is the
-           pattern def's own damage - the number the skill bar
-           displays. The tree terms that used to be folded in
-           (character rank, the weapon-tree multiplier) are
-           retired (section 4.2); the equipped weapon still
-           scales the hit through espilWeaponFactor (factor,
-           above) and tags its element. */
-        var raw=st.dmg*factor*(crit?ESPIL_CRIT_MULT:1);
-        var res=null;
-        try{ res=window.__espilMonsterHit(hits[i].id,raw,p.pos.x,p.pos.z,{crit:crit,element:element}); }catch(e){}
-        if(res&&res.killed){ espilGrantKillLeo(res); espilTreeOnKill(); }
-      }
-    }
-    /* ---- incoming damage: timing evade, guard soak, death ---- */
-    window.__espilPlayerDamage=function(n,sx,sz){
-      var out={applied:0,evaded:false,guarded:false,dead:espilDead,ignored:false,def:0};
-      if(espilDead||!walkPlayer){out.ignored=true;espilLastHit=out;return out;}
-      if(espilGameT<espilGraceEnd){out.ignored=true;espilLastHit=out;return out;}
-      /* timing evade: Defense went up inside the perfect window */
-      if(espilGameT-espilDefenseAt<=ESPIL_PERFECT_WINDOW_S){
-        out.evaded=true; espilLastHit=out; espilShowEvade(); return out;
-      }
-      var dmg=Math.max(0,Math.round(n||0));
-      if(walkPlayer.guarding>0){
-        out.guarded=true; out.def=espilPlayerDefValue();
-        dmg=Math.max(0,dmg-out.def);
-      }
-      out.applied=dmg;
-      if(dmg>0){
-        espilTreeOnHurt(); /* Batch 6: armour-tree use proficiency */
-        espilHurtFeedback(dmg,sx,sz);
-        skillState.hp-=dmg;
-        if(skillState.hp<=0){
-          skillState.hp=0; out.dead=true;
-          saveSkills(); paintStatus();
-          espilEnterDeath();
-        }else{ saveSkills(); paintStatus(); }
-      }
-      espilLastHit=out;
-      return out;
-    };
-    /* ---- Batch 5 item 7 (Han 2026-11-07): player being-hit feedback ----
-       Pre-batch audit: an applied hit changed ONLY the HP flask fill
-       (paintStatus) - no camera shake, no red vignette, no flask
-       punch, no hit sound, and the source coords (sx, sz) were
-       ignored, so no knockback. This block adds all five, driven
-       from the applied-damage branch above; the canonical combat
-       math is untouched. */
-    var espilHurt={hits:0,lastDmg:0,shake:0,shakePeak:0,vig:0,vigPeak:0,punch:0,kb:0,sound:0};
-    var espilHurtVigEl=null, espilHurtCtx=null, espilHurtCanvas=null, espilHurtLastTick=0;
-    /* ================================================================
-       HIT STOP + HIT SHAKE (Han 2026-11-17, via COO): step 4 of the
-       enemy hit-feel reel - a landed hit freezes the world for a
-       few frames and nudges the camera. There is NO global clock
-       in this game (every module runs its own RAF loop with its
-       own dt clamp), so the stop is a SHARED DEADLINE:
-       window.__espilHitStopUntil (performance.now epoch, ms). The
-       monsters tick, this file's main animate and the sprite-avatar
-       stepper (espilAv2Step) each consult it and zero their own
-       world dt while it runs. Damage numbers are exempt (the
-       monsters tick steps them on real dt) - the reel's picture is
-       the world held while the number pops. Presence/network is
-       never stopped: remote players are other clients; only their
-       local interpolation pauses, under the scope switch below.
-       Requests come ONLY from inside __espilMonsterHit's body
-       (monsters.js), graded by the hit: normal / crit / kill.
-       Merge rules: the deadline is a max(), never a sum - a
-       simultaneous multi-hit takes the highest grade ONCE; a
-       re-request during a stop extends only past the current
-       deadline, and only that real extension is charged to the
-       rolling per-second budget, so chain hits cannot stun-lock
-       the world. The camera shake reuses espilHurtFeedback's
-       proven method (CSS transform on the largest canvas) on a
-       SEPARATE state - the two shakes never write each other's
-       channel state. */
-    /* THE STOP-SCOPE SWITCH: 'world' = the main loop and the
-       avatar stepper freeze too (the local player feels the hit
-       land); 'monsters' = only the monsters tick honours the
-       deadline. Flip this ONE line to change the scope. */
     var ESPIL_HIT_STOP_SCOPE='world';
-    var ESPIL_HIT_STOP_DUR={hit:0.045,crit:0.07,kill:0.10};   /* s, by grade */
-    var ESPIL_HIT_STOP_SHAKE={hit:3,crit:5,kill:6};           /* px, by grade */
-    var ESPIL_HIT_STOP_CAP=0.25;  /* max ADDED stop per rolling 1 s */
-    var espilHitStopLog=[];       /* {t, added} grants in the window */
-    var espilHitStopStats={requests:0,granted:0,covered:0,denied:0,shakes:0,lastGrade:null};
-    var espilHitShake={shake:0,peak:0};
-    var espilHitShakeCanvas=null, espilHitShakeLastTick=0;
+    window.__espilPlayerDamage=function(){
+      return {applied:0,evaded:false,guarded:false,dead:espilDead,ignored:true,def:0};
+    };
+    function espilHealTrigger(){}
+    window.__espilHitStop=function(){};
     window.__espilHitStopUntil=0;
-    window.__espilHitStop=function(grade){
-      var dur=ESPIL_HIT_STOP_DUR[grade];
-      if(!dur)return;
-      espilHitStopStats.requests++;
-      espilHitStopStats.lastGrade=grade;
-      var now=performance.now();
-      while(espilHitStopLog.length&&now-espilHitStopLog[0].t>1000)espilHitStopLog.shift();
-      var used=0;
-      for(var i=0;i<espilHitStopLog.length;i++)used+=espilHitStopLog[i].added;
-      var cur=window.__espilHitStopUntil||0;
-      var newUntil=Math.max(cur,now+dur*1000);
-      var added=(newUntil-Math.max(cur,now))/1000;
-      if(added<=0){ espilHitStopStats.covered++; }
-      else{
-        if(used+added>ESPIL_HIT_STOP_CAP+1e-9){ espilHitStopStats.denied++; return; }
-        espilHitStopLog.push({t:now,added:added});
-        window.__espilHitStopUntil=newUntil;
-        espilHitStopStats.granted++;
-      }
-      /* shake: the grade's peak, max-merged like the deadline -
-         simultaneous hits shake once, at the highest grade */
-      var px=ESPIL_HIT_STOP_SHAKE[grade]||0;
-      if(px>espilHitShake.shake){ espilHitShake.shake=px; espilHitShake.peak=px; espilHitStopStats.shakes++; }
-      espilHitShakeLastTick=now;
-    };
-    window.__espilHitStopState=function(){
-      var now=performance.now(), used=0;
-      for(var i=0;i<espilHitStopLog.length;i++)if(now-espilHitStopLog[i].t<=1000)used+=espilHitStopLog[i].added;
-      return { scope:ESPIL_HIT_STOP_SCOPE,
-        until:window.__espilHitStopUntil||0,
-        remainingMs:Math.max(0,Math.round((window.__espilHitStopUntil||0)-now)),
-        active:now<(window.__espilHitStopUntil||0),
-        granted1s:Math.round(used*1000)/1000,
-        cap:ESPIL_HIT_STOP_CAP,
-        dur:{hit:ESPIL_HIT_STOP_DUR.hit,crit:ESPIL_HIT_STOP_DUR.crit,kill:ESPIL_HIT_STOP_DUR.kill},
-        shakePx:{hit:ESPIL_HIT_STOP_SHAKE.hit,crit:ESPIL_HIT_STOP_SHAKE.crit,kill:ESPIL_HIT_STOP_SHAKE.kill},
-        shake:Math.round(espilHitShake.shake*100)/100, shakePeak:espilHitShake.peak,
-        stats:{requests:espilHitStopStats.requests,granted:espilHitStopStats.granted,
-          covered:espilHitStopStats.covered,denied:espilHitStopStats.denied,
-          shakes:espilHitStopStats.shakes,lastGrade:espilHitStopStats.lastGrade} };
-    };
-    /* shake decay driver: the espilHurtFeedback method (33 ms
-       interval, largest canvas, random offsets, 26/s decay) on
-       this block's own state */
-    setInterval(function(){
-      if(espilHitShake.shake<=0)return;
-      var now=performance.now();
-      var dt=Math.min(.1,(now-espilHitShakeLastTick)/1000||.033);
-      espilHitShakeLastTick=now;
-      espilHitShake.shake=Math.max(0,espilHitShake.shake-dt*26);
-      try{
-        if(!espilHitShakeCanvas||!espilHitShakeCanvas.isConnected){
-          var cvs=document.querySelectorAll('canvas'), best=null, ba=0;
-          for(var ci=0;ci<cvs.length;ci++){
-            var a=cvs[ci].clientWidth*cvs[ci].clientHeight;
-            if(a>ba){ ba=a; best=cvs[ci]; }
-          }
-          espilHitShakeCanvas=best;
-        }
-        if(espilHitShakeCanvas){
-          if(espilHitShake.shake>.05){
-            var ox=(Math.random()*2-1)*espilHitShake.shake, oy=(Math.random()*2-1)*espilHitShake.shake*.7;
-            espilHitShakeCanvas.style.transform='translate('+ox.toFixed(1)+'px,'+oy.toFixed(1)+'px)';
-          }else espilHitShakeCanvas.style.transform='';
-        }
-      }catch(e){}
-    },33);
-    function espilHurtEnsureVig(){
-      if(espilHurtVigEl)return espilHurtVigEl;
-      var el=document.createElement('div');
-      el.id='espil-hurt-vignette';
-      el.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9993;opacity:0;'+
-        'background:radial-gradient(ellipse at center, rgba(190,10,10,0) 52%, rgba(190,10,10,.62) 100%);';
-      document.body.appendChild(el);
-      espilHurtVigEl=el; return el;
-    }
-    function espilHurtSound(){
-      try{
-        var AC=window.AudioContext||window.webkitAudioContext;
-        if(!AC)return;
-        if(!espilHurtCtx)espilHurtCtx=new AC();
-        if(espilHurtCtx.state==='suspended'){ var rp=espilHurtCtx.resume(); if(rp&&rp.catch)rp.catch(function(){}); }
-        var t=espilHurtCtx.currentTime;
-        var o=espilHurtCtx.createOscillator(), g=espilHurtCtx.createGain();
-        o.type='triangle';
-        o.frequency.setValueAtTime(165,t);
-        o.frequency.exponentialRampToValueAtTime(58,t+.16);
-        g.gain.setValueAtTime(.28,t);
-        g.gain.exponentialRampToValueAtTime(.001,t+.2);
-        o.connect(g); g.connect(espilHurtCtx.destination);
-        o.start(t); o.stop(t+.22);
-        espilHurt.sound++;
-      }catch(e){}
-    }
-    function espilHurtFeedback(dmg,sx,sz){
-      /* Batch 6 Item D: the sprite avatar plays its hit set (the
-         GLB avatar has no 'hit' action, so this is a no-op there). */
-      try{ if(walkPlayer&&walkPlayer.av&&walkPlayer.av.playOneShot)walkPlayer.av.playOneShot('hit',450); }catch(e){}
-      espilHurt.hits++; espilHurt.lastDmg=dmg;
-      espilHurt.shakePeak=Math.min(14,4+dmg*.7);    /* px offset amplitude, scales with damage */
-      espilHurt.shake=espilHurt.shakePeak;
-      espilHurt.vigPeak=Math.min(.92,.38+dmg*.022); /* vignette opacity peak */
-      espilHurt.vig=espilHurt.vigPeak;
-      espilHurtEnsureVig();
-      espilHurt.punch++;
-      try{
-        var wrap=document.getElementById('hp-flask-wrap');
-        if(wrap){
-          wrap.style.transition='transform .16s ease-out';
-          wrap.style.transform='scale(1.22)';
-          setTimeout(function(){ wrap.style.transform='scale(1)'; },170);
-        }
-      }catch(e){}
-      espilHurtSound();
-      /* knockback: away from the hit source, collision-substepped */
-      try{
-        if(walkPlayer&&!walkPlayer.flying&&isFinite(sx)&&isFinite(sz)){
-          var dx=walkPlayer.pos.x-sx, dz=walkPlayer.pos.z-sz;
-          var dl=Math.sqrt(dx*dx+dz*dz);
-          if(dl>.01){
-            var total=Math.min(1.15,.45+dmg*.05), steps=5, moved=0;
-            for(var si=0;si<steps;si++){
-              var nx=walkPlayer.pos.x+dx/dl*(total/steps), nz=walkPlayer.pos.z+dz/dl*(total/steps);
-              var pr=window.__espilCollisionProbe?window.__espilCollisionProbe(nx,nz):null;
-              if(pr&&pr.blocked)break;
-              if(espilPolyPointBlocked(nx,nz,walkPlayer.pos.y))break; /* COLLISION FIX (Han 2026-11-26, directive 7): knockback also consults the building records */
-              walkPlayer.pos.x=nx; walkPlayer.pos.z=nz; moved+=total/steps;
-            }
-            espilHurt.kb=Math.round((espilHurt.kb+moved)*100)/100;
-          }
-        }
-      }catch(e){}
-      espilHurtLastTick=performance.now();
-    }
-    /* decay driver: shake the largest canvas (the map), fade the vignette */
-    setInterval(function(){
-      if(espilHurt.shake<=0&&espilHurt.vig<=0)return;
-      var now=performance.now();
-      var dt=Math.min(.1,(now-espilHurtLastTick)/1000||.033);
-      espilHurtLastTick=now;
-      espilHurt.shake=Math.max(0,espilHurt.shake-dt*26);
-      espilHurt.vig=Math.max(0,espilHurt.vig-dt*1.5);
-      try{
-        if(!espilHurtCanvas||!espilHurtCanvas.isConnected){
-          var cvs=document.querySelectorAll('canvas'), best=null, ba=0;
-          for(var ci=0;ci<cvs.length;ci++){
-            var a=cvs[ci].clientWidth*cvs[ci].clientHeight;
-            if(a>ba){ ba=a; best=cvs[ci]; }
-          }
-          espilHurtCanvas=best;
-        }
-        if(espilHurtCanvas){
-          if(espilHurt.shake>.05){
-            var ox=(Math.random()*2-1)*espilHurt.shake, oy=(Math.random()*2-1)*espilHurt.shake*.7;
-            espilHurtCanvas.style.transform='translate('+ox.toFixed(1)+'px,'+oy.toFixed(1)+'px)';
-          }else espilHurtCanvas.style.transform='';
-        }
-        if(espilHurtVigEl)espilHurtVigEl.style.opacity=espilHurt.vig.toFixed(3);
-      }catch(e){}
-    },33);
-    window.__espilHurtFxState=function(){
-      return { hits:espilHurt.hits, lastDmg:espilHurt.lastDmg,
-        shake:Math.round(espilHurt.shake*100)/100, shakePeak:espilHurt.shakePeak,
-        vig:Math.round(espilHurt.vig*1000)/1000, vigPeak:espilHurt.vigPeak,
-        punch:espilHurt.punch, kb:espilHurt.kb, sound:espilHurt.sound };
-    };
-    /* ================================================================
-       HEAL FX (Han 2026-11-13, via COO): the 5-step healing-feel
-       treatment, applied to EVERY HP-recovery moment:
-         1. Fill it smoothly - the flask/HUD fill animates up instead
-            of jumping (drives paintStatus display values).
-         2. Rising pluses - small "+" signs rise from the player.
-         3. Aura - a light pillar wraps the player (one reused THREE
-            cylinder in mapScene).
-         4. Big number - the recovered amount (+N) shows BIG above
-            the head, with a confetti burst.
-         5. Count it up - the HP number ticks up to the true value.
-       ONE shared entry point: espilHealTrigger(dHp, dMp), called by
-       __espilApplyRecovery (food/drink through panels' listener, and
-       any future caller) and by espilReviveCommon (village revive,
-       death-screen potion, arena stock + cash revives). No other
-       heal presentation exists anywhere.
-       PRESENTATION ONLY: HP/MP state changes instantly, in the same
-       amounts as before (the D4 draft table is untouched); this layer
-       only animates what is DISPLAYED, over 900 ms, and lands
-       EXACTLY on true state. Rules:
-       - Damage wins: if true state drops below an animation's
-         target mid-window, that bar's animation cancels and state
-         renders at once; the renderer also hard-caps the display at
-         true state, so a heal can never mask a hit.
-       - Trickle gains above the target (MP regen, armour a_regen)
-         are absorbed into the target, so the count still lands
-         exactly on state.
-       - Rapid successive heals: no queue. The bar animation
-         RESTARTS from the current display value toward the new true
-         state with a fresh window; the world FX restarts with the
-         LATEST event's amount (amounts are per-event, not summed).
-       - Passive trickles are not events and never fire the FX -
-         they already move the bars smoothly on their own.
-       - An MP-only event (e.g. Canned Coffee) runs the same 5 steps
-         on the MP bar in a blue palette, big number = the MP amount;
-         when both rise, HP is the headline and MP rides as a sub-line.
-       Cost: 23 pooled DOM nodes + 1 pooled THREE mesh, created once;
-       per active frame <= 24 style writes + 3 projections + O(1)
-       bar math; zero per-frame allocation; idle cost is one
-       early-return per frame.
-       ================================================================ */
-    var ESPIL_HEAL_DUR_MS=900;    /* steps 1+5: fill + count-up window */
-    var ESPIL_HEAL_FX_S=1.15;     /* steps 2-4: pluses/aura/number life */
-    var espilHealDisp={
-      hp:{active:false,from:0,to:0,t:0,val:0},
-      mp:{active:false,from:0,to:0,t:0,val:0},
-      triggers:0,lastHp:0,lastMp:0
-    };
-    function espilHealDispVal(bar){
-      var b=espilHealDisp[bar];
-      return b.active?b.val:((bar==='hp')?skillState.hp:skillState.mp);
-    }
-    /* mmo-hud.js reads this so its HP/MP bars share the same display
-       values (its own state read stays the fallback when inactive -
-       the values returned here already fall back to true state). */
-    window.__espilHealDisplay=function(){
-      return { active:espilHealDisp.hp.active||espilHealDisp.mp.active,
-        hp:espilHealDispVal('hp'), mp:espilHealDispVal('mp'),
-        maxhp:skillState.maxhp, maxmp:skillState.maxmp };
-    };
-    window.__espilHealFxState=function(){
-      var f=espilHealFx;
-      return { triggers:espilHealDisp.triggers,
-        lastHp:espilHealDisp.lastHp, lastMp:espilHealDisp.lastMp,
-        hpAnim:espilHealDisp.hp.active?{from:Math.round(espilHealDisp.hp.from*10)/10,to:espilHealDisp.hp.to,val:Math.round(espilHealDisp.hp.val*10)/10}:null,
-        mpAnim:espilHealDisp.mp.active?{from:Math.round(espilHealDisp.mp.from*10)/10,to:espilHealDisp.mp.to,val:Math.round(espilHealDisp.mp.val*10)/10}:null,
-        dispHp:Math.round(espilHealDispVal('hp')*10)/10, dispMp:Math.round(espilHealDispVal('mp')*10)/10,
-        worldActive:f.active, worldT:Math.round(f.t*100)/100,
-        pillarVisible:!!(f.pillar&&f.pillar.visible),
-        numText:f.numBig?f.numBig.textContent:null };
-    };
-    function espilHealStartBar(bar,delta){
-      var b=espilHealDisp[bar];
-      var cur=(bar==='hp')?skillState.hp:skillState.mp;
-      b.from=b.active?b.val:(cur-delta);
-      b.to=cur; b.t=0; b.val=b.from; b.active=true;
-    }
-    function espilHealTickBar(bar,dt){
-      var b=espilHealDisp[bar];
-      if(!b.active)return false;
-      var cur=(bar==='hp')?skillState.hp:skillState.mp;
-      if(cur<b.to){ b.active=false; b.val=cur; return true; }  /* damage/death wins */
-      if(cur>b.to)b.to=cur;                                   /* absorb trickle gains */
-      b.t+=dt*1000;
-      var k=Math.min(1,b.t/ESPIL_HEAL_DUR_MS), e=1-Math.pow(1-k,3);
-      b.val=b.from+(b.to-b.from)*e;
-      if(k>=1){ b.active=false; b.val=b.to; }
-      return true;
-    }
-    function espilHealTick(dt){
-      var dirty=false;
-      if(espilHealTickBar('hp',dt))dirty=true;
-      if(espilHealTickBar('mp',dt))dirty=true;
-      if(dirty)paintStatus();
-      espilHealFxTick(dt);
-    }
-    function espilHealTrigger(dHp,dMp){
-      /* amounts RECOVERED: a revive can set MP below its pre-death
-         value (50% of max < current) - that is not a negative heal. */
-      dHp=Math.max(0,dHp||0); dMp=Math.max(0,dMp||0);
-      if(dHp<=0&&dMp<=0)return;
-      espilHealDisp.triggers++;
-      espilHealDisp.lastHp=dHp; espilHealDisp.lastMp=dMp;
-      if(dHp>0)espilHealStartBar('hp',dHp);
-      if(dMp>0)espilHealStartBar('mp',dMp);
-      espilHealFxStart(dHp,dMp);
-      paintStatus();
-    }
-    /* ---- steps 2-4: player-anchored world FX (pooled) ---- */
-    var espilHealFx={ active:false, t:0, dHp:0, dMp:0,
-      layer:null, numWrap:null, numBig:null, numSub:null,
-      pluses:[], confetti:[], plusSeed:[], confSeed:[],
-      pillar:null, pillarMat:null, vec:null };
-    function espilHealFxEnsure(){
-      var f=espilHealFx;
-      if(f.layer)return true;
-      try{
-        var layer=document.createElement('div');
-        layer.id='espil-healfx';
-        layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9993;overflow:hidden;display:none;';
-        var wrap=document.createElement('div');
-        wrap.style.cssText='position:absolute;left:-600px;top:-600px;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;';
-        var big=document.createElement('div');
-        big.style.cssText='font:900 46px Manrope,sans-serif;line-height:1;'+
-          'text-shadow:0 0 16px rgba(105,240,174,.9),0 2px 6px rgba(0,0,0,.8);';
-        var sub=document.createElement('div');
-        sub.style.cssText='font:800 19px Manrope,sans-serif;line-height:1.25;'+
-          'text-shadow:0 0 10px rgba(124,199,255,.9),0 2px 5px rgba(0,0,0,.8);';
-        wrap.appendChild(big); wrap.appendChild(sub); layer.appendChild(wrap);
-        var i,el;
-        for(i=0;i<8;i++){
-          el=document.createElement('div');
-          el.textContent='+';
-          el.style.cssText='position:absolute;left:-600px;top:-600px;transform:translate(-50%,-50%);'+
-            'font:900 20px Manrope,sans-serif;text-shadow:0 0 8px rgba(105,240,174,.8),0 1px 4px rgba(0,0,0,.7);opacity:0;';
-          layer.appendChild(el); f.pluses.push(el);
-        }
-        for(i=0;i<14;i++){
-          el=document.createElement('div');
-          el.style.cssText='position:absolute;left:-600px;top:-600px;width:7px;height:11px;border-radius:2px;opacity:0;';
-          layer.appendChild(el); f.confetti.push(el);
-        }
-        document.body.appendChild(layer);
-        f.layer=layer; f.numWrap=wrap; f.numBig=big; f.numSub=sub;
-        return true;
-      }catch(e){ return false; }
-    }
-    function espilHealPillarTex(){
-      var cv=document.createElement('canvas'); cv.width=4; cv.height=256;
-      var g=cv.getContext('2d');
-      var gr=g.createLinearGradient(0,0,0,256);
-      gr.addColorStop(0,'rgba(255,255,255,0)');
-      gr.addColorStop(.35,'rgba(255,255,255,.38)');
-      gr.addColorStop(.62,'rgba(255,255,255,.85)');
-      gr.addColorStop(.85,'rgba(255,255,255,.55)');
-      gr.addColorStop(1,'rgba(255,255,255,.12)');
-      g.fillStyle=gr; g.fillRect(0,0,4,256);
-      var tx=new THREE.CanvasTexture(cv);
-      return tx;
-    }
-    function espilHealFxStart(dHp,dMp){
-      var f=espilHealFx;
-      if(!espilHealFxEnsure())return;
-      var hpLed=dHp>0;
-      var mainCol=hpLed?'#69f0ae':'#7cc7ff';
-      f.dHp=dHp; f.dMp=dMp; f.t=0; f.active=true;
-      f.numBig.textContent='+'+Math.round(hpLed?dHp:dMp);
-      f.numBig.style.color=mainCol;
-      f.numBig.style.textShadow=hpLed?
-        '0 0 16px rgba(105,240,174,.9),0 2px 6px rgba(0,0,0,.8)':
-        '0 0 16px rgba(124,199,255,.9),0 2px 6px rgba(0,0,0,.8)';
-      f.numSub.textContent=(hpLed&&dMp>0)?('+'+Math.round(dMp)+' MP'):'';
-      f.numSub.style.color='#7cc7ff';
-      var i,r;
-      f.plusSeed.length=0;
-      for(i=0;i<f.pluses.length;i++){
-        r=Math.random;
-        var blue=(!hpLed)||(dMp>0&&i>=6);
-        f.pluses[i].style.color=blue?'#7cc7ff':'#69f0ae';
-        f.pluses[i].style.fontSize=(15+Math.floor(r()*10))+'px';
-        f.plusSeed.push({dx:(r()*104-52),delay:i*0.05+r()*0.09,rise:0.68+r()*0.28});
-      }
-      var pal=hpLed?['#69f0ae','#ffd76a','#ffffff','#a7f3c9']:['#7cc7ff','#ffffff','#bfe3ff','#ffd76a'];
-      f.confSeed.length=0;
-      for(i=0;i<f.confetti.length;i++){
-        r=Math.random;
-        f.confetti[i].style.background=pal[i%pal.length];
-        f.confSeed.push({vx:(r()*190-95),vy:-(60+r()*110),rot:r()*360,spin:(r()*520-260)});
-      }
-      if(mapScene&&typeof THREE!=='undefined'){
-        try{
-          if(!f.pillar){
-            var geo=new THREE.CylinderGeometry(0.85,1.05,3.4,24,1,true);
-            f.pillarMat=new THREE.MeshBasicMaterial({map:espilHealPillarTex(),color:0x69f0ae,
-              transparent:true,opacity:0,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
-              depthWrite:false,fog:false});
-            f.pillar=new THREE.Mesh(geo,f.pillarMat);
-            f.pillar.renderOrder=6; f.pillar.frustumCulled=false; f.pillar.visible=false;
-            mapScene.add(f.pillar);
-          }
-          f.pillarMat.color.set(hpLed?0x69f0ae:0x7cc7ff);
-        }catch(e){}
-      }
-      f.layer.style.display='block';
-    }
-    function espilHealFxHide(){
-      var f=espilHealFx,i;
-      if(f.layer)f.layer.style.display='none';
-      if(f.pillar)f.pillar.visible=false;
-      for(i=0;i<f.pluses.length;i++)f.pluses[i].style.opacity='0';
-      for(i=0;i<f.confetti.length;i++)f.confetti[i].style.opacity='0';
-    }
-    function espilHealFxTick(dt){
-      var f=espilHealFx;
-      if(!f.active)return;
-      f.t+=dt;
-      if(f.t>=ESPIL_HEAL_FX_S){ f.active=false; espilHealFxHide(); return; }
-      var t=f.t;
-      if(!walkPlayer||typeof mapCamera==='undefined'||!mapCamera||
-         !document.body.classList.contains('in-map')){
-        if(f.layer)f.layer.style.display='none';
-        if(f.pillar)f.pillar.visible=false;
-        return;
-      }
-      if(f.layer&&f.layer.style.display==='none')f.layer.style.display='block';
-      if(!f.vec)f.vec=new THREE.Vector3();
-      var v=f.vec, px=walkPlayer.pos.x, py=walkPlayer.pos.y, pz=walkPlayer.pos.z;
-      function sx(h){ v.set(px,py+h,pz).project(mapCamera); return (v.x*.5+.5)*window.innerWidth; }
-      function sy(h){ v.set(px,py+h,pz).project(mapCamera); return (-v.y*.5+.5)*window.innerHeight; }
-      v.set(px,py+0.2,pz).project(mapCamera);
-      if(v.z>1||v.z<-1||Math.abs(v.x)>1.15||Math.abs(v.y)>1.15){
-        if(f.layer)f.layer.style.display='none';
-        if(f.pillar)f.pillar.visible=false;
-        return;
-      }
-      var X=sx(0.2), Ymid=sy(1.05), Ytop=sy(2.3), Ynum=sy(2.55);
-      var i,el,lt,p;
-      /* step 2: rising pluses */
-      for(i=0;i<f.pluses.length;i++){
-        el=f.pluses[i]; var sd=f.plusSeed[i];
-        lt=t-sd.delay;
-        if(lt<0||lt>sd.rise){ el.style.opacity='0'; continue; }
-        p=lt/sd.rise;
-        el.style.left=(X+sd.dx*(0.55+0.45*p))+'px';
-        el.style.top=(Ymid+(Ytop-Ymid)*p)+'px';
-        el.style.opacity=String(p<0.15?(p/0.15):(p>0.7?((1-p)/0.3):1));
-      }
-      /* step 4: big number (pop, settle, fade) + confetti burst */
-      var popK=Math.min(1,t/0.16), scale=0.55+0.65*(1-Math.pow(1-popK,3));
-      if(t>0.16)scale=1.2-0.2*Math.min(1,(t-0.16)/0.14);
-      var nOp=t<0.8?1:Math.max(0,1-(t-0.8)/0.35);
-      f.numWrap.style.left=X+'px';
-      f.numWrap.style.top=(Ynum-t*14)+'px';
-      f.numWrap.style.opacity=String(nOp);
-      f.numWrap.style.transform='translate(-50%,-50%) scale('+scale.toFixed(3)+')';
-      for(i=0;i<f.confetti.length;i++){
-        el=f.confetti[i]; var cs=f.confSeed[i];
-        if(t>0.95){ el.style.opacity='0'; continue; }
-        el.style.left=(X+cs.vx*t)+'px';
-        el.style.top=(Ynum+cs.vy*t+300*t*t)+'px';
-        el.style.opacity=String(t<0.55?1:Math.max(0,1-(t-0.55)/0.4));
-        el.style.transform='translate(-50%,-50%) rotate('+(cs.rot+cs.spin*t).toFixed(1)+'deg)';
-      }
-      /* step 3: aura pillar follows the player */
-      if(f.pillar&&f.pillarMat){
-        f.pillar.visible=true;
-        f.pillar.position.set(px,py+1.65,pz);
-        f.pillar.rotation.y+=dt*0.9;
-        var pOp=t<0.12?(t/0.12)*0.5:(t>0.75?0.5*Math.max(0,1-(t-0.75)/0.4):0.5);
-        f.pillarMat.opacity=pOp;
-        var ps=1+0.1*Math.min(1,t/0.5);
-        f.pillar.scale.set(ps,1,ps);
-      }
-    }
     /* ================================================================
        WATER-ENTRY FEEL (Han 2026-11-15, reel DfEo_LhxVRJ): the five
        steps as ONE shared treatment, fired ONLY from the swimming
@@ -12167,187 +11150,22 @@
       return {name:'Weapon Art',icon:'⚔️',art:'art',color:0xffd76e,css:'#ffd76e',dmg:6,range:3.6,cd:2.2,arc:2.2,y:1.05,desc:'Equip a weapon to give the art its form.'};
     }
     /* ================================================================
-       WEAPON LOADOUT (combat spec 2026-11-26, section 2 + P2)
-       espil_loadout_v1 = {slots:[name|null x4], active:0..3}.
-       The loadout DESIGNATES held weapons; the equipped weapon
-       itself always lives in panels' espil_equipped, and every
-       equip write goes through panels' own path
-       (window.__espilGear.equip - the same write the bag's
-       Equip button makes). Invariant: the active slot names
-       the equipped weapon (or the last one, while unarmed).
-       - Number keys 1-4 / loadout-row presses switch: the
-         target slot's weapon is equipped through panels.
-       - An equip made anywhere else (the bag) is adopted:
-         the 'espil-gear-changed' event re-syncs the active
-         slot, so the patterns (which follow the equipped
-         weapon) and the loadout never disagree.
-       - Designation is assigned in the bag (panels calls
-         __espilLoadout.assign); assigning to the active slot
-         also equips.
-       Q9 drafts (unanswered, reversible): switch cooldown
-       0.5 s, shared across slots; pattern cooldowns are keyed
-       by pattern slot, not by weapon (in doMove), so a switch
-       neither resets nor inherits a pattern cooldown.
+       REMOVAL PACKAGE 2 (plan R-1c, 5.5): the loadout block is
+       cut. The sprite avatar section below (K-8) stays
+       byte-identical. Residue: story.js (D-2, untouched) reads
+       the equipped weapon family through window.__espilPatterns
+       (guarded, with its own stored-record fallback); the hook
+       stays with an empty table and null defs, so no weapon art
+       resolves and nothing throws. Removal owner: the D-2
+       package. The loadout window hook gets NO stub: its only
+       readers were this block and the panels designation row,
+       both cut in this package.
        ================================================================ */
-    var ESPIL_LOADOUT_KEY='espil_loadout_v1';
-    var espilLoadoutCache=null, espilSwitchCdUntil=0;
-    function espilLoadout(){
-      if(espilLoadoutCache)return espilLoadoutCache;
-      var L={slots:[null,null,null,null],active:0};
-      var had=false;
-      try{
-        var raw=JSON.parse(window.localStorage.getItem(ESPIL_LOADOUT_KEY)||'null');
-        if(raw){
-          had=true;
-          if(raw.slots&&raw.slots.length)for(var i=0;i<4;i++)L.slots[i]=raw.slots[i]||null;
-          if(typeof raw.active==='number')L.active=Math.max(0,Math.min(3,raw.active|0));
-        }
-      }catch(e){}
-      if(!had){
-        /* First run: the currently equipped weapon (panels'
-           state) seeds the active slot, so the weapon already
-           in hand is the player's slot 1 from the start. */
-        try{
-          var eq=JSON.parse(window.localStorage.getItem('espil_equipped')||'null');
-          if(eq&&eq.weapon)L.slots[L.active]=eq.weapon;
-        }catch(e){}
-      }
-      espilLoadoutCache=L;
-      return L;
-    }
-    function espilLoadoutSave(){
-      try{ window.localStorage.setItem(ESPIL_LOADOUT_KEY,JSON.stringify(espilLoadout())); }catch(e){}
-    }
-    function espilEquippedWeaponName(){
-      try{
-        var eq=JSON.parse(window.localStorage.getItem('espil_equipped')||'null');
-        return (eq&&eq.weapon)||null;
-      }catch(e){ return null; }
-    }
-    function paintLoadoutRow(){
-      var L=espilLoadout();
-      for(var n=0;n<4;n++){
-        var b=document.getElementById('item-'+(n+1));
-        if(!b)continue;
-        var w=L.slots[n];
-        b.classList.toggle('is-active',n===L.active);
-        b.classList.toggle('is-locked',!w);
-        var fam=null;
-        if(w&&window.__espilGearWindow&&window.__espilGearWindow.itemOf){
-          var it=window.__espilGearWindow.itemOf(w);
-          if(it&&it.app)fam=it.app.shape;
-        }
-        var sic=fam?pxIcon(fam):'';
-        var ic=b.querySelector('.sicon');
-        if(ic)ic.innerHTML=sic?'<img alt="" src="'+sic+'">':'';
-        var mn=b.querySelector('.mn');
-        if(mn)mn.textContent=fam?fam.toUpperCase():'—';
-        b.setAttribute('aria-label',w?('Loadout slot '+(n+1)+': '+w+(n===L.active?' (equipped)':'')):('Loadout slot '+(n+1)+': empty'));
-        b.title=w?('Loadout '+(n+1)+' — '+w):'Empty loadout slot — designate a weapon in the bag';
-      }
-    }
-    function espilSwitchLoadout(n){
-      if(!cityPhaseActive||!walkPlayer)return;
-      if(window.__espilEntryMode==='shop')return;
-      if(espilDead)return;
-      if(n<0||n>3)return;
-      var L=espilLoadout();
-      var w=L.slots[n];
-      if(n===L.active){
-        /* Already the active slot: re-draw its weapon if the
-           bag unequipped it meanwhile. */
-        if(w&&espilEquippedWeaponName()!==w&&window.__espilGear&&window.__espilGear.equip){
-          window.__espilGear.equip(w);
-          paintLoadoutRow(); paintMoveSlots();
-        }
-        return;
-      }
-      if(!w){
-        if(window.__espilToast)window.__espilToast('Loadout slot '+(n+1)+' is empty — designate a weapon in the bag.');
-        return;
-      }
-      if(espilGameT<espilSwitchCdUntil)return; /* Q9 draft: 0.5 s shared switch cooldown */
-      espilSwitchCdUntil=espilGameT+.5;
-      L.active=n; espilLoadoutSave();
-      if(window.__espilGear&&window.__espilGear.equip)window.__espilGear.equip(w);
-      paintLoadoutRow(); paintMoveSlots();
-      if(window.__espilToast)window.__espilToast('⚔️ '+w);
-    }
-    function espilLoadoutAssign(name,n){
-      var it=(window.__espilGearWindow&&window.__espilGearWindow.itemOf)?window.__espilGearWindow.itemOf(name):null;
-      if(!it||it.slot!=='weapon')return {ok:false,why:'not-a-weapon'};
-      if(n<0||n>3)return {ok:false,why:'slot'};
-      var L=espilLoadout();
-      for(var i=0;i<4;i++)if(L.slots[i]===name&&i!==n)L.slots[i]=null;
-      L.slots[n]=name; espilLoadoutSave();
-      if(n===L.active&&window.__espilGear&&window.__espilGear.equip)window.__espilGear.equip(name);
-      paintLoadoutRow(); paintMoveSlots();
-      return {ok:true,slot:n};
-    }
-    /* Adoption: an equip made outside the loadout (the bag's
-       Equip button, a story grant) re-syncs the designation -
-       the newly equipped weapon becomes the active slot's
-       content, or activates the slot already holding it. */
-    window.addEventListener('espil-gear-changed',function(){
-      var w=espilEquippedWeaponName();
-      if(!w)return;
-      var L=espilLoadout();
-      if(L.slots[L.active]!==w){
-        var j=L.slots.indexOf(w);
-        if(j>=0)L.active=j; else L.slots[L.active]=w;
-        espilLoadoutSave();
-      }
-      paintLoadoutRow(); paintMoveSlots();
-    });
-    window.__espilLoadout={
-      state:function(){ var L=espilLoadout(); return {slots:L.slots.slice(),active:L.active,equipped:espilEquippedWeaponName(),switchCdLeft:Math.max(0,Math.round((espilSwitchCdUntil-espilGameT)*100)/100)}; },
-      switchTo:espilSwitchLoadout,
-      assign:espilLoadoutAssign
-    };
     window.__espilPatterns={
-      table:ESPIL_FAMILY_PATTERNS,
-      def:function(slot){ var d=espilPatternDef(slot); return d?{name:d.name,dmg:d.dmg,range:d.range,cd:d.cd,proj:!!d.proj,guard:!!d.guard,dashMove:!!d.dashMove,art:d.art||null}:null; },
-      family:function(){ return espilFamilyEquipped(); }
+      table:{},
+      def:function(){ return null; },
+      family:function(){ return null; }
     };
-    /* Combat spec 4.2: the a_vital / a_ward tree bonuses are
-       retired - max HP / MP are the bases (100 / 50) again. The
-       recompute-on-boot shape is the one the tree init used to
-       run, so a stored larger max from the tree era does not
-       ride forward; hp / mp clamp to the bases. */
-    (function espilBaseStatsInit(){
-      skillState.maxhp=100;
-      skillState.maxmp=50;
-      if(skillState.hp>skillState.maxhp)skillState.hp=skillState.maxhp;
-      if(skillState.mp>skillState.maxmp)skillState.mp=skillState.maxmp;
-    })();
-    /* ---- skill range mesh (FEEL spec): a ground disc whose
-       gradient texture runs from 50% opacity at the centre to
-       clear at the rim, stamped by the Batch 6 skills via fxPool. */
-    var espilRangeTex=null;
-    function espilRangeGradientTex(){
-      if(espilRangeTex)return espilRangeTex;
-      var cv=document.createElement('canvas'); cv.width=cv.height=128;
-      var g=cv.getContext('2d');
-      var gr=g.createRadialGradient(64,64,4,64,64,64);
-      gr.addColorStop(0,'rgba(255,255,255,0.5)');
-      gr.addColorStop(0.5,'rgba(255,255,255,0.25)');
-      gr.addColorStop(1,'rgba(255,255,255,0)');
-      g.fillStyle=gr; g.fillRect(0,0,128,128);
-      espilRangeTex=new THREE.CanvasTexture(cv);
-      return espilRangeTex;
-    }
-    function spawnRangeMesh(st){
-      if(!walkPlayer||!mapScene)return;
-      var geo=new THREE.CircleGeometry(1,40);
-      var mat=new THREE.MeshBasicMaterial({color:st.m.color,transparent:true,opacity:.5,map:espilRangeGradientTex(),depthWrite:false,side:THREE.DoubleSide});
-      var mesh=new THREE.Mesh(geo,mat);
-      mesh.rotation.x=-Math.PI/2;
-      var grp=new THREE.Group();
-      grp.add(mesh);
-      grp.position.set(walkPlayer.pos.x,.07,walkPlayer.pos.z);
-      mapScene.add(grp);
-      fxPool.push({grp:grp,mat:mat,geo:geo,t:0,life:.4,s0:st.range*.35,s1:st.range,o0:.5});
-    }
     /* ---------------- Item D: the 2D sprite avatar ----------------
        Guests render as billboard sprites from the delivered motion
        sets, copied into assets/char2d/ with uniform fNN.webp names
