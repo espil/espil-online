@@ -10400,40 +10400,40 @@
       });
     }
     /* ================================================================
-       REMOVAL PACKAGE 2 (plan R-1b / R-1d / R-1f, 5.5): the damage
-       core, the hit-stop block and the heal FX block are cut.
-       Residue:
+       REMOVAL PACKAGE 2 (plan R-1b / R-1d / R-1f, 5.5) cut the damage
+       core, the hit-stop block and the heal FX block; REMOVAL
+       PACKAGE 3a (plan D-1) then removed the D-1 stub seams together
+       with monsters.js itself:
+       - window.__espilPlayerDamage and window.__espilHitStop are
+         GONE: monsters.js was their only caller (reader census in
+         removal-p3a/BUILD-REPORT.md: no surviving file reads
+         either name) and it leaves in the same package.
+       - window.__espilHitStopUntil's pin is GONE: the two main
+         loops read the deadline with a || 0 fallback every frame,
+         so an unset deadline evaluates to the same 0 the pin held,
+         and nothing can raise it now.
+       Residue that STAYS, with its surviving readers:
        - The four state lines stay verbatim: the uncut death /
          revive complex teleports to ESPIL_SPAWN and reads
          ESPIL_REVIVE_GRACE_S; the main loop and the revive math
          read espilGameT / espilDead / espilGraceEnd /
          espilDefenseAt / espilLastHit.
-       - window.__espilPlayerDamage: monsters.js (D-1, untouched)
-         calls this seam when a monster attack lands; the stub
-         reports every hit ignored - the player takes no damage
-         and nothing throws. Removal owner: the D-1 package.
        - espilHealTrigger: the uncut recovery / revive code calls
-         it unguarded; defined no-op. Owner: D-1 / D-2 packages.
-       - window.__espilHitStop / window.__espilHitStopUntil:
-         monsters.js requests hit-stop through a typeof guard and
-         reads the shared deadline with || 0; the seam stays a
-         defined no-op with the deadline at 0. Owner: D-1 package.
+         it UNGUARDED (inside __espilApplyRecovery and
+         espilReviveCommon); defined no-op. Removal owner: the
+         D-1 / D-2 follow-on, with the death / revive complex.
        - ESPIL_HIT_STOP_SCOPE stays verbatim: two main loops read
-         it UNGUARDED every frame; with the deadline pinned at 0
-         their dt is never zeroed - a world where hit-stop simply
-         never fires.
+         it UNGUARDED every frame; with no deadline ever set their
+         dt is never zeroed - a world where hit-stop simply never
+         fires. Its removal rides the same follow-on that retires
+         the loops' hit-stop read.
        ================================================================ */
     var ESPIL_REVIVE_GRACE_S=1.5;        /* combat-damage grace after a revive */
     var ESPIL_SPAWN={x:3,z:33};          /* Art Gallery front (the village) */
     var espilGameT=0;
     var espilDead=false, espilGraceEnd=0, espilDefenseAt=-1e9, espilLastHit=null;
     var ESPIL_HIT_STOP_SCOPE='world';
-    window.__espilPlayerDamage=function(){
-      return {applied:0,evaded:false,guarded:false,dead:espilDead,ignored:true,def:0};
-    };
     function espilHealTrigger(){}
-    window.__espilHitStop=function(){};
-    window.__espilHitStopUntil=0;
     /* ================================================================
        WATER-ENTRY FEEL (Han 2026-11-15, reel DfEo_LhxVRJ): the five
        steps as ONE shared treatment, fired ONLY from the swimming
