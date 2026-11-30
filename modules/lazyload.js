@@ -168,7 +168,7 @@
     if (arenaChild) {
       load('panels.js'); load('cashshop.js');
     } else {
-      load('place-space.js'); load('panels.js'); load('story.js');
+      load('place-space.js'); load('panels.js');
     }
     window.__espilLazyState = function () {
       var out = {};
@@ -179,7 +179,7 @@
   }
   window.addEventListener('espil-guide', function (e) {
     var d = e && e.detail; if (!d) return;
-    if (d.type === 'arrival') { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('story.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
+    if (d.type === 'arrival') { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
     if (d.type === 'interior') { storePair(); load('panels.js'); }
   });
   window.addEventListener('espil-party-frame', socialBundle);
@@ -247,7 +247,7 @@
      interception must be resident before the Enter click. 600 ms,
      and each arm is a no-op once loaded. */
   setInterval(function () {
-    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('story.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
+    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('boat.js'); load('fishing.js'); load('billboard-video.js'); }
     if (window.__espilInside) storePair();
     var bp = document.getElementById('bldg-panel');
     if (bp && bp.getAttribute('aria-hidden') === 'false') load('store-page-link.js');

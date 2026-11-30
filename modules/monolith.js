@@ -7496,243 +7496,6 @@
        no fee field: trading is person-to-person on trust. Real
        settlement arrives with the server (Phase B). */
     var stallOpen=false,stallVisitor=false,stallGroup=null,stallSignMat=null;
-    /* --- TIME STONE (Time Machine quest, joint production 2026-10-21):
-       the gateway beat before Zealandia. CANON (Han, 2026-10-29;
-       storyline v1 sections 1 and 12): the stone reveals itself ON
-       THE WATER of Waitemata Harbour, offshore Auckland - the old
-       downtown fall-point placement (10382, -1018, land) is
-       replaced. World (10298, -1210): open harbour water, 208 m
-       from the spawn, a straight swim north up the channel from
-       the waterfront shore, 46 m clear of every wharf and
-       footprint on all sides; surface Y resolves to 0 over water,
-       so the stone stands on the sea and Lunaris keeps her place
-       4.7 m south of it, on the water too.
-       Wiring contract with the UI room: 'espil-arrival' (detail.city)
-       is the Dive entry point; entering 3.2 m fires
-       'espil-timemachine-near' once per approach (re-arms past 4.5 m);
-       the interact key within the 2 m execution range fires
-       'espil-timemachine-interact' and records the completion flag
-       espil_timemachine_done. The crack reveal is the UI layer's. The
-       final stone mesh comes from the Plushy pipeline; this standing
-       placeholder keeps the portal's teal language. --- */
-    var ESPIL_TIMESTONE={x:10298,z:-1210};
-    window.__espilTimeStonePos={x:ESPIL_TIMESTONE.x,z:ESPIL_TIMESTONE.z};
-    window.__espilTimeStoneFootprint={w:3.27,d:2.96}; /* real Meshy asset footprint (Marketing via Zealandia room, 2026-10-21) - the placeholder matches it 1:1 */
-    var espilTimeStoneGroup=null, espilTimeStoneNear=false, espilTimeStoneArmed=true;
-    window.__espilTimeStoneNear=false;
-    function espilBuildTimeStone(){
-      if(espilTimeStoneGroup||typeof mapScene==='undefined'||!mapScene)return;
-      var y=0; try{ var sy=espilOwnSurfaceY(ESPIL_TIMESTONE.x,ESPIL_TIMESTONE.z); if(typeof sy==='number')y=sy; }catch(e){}
-      var g=new THREE.Group();
-      var stoneMat=new THREE.MeshLambertMaterial({color:0x0f3f3a,emissive:0x14e5c5,emissiveIntensity:0.85});
-      var stone=new THREE.Mesh(new THREE.OctahedronGeometry(0.95),stoneMat);
-      stone.position.set(0,1.5,0); stone.name='espilTimeStoneCore';
-      g.add(stone);
-      var base=new THREE.Mesh(new THREE.BoxGeometry(3.27,0.35,2.96),new THREE.MeshLambertMaterial({color:0x14332e,emissive:0x0b3d33,emissiveIntensity:0.5}));
-      base.position.y=0.18; g.add(base); /* plinth at the real asset's 3.27 x 2.96 m footprint */
-      var ringMat=new THREE.MeshBasicMaterial({color:0x14e5c5,transparent:true,opacity:0.55,side:THREE.DoubleSide});
-      var ring=new THREE.Mesh(new THREE.RingGeometry(1.7,2.15,40),ringMat);
-      ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.scale.set(1.105,1,1); /* ellipse matching the footprint ratio */
-      g.add(ring);
-      var beamMat=new THREE.MeshBasicMaterial({color:0x9ff5e6,transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-      var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.5,1.5,60,12,1,true),beamMat);
-      beam.position.y=30;
-      g.add(beam);
-      g.position.set(ESPIL_TIMESTONE.x,y,ESPIL_TIMESTONE.z);
-      mapScene.add(g);
-      espilTimeStoneGroup=g;
-      window.__espilTimeStoneBuilt=true;
-      window.__espilTimeStoneGroup=g;
-    }
-    setInterval(function(){
-      if(!document.body.classList.contains('in-map'))return;
-      if(!espilTimeStoneGroup){
-        if(espilCityKey()==='auckland'&&typeof mapScene!=='undefined'&&mapScene)espilBuildTimeStone();
-        return;
-      }
-      var core=espilTimeStoneGroup.getObjectByName?espilTimeStoneGroup.getObjectByName('espilTimeStoneCore'):null;
-      if(core){ core.rotation.y+=0.02; core.position.y=1.5+Math.sin(performance.now()/700)*0.12; }
-      var p=walkPlayer; if(!p||espilCityKey()!=='auckland')return;
-      var d=Math.hypot(p.pos.x-ESPIL_TIMESTONE.x,p.pos.z-ESPIL_TIMESTONE.z);
-      if(d<=3.2&&!espilTimeStoneNear){
-        espilTimeStoneNear=true; window.__espilTimeStoneNear=true;
-        if(espilTimeStoneArmed){ espilTimeStoneArmed=false;
-          try{ window.dispatchEvent(new CustomEvent('espil-timemachine-near',{detail:{x:ESPIL_TIMESTONE.x,z:ESPIL_TIMESTONE.z}})); }catch(e){} }
-      }else if(d>4.5&&espilTimeStoneNear){
-        espilTimeStoneNear=false; window.__espilTimeStoneNear=false; espilTimeStoneArmed=true;
-      }
-    },150);
-    function espilTimeStoneCollide(p){
-      if(!p||espilCityKey()!=='auckland')return;
-      var dx=p.pos.x-ESPIL_TIMESTONE.x, dz=p.pos.z-ESPIL_TIMESTONE.z;
-      var d=Math.hypot(dx,dz), min=2.2; /* footprint half-width 1.64 + player radius 0.55, rounded */
-      if(d>0.001&&d<min){ p.pos.x=ESPIL_TIMESTONE.x+dx/d*min; p.pos.z=ESPIL_TIMESTONE.z+dz/d*min; }
-    }
-    document.addEventListener('keydown',function(e){
-      if(e.repeat)return;
-      if(!document.body.classList.contains('in-map'))return;
-      var ae=document.activeElement,at=(ae&&ae.tagName)||'';
-      if(/INPUT|TEXTAREA|SELECT/.test(at))return;
-      var binds={}; try{ binds=JSON.parse(localStorage.getItem('espil_keybinds')||'{}'); }catch(_){}
-      if((window.__espilNormKey?window.__espilNormKey(e):e.key)!==(binds.interact||' '))return; /* IME fix: the interact binding may be a letter */
-      if(espilCityKey()!=='auckland'||!espilTimeStoneGroup)return;
-      var p=walkPlayer; if(!p)return;
-      if(Math.hypot(p.pos.x-ESPIL_TIMESTONE.x,p.pos.z-ESPIL_TIMESTONE.z)>3)return; /* execution range 3 m from centre (confirmed standard, Zealandia room 2026-10-21): the real footprint blocks approach at ~2.2 m */
-      try{ localStorage.setItem('espil_timemachine_done','1'); }catch(_){}
-      window.__espilTimeStoneDone=true;
-      try{ window.dispatchEvent(new CustomEvent('espil-timemachine-interact',{detail:{x:ESPIL_TIMESTONE.x,z:ESPIL_TIMESTONE.z}})); }catch(_){}
-    });
-    /* --- AUCKLAND TIME STONE SCENE + WEB JOURNEY END (Han, 2026-10-23):
-       (1) Entering Auckland plays the Time Machine cinematic until the
-       Time Stone interact completes (espil_timemachine_done); after
-       that it never replays. Skip is always offered and the player is
-       pinned while it plays. (2) The Time Stone and Lunaris stand in
-       Auckland as real 3D assets (the app payload's optimized GLBs) -
-       the only placed 3D assets on the web. The stone GLB replaces the
-       placeholder core and plinth inside the same group, so footprint,
-       collision and events are unchanged; Lunaris stands 4.7 m south
-       of the stone on her Idle loop, with a TimeCast every third
-       cycle. (3) The web journey ENDS at the stone: the interact plays
-       the crack reveal and opens the app guidance panel - Zealandia
-       opens in the Espil Online app, never on the web. --- */
-    var ESPIL_AUCK_STR={
-      en:{skip:'Skip',play:'Play',cineTitle:'The Time Stone - Auckland',panelTitle:'The stone has spoken',panelBody:'The web journey ends here. Beyond this stone lies Zealandia - and Zealandia opens in the Espil Online app. Download the app, and the world past the stone begins.',close:'Close',nearHint:'Press Space - touch the Time Stone'},
-      ko:{skip:'건너뛰기',play:'재생',cineTitle:'타임 스톤 - Auckland',panelTitle:'타임 스톤이 응답했습니다',panelBody:'웹에서의 여정은 여기까지입니다. 이 돌 너머에는 Zealandia가 있습니다. Zealandia는 Espil Online 앱에서 열립니다. 앱을 다운로드하시면 돌 너머의 세계가 시작됩니다.',close:'닫기',nearHint:'Space - 타임 스톤을 만지세요'},
-      fr:{skip:'Passer',play:'Lire',cineTitle:'La Pierre du Temps - Auckland',panelTitle:'La pierre a parlé',panelBody:'Le voyage sur le web se termine ici. Au-delà de cette pierre se trouve Zealandia - et Zealandia s\'ouvre dans l\'application Espil Online. Téléchargez l\'application, et le monde au-delà de la pierre commence.',close:'Fermer',nearHint:'Espace - touchez la Pierre du Temps'},
-      zh:{skip:'跳过',play:'播放',cineTitle:'时间之石 - Auckland',panelTitle:'时间之石已回应',panelBody:'网页之旅到此结束。这块石头之外是 Zealandia,而 Zealandia 在 Espil Online 应用中开启。下载应用,石头之外的世界就此开始。',close:'关闭',nearHint:'按空格 - 触摸时间之石'}
-    };
-    function espilAuckT(k){ var c='en'; try{ c=window.__espilLang()||'en'; }catch(e){} var l=ESPIL_AUCK_STR[c]||ESPIL_AUCK_STR.en; return l[k]||ESPIL_AUCK_STR.en[k]||k; }
-    (function(){
-      var st=document.createElement('style'); st.id='espil-auck-style';
-      st.textContent='#espil-cine{position:fixed;inset:0;background:#000;z-index:100002;display:none;align-items:center;justify-content:center}'
-      +'#espil-cine.show{display:flex}#espil-cine video{width:100%;height:100%;object-fit:contain;background:#000}'
-      +'#espil-cine-title{position:absolute;left:22px;bottom:20px;color:#dff7f2;font:600 13px/1.4 "Avenir Next","Segoe UI",sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.85}'
-      +'#espil-cine-skip{position:absolute;right:22px;bottom:18px;padding:9px 18px;border-radius:999px;border:1px solid rgba(142,247,232,.55);background:rgba(10,16,22,.72);color:#eaf6ff;font:600 13.5px "Avenir Next","Segoe UI",sans-serif;cursor:pointer}'
-      +'#espil-cine-skip:hover{background:rgba(20,40,44,.85)}'
-      +'#espil-cine-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;padding:14px 30px;border-radius:999px;border:1px solid rgba(142,247,232,.7);background:rgba(10,16,22,.8);color:#eaf6ff;font:700 16px "Avenir Next","Segoe UI",sans-serif;cursor:pointer}'
-      +'#espil-cine-play.show{display:block}'
-      +'#espil-crack{position:fixed;inset:0;z-index:100003;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,rgba(210,255,246,.5),rgba(20,229,197,.12) 42%,transparent 68%)}'
-      +'#espil-crack.show{animation:espilCrackIn 1.15s ease-out forwards}'
-      +'#espil-crack svg{width:100%;height:100%;filter:drop-shadow(0 0 7px rgba(20,229,197,.95))}'
-      +'@keyframes espilCrackIn{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}'
-      +'#espil-app-panel{position:fixed;inset:0;z-index:100004;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.45)}'
-      +'#espil-app-panel.show{display:flex}'
-      +'#espil-app-card{max-width:430px;width:calc(100% - 44px);background:rgba(13,19,27,.96);border:1px solid rgba(20,229,197,.4);border-radius:16px;padding:26px 26px 22px;color:#eaf6ff;box-shadow:0 24px 70px rgba(0,0,0,.55)}'
-      +'#espil-app-title{font:700 20px/1.3 "Avenir Next","Segoe UI",sans-serif;margin-bottom:10px}'
-      +'#espil-app-body{font:400 14.5px/1.65 "Avenir Next","Segoe UI",sans-serif;color:#cfd8e3}'
-      +'#espil-app-chip{display:inline-block;margin-top:15px;padding:8px 13px;border-radius:10px;background:rgba(20,229,197,.12);color:#8ef7e8;font:700 13.5px "Avenir Next","Segoe UI",sans-serif}'
-      +'#espil-app-close{display:block;width:100%;margin-top:18px;padding:11px 0;border-radius:11px;border:1px solid rgba(142,247,232,.5);background:rgba(20,229,197,.14);color:#eaf6ff;font:700 14px "Avenir Next","Segoe UI",sans-serif;cursor:pointer}';
-      document.head.appendChild(st);
-    })();
-    /* (1) cinematic on Auckland entry */
-    var espilCineShown=false, espilCinePlaying=false, espilCinePin=null, espilCinePinTimer=null;
-    function espilCineBuild(){
-      if(document.getElementById('espil-cine'))return;
-      var wrap=document.createElement('div'); wrap.id='espil-cine';
-      wrap.innerHTML='<video id="espil-cine-video" playsinline muted preload="none"><source src="assets/cinematic/timemachine.webm" type="video/webm"><source src="assets/cinematic/timemachine.mp4" type="video/mp4"></video><div id="espil-cine-title"></div><button id="espil-cine-skip" type="button"></button><button id="espil-cine-play" type="button"></button>';
-      document.body.appendChild(wrap);
-      document.getElementById('espil-cine-skip').addEventListener('click',espilCineStop);
-      var v=document.getElementById('espil-cine-video');
-      v.addEventListener('ended',espilCineStop);
-      v.addEventListener('error',function(){ if(v.error)espilCineStop(); });
-      document.getElementById('espil-cine-play').addEventListener('click',function(){ this.classList.remove('show'); try{ v.play(); }catch(e){} });
-    }
-    function espilCinePlay(){
-      if(espilCineShown||espilCinePlaying)return;
-      var done=false; try{ done=localStorage.getItem('espil_timemachine_done')==='1'; }catch(e){}
-      if(done)return;
-      espilCineBuild(); espilCineShown=true; espilCinePlaying=true; window.__espilCinematicPlaying=true;
-      document.getElementById('espil-cine-title').textContent=espilAuckT('cineTitle');
-      document.getElementById('espil-cine-skip').textContent=espilAuckT('skip');
-      document.getElementById('espil-cine').classList.add('show');
-      var p=walkPlayer; espilCinePin=(p&&p.pos)?{x:p.pos.x,z:p.pos.z}:null;
-      espilCinePinTimer=setInterval(function(){ var q=walkPlayer; if(q&&q.pos&&espilCinePin){ q.pos.x=espilCinePin.x; q.pos.z=espilCinePin.z; } },100);
-      var v=document.getElementById('espil-cine-video');
-      var pb=document.getElementById('espil-cine-play'); pb.textContent='\u25B6 ' + espilAuckT('play'); pb.classList.remove('show');
-      try{ var pr=v.play(); if(pr&&pr.catch)pr.catch(function(){ pb.classList.add('show'); }); }catch(e){ pb.classList.add('show'); }
-      setTimeout(function(){ if(!espilCinePlaying)return; if(v.error){ espilCineStop(); return; } if(v.paused&&v.currentTime===0)pb.classList.add('show'); },25000);
-    }
-    function espilCineStop(){
-      if(!espilCinePlaying)return;
-      espilCinePlaying=false; window.__espilCinematicPlaying=false; window.__espilCinematicDone=true;
-      var wrap=document.getElementById('espil-cine'); if(wrap)wrap.classList.remove('show');
-      var v=document.getElementById('espil-cine-video'); if(v){ try{ v.pause(); }catch(e){} }
-      if(espilCinePinTimer){ clearInterval(espilCinePinTimer); espilCinePinTimer=null; }
-    }
-    window.addEventListener('espil-arrival',function(e){ if(e&&e.detail&&e.detail.city==='auckland')espilCinePlay(); });
-    (function(){ var n=0; var iv=setInterval(function(){ n++; var la=window.__espilLastArrival; if(la&&la.city==='auckland'){ espilCinePlay(); clearInterval(iv); } if(n>40)clearInterval(iv); },500); })();
-    /* (2) the stone GLB and Lunaris */
-    var espilStoneGlbBusy=false, espilLunarisBusy=false, espilLunarisState=null, espilLunarisCycle=0;
-    function espilAuckLoader(){ var l=new THREE.GLTFLoader(); try{ if(window.MeshoptDecoder)l.setMeshoptDecoder(window.MeshoptDecoder); }catch(e){} return l; }
-    function espilFitHeight(obj,h){ var b=new THREE.Box3().setFromObject(obj); var s=b.max.y-b.min.y; if(s>0)obj.scale.setScalar(h/s); var b2=new THREE.Box3().setFromObject(obj); obj.position.y-=b2.min.y; }
-    function espilFitSkinnedHeight(obj,h){ obj.updateMatrixWorld(true); var mn=Infinity,mx=-Infinity,v=new THREE.Vector3(); obj.traverse(function(n){ if(n.isBone){ n.getWorldPosition(v); if(v.y<mn)mn=v.y; if(v.y>mx)mx=v.y; } }); var s=mx-mn; if(s>0&&isFinite(s))obj.scale.setScalar(h/s); }
-    function espilNoCull(obj){ obj.traverse(function(n){ if(n.isMesh||n.isSkinnedMesh)n.frustumCulled=false; }); }
-    function espilBuildStoneGlb(){
-      if(espilStoneGlbBusy||window.__espilTimeStoneGlb||!espilTimeStoneGroup)return;
-      espilStoneGlbBusy=true;
-      espilAuckLoader().load('assets/zealandia/timestone.glb',function(gltf){
-        var obj=gltf.scene; espilNoCull(obj); espilFitHeight(obj,5.52);
-        espilTimeStoneGroup.children.slice().forEach(function(ch){ if(ch.name==='espilTimeStoneCore'||(ch.geometry&&ch.geometry.type==='BoxGeometry'))ch.visible=false; });
-        espilTimeStoneGroup.add(obj);
-        window.__espilTimeStoneGlb=true; window.__espilTimeStoneGlbObj=obj;
-      },undefined,function(){ espilStoneGlbBusy=false; });
-    }
-    function espilBuildLunaris(){
-      if(espilLunarisBusy||espilLunarisState||espilCityKey()!=='auckland'||typeof mapScene==='undefined'||!mapScene)return;
-      espilLunarisBusy=true;
-      espilAuckLoader().load('assets/zealandia/lunaris.glb',function(gltf){
-        var obj=gltf.scene; espilNoCull(obj); espilFitSkinnedHeight(obj,1.8);
-        var x=ESPIL_TIMESTONE.x, z=ESPIL_TIMESTONE.z+4.7;
-        var y=0; try{ var sy=espilOwnSurfaceY(x,z); if(typeof sy==='number')y=sy; }catch(e){}
-        obj.position.set(x,y,z); obj.lookAt(ESPIL_TIMESTONE.x,y,ESPIL_TIMESTONE.z);
-        mapScene.add(obj);
-        var mixer=new THREE.AnimationMixer(obj); var acts={};
-        (gltf.animations||[]).forEach(function(clip){ acts[clip.name]=mixer.clipAction(clip); });
-        espilLunarisState={obj:obj,mixer:mixer,acts:acts};
-        if(acts.Idle){ acts.Idle.play(); }
-        window.__espilLunarisBuilt=true; window.__espilLunarisPos={x:x,z:z}; window.__espilLunarisState=espilLunarisState;
-        var clock=new THREE.Clock();
-        (function tick(){ requestAnimationFrame(tick); if(espilLunarisState&&espilLunarisState.mixer)espilLunarisState.mixer.update(Math.min(clock.getDelta(),0.1)); })();
-        setInterval(function(){
-          if(!espilLunarisState||!espilLunarisState.acts.TimeCast||!espilLunarisState.acts.Idle)return;
-          espilLunarisCycle++;
-          if(espilLunarisCycle%3!==0)return;
-          var tc=espilLunarisState.acts.TimeCast, id=espilLunarisState.acts.Idle;
-          tc.reset(); tc.setLoop(THREE.LoopOnce,1); tc.clampWhenFinished=true; tc.fadeIn(0.3); tc.play(); id.fadeOut(0.3);
-          setTimeout(function(){ if(!espilLunarisState)return; tc.fadeOut(0.3); id.reset().fadeIn(0.3).play(); },(tc.getClip().duration||3)*1000);
-        },12000);
-      },undefined,function(){ espilLunarisBusy=false; });
-    }
-    setInterval(function(){
-      if(!document.body.classList.contains('in-map'))return;
-      if(espilCityKey()!=='auckland')return;
-      espilBuildStoneGlb(); espilBuildLunaris();
-    },800);
-    /* (3) crack reveal + app guidance panel: the web journey ends here */
-    function espilCrackBuild(){
-      if(document.getElementById('espil-crack'))return;
-      var d=document.createElement('div'); d.id='espil-crack';
-      d.innerHTML='<svg viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice"><g stroke="#cffff5" stroke-width="3" fill="none" stroke-linejoin="round"><path d="M512,0 L496,96 L518,168 L488,262 L516,344 L492,452 L520,548 L504,700"/><path d="M516,344 L612,392 L668,378"/><path d="M488,262 L392,300 L344,286"/><path d="M492,452 L420,520 L428,586"/><path d="M518,168 L596,214 L652,204"/><path d="M516,344 L452,420 L462,486"/></g></svg>';
-      document.body.appendChild(d);
-      var p=document.createElement('div'); p.id='espil-app-panel';
-      p.innerHTML='<div id="espil-app-card"><div id="espil-app-title"></div><div id="espil-app-body"></div><span id="espil-app-chip">Espil Online: A to Zealandia</span><button id="espil-app-close" type="button"></button></div>';
-      document.body.appendChild(p);
-      document.getElementById('espil-app-close').addEventListener('click',function(){ p.classList.remove('show'); window.__espilAppPanelOpen=false; });
-    }
-    window.addEventListener('espil-timemachine-near',function(){ try{ if(window.__espilToast)window.__espilToast(espilAuckT('nearHint')); }catch(e){} });
-    window.addEventListener('espil-timemachine-interact',function(){
-      espilCineStop();
-      espilCrackBuild();
-      var c=document.getElementById('espil-crack');
-      c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); window.__espilCrackShown=true;
-      setTimeout(function(){
-        document.getElementById('espil-app-title').textContent=espilAuckT('panelTitle');
-        document.getElementById('espil-app-body').textContent=espilAuckT('panelBody');
-        document.getElementById('espil-app-close').textContent=espilAuckT('close');
-        document.getElementById('espil-app-panel').classList.add('show'); window.__espilAppPanelOpen=true;
-      },520);
-      try{ window.dispatchEvent(new CustomEvent('espil-guide',{detail:{type:'timemachine-end'}})); }catch(e){}
-    });
     /* --- NAV PATH (guide step 8, joint production 2026-10-21): a
        glowing green route on the ground from the player to a target,
        routed over the city's own walkable class grid (A* on the 2 m
@@ -10427,6 +10190,14 @@
          dt is never zeroed - a world where hit-stop simply never
          fires. Its removal rides the same follow-on that retires
          the loops' hit-stop read.
+       REMOVAL PACKAGE 3b (plan D-2) ran that follow-on census and
+       settles both items: neither reader set is story-side (the
+       reader census is in removal-p3b/BUILD-REPORT.md).
+       espilHealTrigger's callers are the keep-side recovery /
+       revive code in this file; ESPIL_HIT_STOP_SCOPE's readers
+       are the two keep-side main loops. The death / revive
+       complex is world machinery - story.js never called any of
+       it - so the residue below stays permanently.
        ================================================================ */
     var ESPIL_REVIVE_GRACE_S=1.5;        /* combat-damage grace after a revive */
     var ESPIL_SPAWN={x:3,z:33};          /* Art Gallery front (the village) */
@@ -11149,23 +10920,6 @@
       if(fam&&ESPIL_ART_MOVES[fam])return ESPIL_ART_MOVES[fam];
       return {name:'Weapon Art',icon:'⚔️',art:'art',color:0xffd76e,css:'#ffd76e',dmg:6,range:3.6,cd:2.2,arc:2.2,y:1.05,desc:'Equip a weapon to give the art its form.'};
     }
-    /* ================================================================
-       REMOVAL PACKAGE 2 (plan R-1c, 5.5): the loadout block is
-       cut. The sprite avatar section below (K-8) stays
-       byte-identical. Residue: story.js (D-2, untouched) reads
-       the equipped weapon family through window.__espilPatterns
-       (guarded, with its own stored-record fallback); the hook
-       stays with an empty table and null defs, so no weapon art
-       resolves and nothing throws. Removal owner: the D-2
-       package. The loadout window hook gets NO stub: its only
-       readers were this block and the panels designation row,
-       both cut in this package.
-       ================================================================ */
-    window.__espilPatterns={
-      table:{},
-      def:function(){ return null; },
-      family:function(){ return null; }
-    };
     /* ---------------- Item D: the 2D sprite avatar ----------------
        Guests render as billboard sprites from the delivered motion
        sets, copied into assets/char2d/ with uniform fNN.webp names
@@ -13101,7 +12855,6 @@
       espilVillageClamp(p); /* NAME-ONLY ENTRY (Han 2026-11-24): the village ring - radial clamp + slide at the landmark radius, cadence-limited notice, no rendered wall (the helper carries the population + exemption tests) */
       espilPlayerCollide(p); /* player-player collision (2026-10-27) */
       espilInsideTick(p); /* IN-PLACE INTERIOR (Han batch 5 #1): footprint clamp + door state while inside a building */
-      espilTimeStoneCollide(p);
       /* 5km city: stream chunks around the player. Throttle to every ~0.25s. */
       p._chunkT=(p._chunkT||0)+dt;
       if(p._chunkT>.25){p._chunkT=0;updateChunks(p.pos.x,p.pos.z);}
