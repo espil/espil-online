@@ -20,8 +20,7 @@
   'use strict';
 
   /* ---------------- storage (v1-compatible keys) ---------------- */
-  var LS_OWN = 'espil_owned_items', LS_EQ = 'espil_equipped',
-      LS_LOOK = 'espil_equipped_look', LS_SEED = 'espil_gear_seeded',
+  var LS_OWN = 'espil_owned_items',
       LS_TITLE = 'espil_gear_title', LS_TITLES = 'espil_titles';
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function getJSON(k, dflt) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? dflt : v; } catch (e) { return dflt; } }
@@ -29,10 +28,6 @@
   function ownedList() { var a = getJSON(LS_OWN, []); return Array.isArray(a) ? a : []; }
   function saveOwned(a) { setJSON(LS_OWN, a); }
   function ownedCounts() { var m = {}, order = []; ownedList().forEach(function (n) { if (!(n in m)) order.push(n); m[n] = (m[n] || 0) + 1; }); return order.map(function (n) { return { name: n, n: m[n] }; }); }
-  function equippedMap() { var o = getJSON(LS_EQ, {}); return o && typeof o === 'object' ? o : {}; }
-  function lookMap() { var o = getJSON(LS_LOOK, {}); return o && typeof o === 'object' ? o : {}; }
-  function saveEq(m) { setJSON(LS_EQ, m); }
-  function saveLook(m) { setJSON(LS_LOOK, m); }
 
   /* ---------------- slots ---------------- */
   var SLOT_DEFS = [
@@ -132,37 +127,7 @@
     { name: 'Ruby Bead', kr: '루비 구슬', slot: null, kind: 'mat', grade: '영웅', matLine: 'accessory', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'bead', c1: '#e04b4b', c2: '#4a4238' }, desc: '장신구 제작 재료 (red).' },
     { name: 'Topaz Bead', kr: '토파즈 구슬', slot: null, kind: 'mat', grade: '전설', matLine: 'accessory', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'bead', c1: '#f2b63c', c2: '#4a4238' }, desc: '장신구 제작 재료 (gold).' },
     { name: 'Lunaris Bead', kr: '루나리스 구슬', slot: null, kind: 'mat', grade: '전설', matLine: 'accessory', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'bead', c1: '#f28ad0', c2: '#4a4238' }, desc: '장신구 제작 재료 (pink).' },
-    { name: 'Revival Potion', kr: '부활 포션', slot: null, kind: 'use', grade: '캐시', cash: true, def: 0, mdef: 0, price: 0, app: { shape: 'drink', c1: '#e86a8a', c2: '#ffd23c' }, desc: '캐시 아이템 (10개에 $1). 쓰러졌을 때 그 자리에서 HP/MP 50%로 부활합니다. 캐시상점에서 구매할 수 있습니다.' },
-    /* BOAT OWNERSHIP (Han 2026-11-25): kind 'tool' is introduced
-       by this entry - a bound capability, not an economy good.
-       The fishing rod (fishing/DESIGN.md section 7) is the second
-       'tool' and reuses this same kind value; 'tool' entries are
-       never listable on a stall (the refusal lives in stall2.js),
-       never equippable (slot null) and never consumed. */
-    { name: 'Harbour Boat', kr: '항구 보트', slot: null, kind: 'tool', grade: '일반', def: 0, mdef: 0, price: 0, app: { shape: 'boat', c1: '#7ec8d8', c2: '#8a5a2b' }, desc: '늘 지니고 다니는 작은 배. 물에 들어가면 자동으로 나와 탈 수 있고, 물에서 나오면 다시 품으로 돌아옵니다. 팔거나 건넬 수 없습니다.' },
-    /* FISHING (Han 2026-11-25, fishing/DESIGN.md sections 6-7 +
-       amendments A/B): the second 'tool' - the Bamboo Rod, bound
-       exactly like the Harbour Boat above (kind 'tool' is refused
-       by stall2.js, never equippable, never consumed), granted
-       free by fishing.js at the first passing cast test. Below it
-       the catch table as real DB entries: the 9 fish are kind
-       'use' with RECOVERY rows (they eat through the shipped
-       restore path), the 2 junk are kind 'mat' with no RECOVERY
-       row (they stack and list, they cannot be eaten). Rates and
-       difficulty live in fishing.js's table; the DB carries the
-       item facts only. */
-    { name: 'Bamboo Rod', kr: '대나무 낚싯대', slot: null, kind: 'tool', grade: '일반', def: 0, mdef: 0, price: 0, app: { shape: 'rod', c1: '#c9a86a', c2: '#8a5a2b' }, desc: '가볍고 질긴 대나무 낚싯대. 물가에서 찌를 던질 때 손에 들립니다. 팔거나 건넬 수 없습니다.' },
-    { name: 'Old Boot', kr: '낡은 장화', slot: null, kind: 'mat', grade: '일반', def: 0, mdef: 0, price: 1, app: { shape: 'boots', c1: '#6e5a44', c2: '#4a3a28' }, desc: '물속에서 오래 잠들어 있던 장화. 낚시의 오랜 친구입니다.' },
-    { name: 'Rusty Can', kr: '녹슨 깡통', slot: null, kind: 'mat', grade: '일반', def: 0, mdef: 0, price: 1, app: { shape: 'cup', c1: '#a86a4a', c2: '#6e4630' }, desc: '녹이 슬어 글자도 지워진 깡통. 무엇이 들었는지는 아무도 모릅니다.' },
-    { name: 'Small Sardine', kr: '작은 정어리', slot: null, kind: 'use', grade: '일반', def: 0, mdef: 0, price: 8, app: { shape: 'fish', c1: '#a8c8d8', c2: '#5d7d8c' }, desc: '손바닥만 한 정어리. 항구 어디서나 잘 잡힙니다.' },
-    { name: 'Harbour Perch', kr: '항구 농어', slot: null, kind: 'use', grade: '일반', def: 0, mdef: 0, price: 14, app: { shape: 'fish', c1: '#b8a888', c2: '#6e6250' }, desc: '부두 그늘에 모여 사는 농어. 구우면 고소합니다.' },
-    { name: 'Rockfish', kr: '볼락', slot: null, kind: 'use', grade: '고급', def: 0, mdef: 0, price: 26, app: { shape: 'fish', c1: '#c96a4a', c2: '#7a3a26' }, desc: '바위틈의 볼락. 회로도 구이로도 일품입니다.' },
-    { name: 'Mackerel', kr: '고등어', slot: null, kind: 'use', grade: '고급', def: 0, mdef: 0, price: 24, app: { shape: 'fish', c1: '#4a7a9e', c2: '#2a4a66' }, desc: '등이 푸른 고등어. 떼 지어 다니다 한 마리씩 걸립니다.' },
-    { name: 'Salmon', kr: '연어', slot: null, kind: 'use', grade: '희귀', def: 0, mdef: 0, price: 55, app: { shape: 'fish', c1: '#e88a6a', c2: '#a85a44' }, desc: '이 항구의 얼굴 같은 연어. 살이 단단하고 붉습니다.' },
-    { name: 'Halibut', kr: '광어', slot: null, kind: 'use', grade: '희귀', def: 0, mdef: 0, price: 70, app: { shape: 'fish', c1: '#c9b896', c2: '#8a7a5a' }, desc: '바닥에 붙어 기다리던 광어. 묵직한 한 마리입니다.' },
-    { name: 'Golden Koi', kr: '황금 잉어', slot: null, kind: 'use', grade: '영웅', def: 0, mdef: 0, price: 160, app: { shape: 'fish', c1: '#f2c94c', c2: '#e8862e' }, desc: '비늘이 금빛으로 빛나는 잉어. 바닷가에서도 가끔 모습을 보입니다.' },
-    { name: 'Moonlit Eel', kr: '달빛 장어', slot: null, kind: 'use', grade: '영웅', def: 0, mdef: 0, price: 190, app: { shape: 'fish', c1: '#7a86c9', c2: '#3a4470' }, desc: '달빛 아래서만 활발한 장어. 몸이 길고 힘이 셉니다.' },
-    { name: 'Lunaris Minnow', kr: '루나리스 미노우', slot: null, kind: 'use', grade: '전설', def: 0, mdef: 0, price: 400, app: { shape: 'fish', c1: '#f2b8e6', c2: '#c94fa0' }, desc: '이름만 거창한 아주 작은 물고기. 그 루나리스와는 아무 관계가 없습니다.' }
+    { name: 'Revival Potion', kr: '부활 포션', slot: null, kind: 'use', grade: '캐시', cash: true, def: 0, mdef: 0, price: 0, app: { shape: 'drink', c1: '#e86a8a', c2: '#ffd23c' }, desc: '캐시 아이템 (10개에 $1). 쓰러졌을 때 그 자리에서 HP/MP 50%로 부활합니다. 캐시상점에서 구매할 수 있습니다.' }
   ];
   var DB_LOOKUP = {};
   DB.forEach(function (it) { DB_LOOKUP[it.name.toLowerCase()] = it; });
@@ -194,22 +159,7 @@
     'Pizza Slice': { hp: 48 },
     'Hot Dog': { hp: 38 },
     'Milkshake': { hp: 22, mp: 10 },
-    'Salad': { hp: 28 },
-    /* FISHING (Han 2026-11-25, fishing/DESIGN.md section 6): the
-       caught fish restore through this same table - values sit
-       inside the existing food band, scaled by DB price the way
-       RECOVERY already scales with FOOD_PRICE. The two junk
-       catches (Old Boot, Rusty Can) are deliberately ABSENT:
-       no row, no use-restore action. */
-    'Small Sardine': { hp: 12 },
-    'Harbour Perch': { hp: 20 },
-    'Rockfish': { hp: 30 },
-    'Mackerel': { hp: 26 },
-    'Salmon': { hp: 45 },
-    'Halibut': { hp: 52 },
-    'Golden Koi': { hp: 70, mp: 20 },
-    'Moonlit Eel': { hp: 60, mp: 35 },
-    'Lunaris Minnow': { hp: 100, mp: 50 }
+    'Salad': { hp: 28 }
   };
   /* DRAFT - Han decision D4 pending. */
   window.__espilFoodRestore = RECOVERY;
@@ -231,44 +181,7 @@
       app: { shape: slot || (isFood ? foodShape : 'box'), c1: '#9aa7ad', c2: '#5d6d78' },
       desc: isFood ? '먹으면 기운이 나는 음식.' : '' };
   }
-  var STARTER = ['Worn Wooden Sword', 'Cloth Cap', 'Traveler Top', 'Traveler Bottom', 'Leather Shoes'];
-  /* BOAT OWNERSHIP (Han 2026-11-25): the Harbour Boat is
-     granted free at entry - the check is simply "bag has no
-     boat -> add it", run beside the starter seed, so accounts
-     keep it across entries on the device and a guest on any
-     device (fresh bag or not) always has it. Bound: it is a
-     capability the player carries, never a purchase. */
-  function grantBoat() {
-    var a = ownedList();
-    if (a.indexOf('Harbour Boat') < 0) { a.push('Harbour Boat'); saveOwned(a); }
-  }
-  function seedStarter() {
-    try { if (localStorage.getItem(LS_SEED)) return; } catch (e) { return; }
-    var a = ownedList(), have = {};
-    a.forEach(function (n) { have[n] = 1; });
-    STARTER.forEach(function (n) { if (!have[n]) a.push(n); });
-    saveOwned(a);
-    try { localStorage.setItem(LS_SEED, '1'); } catch (e) {}
-  }
 
-  /* ---------------- equip / unequip ---------------- */
-  function resolveSlot(name) {
-    var s = slotOf(name);
-    if (s === 'ring') { var m = equippedMap(); return (m.ring1 && m.ring1 !== name) ? 'ring2' : 'ring1'; }
-    return s;
-  }
-  function resolveLookSlot(name) {
-    var s = slotOf(name);
-    if (s === 'ring') { var m = lookMap(); return (m.ring1 && m.ring1 !== name) ? 'ring2' : 'ring1'; }
-    return s;
-  }
-  function gearChanged() {
-    try { window.dispatchEvent(new CustomEvent('espil-gear-changed', { detail: { equipped: equippedMap(), look: lookMap() } })); } catch (e) {}
-  }
-  function equip(name) { var s = resolveSlot(name); if (!s) return null; var m = equippedMap(); m[s] = name; saveEq(m); gearChanged(); renderAll(); return s; }
-  function unequip(slot) { var m = equippedMap(); delete m[slot]; saveEq(m); gearChanged(); renderAll(); }
-  function equipLook(name) { var s = resolveLookSlot(name); if (!s) return null; var m = lookMap(); m[s] = name; saveLook(m); gearChanged(); renderAll(); return s; }
-  function unequipLook(slot) { var m = lookMap(); delete m[slot]; saveLook(m); gearChanged(); renderAll(); }
   /* COMM-WIDGET seam (Han 2026-11-25 17:27 item 2, comm-widget/
      DESIGN.md section 5): the market card image's tier-1 lookup.
      A listing title that EXACTLY matches a DB item (the English
@@ -286,142 +199,9 @@
     if (!it || !it.app) return null;
     return { svg: iconSVG(it, 96), c1: it.app.c1 || '', c2: it.app.c2 || '', name: it.name };
   }
-  window.__espilGear = { owned: ownedCounts, equipped: equippedMap, slotOf: slotOf, equip: equip, unequip: unequip, iconLookup: iconLookup };
+  window.__espilGear = { owned: ownedCounts, slotOf: slotOf, iconLookup: iconLookup };
 
-  /* S4 weapon stat hook for the S1 damage path (consumed guarded):
-     the mid-range of the equipped weapon's atk, or matk when its
-     mid is higher - same 0.4 cross-conversion as computeStats().
-     Null when no weapon is equipped (or it carries no atk/matk). */
-  window.__espilWeaponAtkMid = function () {
-    var wname = equippedMap().weapon;
-    if (!wname) return null;
-    var it = itemOf(wname); if (!it) return null;
-    var atk = tieredAtk(it), matk = tieredMatk(it);
-    if (!atk && !matk) return null;
-    var wAtk = atk || [Math.round(matk[0] * 0.4), Math.round(matk[1] * 0.4)];
-    var wMatk = matk || [Math.round(atk[0] * 0.4), Math.round(atk[1] * 0.4)];
-    return Math.max((wAtk[0] + wAtk[1]) / 2, (wMatk[0] + wMatk[1]) / 2);
-  };
 
-  /* S1 weapon element hook (consumed guarded): the equipped
-     weapon's element tag from its item data. All five current
-     weapons are 'neutral' - the field exists so an elemental
-     weapon only has to change its data. */
-  window.__espilWeaponElement = function () {
-    var wname = equippedMap().weapon;
-    if (!wname) return 'neutral';
-    var it = itemOf(wname); if (!it) return 'neutral';
-    return it.element || 'neutral';
-  };
-
-  /* S1 player DEF hook (consumed guarded): the character sheet's
-     own Defense figure - computeStats().def, i.e. the sum of the
-     equipped pieces' def plus the VIT contribution
-     (round(vit x 1.5)), exactly what the profile panel shows. */
-  window.__espilPlayerDef = function () {
-    try { return computeStats().def; } catch (e) { return 0; }
-  };
-
-  /* ================= Batch 6 Item B: crafting =================
-     Storage espil_craft_v1 {tiers: {weaponName: tier}}. A crafted
-     tier raises the weapon's atk range by +2 min / +3 max per
-     tier (matk likewise) in every stat path (computeStats,
-     __espilWeaponAtkMid, the bag stat lines) and is displayed as
-     a '+t' suffix. The tier also feeds the weapon-tree depth in
-     Item C (monolith reads window.__espilCraftTier).
-     RECIPES (data constants):
-       upgrade: weapon-line parts 2 + tier, armour-line parts
-         1 + floor(tier / 2), accessory-line parts 1 once tier >= 2;
-         every part must be at or above the weapon's minimum
-         material grade (GRADE_MIN_LADDER below).
-       convert: weapon 3 + armour 1 + accessory 1 parts of any
-         grade; the target must be another weapon of the same
-         family (app.shape); the converted weapon starts at tier 0. */
-  var LS_CRAFT = 'espil_craft_v1';
-  var MAT_LADDER = ['white', 'yellow', 'green', 'blue', 'purple', 'red', 'gold', 'pink'];
-  var GRADE_MIN_LADDER = { '일반': 0, '고급': 2, '희귀': 3, '영웅': 5, '전설': 6 };
-  var CRAFT_RECIPES = {
-    upgrade: { weaponPerTier: 1, weaponBase: 2, armourBase: 1, armourPerTwoTiers: 1, accessoryFromTier: 2, accessoryCount: 1 },
-    convert: { weapon: 3, armour: 1, accessory: 1 }
-  };
-  function craftMap() { var m = getJSON(LS_CRAFT, {}); return (m && typeof m === 'object' && m.tiers) ? m : { tiers: {} }; }
-  function craftTierOf(name) { var t = craftMap().tiers[name]; return (typeof t === 'number' && t > 0) ? Math.floor(t) : 0; }
-  window.__espilCraftTier = craftTierOf;
-  function saveCraft(m) { setJSON(LS_CRAFT, m); }
-  function tieredAtk(it) { if (!it || !it.atk) return null; var t = craftTierOf(it.name); return t ? [it.atk[0] + 2 * t, it.atk[1] + 3 * t] : it.atk; }
-  function tieredMatk(it) { if (!it || !it.matk) return null; var t = craftTierOf(it.name); return t ? [it.matk[0] + 2 * t, it.matk[1] + 3 * t] : it.matk; }
-  function familyOf(it) { return it && it.app ? (it.app.shape || null) : null; }
-  function upgradeCost(name) {
-    var t = craftTierOf(name), it = itemOf(name);
-    return { weapon: CRAFT_RECIPES.upgrade.weaponBase + CRAFT_RECIPES.upgrade.weaponPerTier * t,
-             armour: CRAFT_RECIPES.upgrade.armourBase + Math.floor(t / 2) * CRAFT_RECIPES.upgrade.armourPerTwoTiers,
-             accessory: t >= CRAFT_RECIPES.upgrade.accessoryFromTier ? CRAFT_RECIPES.upgrade.accessoryCount : 0,
-             minLadder: GRADE_MIN_LADDER[it.grade] != null ? GRADE_MIN_LADDER[it.grade] : 0, tier: t };
-  }
-  function convertCost() {
-    return { weapon: CRAFT_RECIPES.convert.weapon, armour: CRAFT_RECIPES.convert.armour,
-             accessory: CRAFT_RECIPES.convert.accessory, minLadder: 0 };
-  }
-  function matCounts(minLadder) {
-    var c = { weapon: 0, armour: 0, accessory: 0 };
-    ownedList().forEach(function (n) {
-      var it = DB_LOOKUP[String(n).toLowerCase()];
-      if (it && it.kind === 'mat' && it.matLine && MAT_LADDER.indexOf(it.matGrade) >= minLadder) c[it.matLine]++;
-    });
-    return c;
-  }
-  function canAffordCraft(cost) {
-    var c = matCounts(cost.minLadder || 0);
-    return c.weapon >= (cost.weapon || 0) && c.armour >= (cost.armour || 0) && c.accessory >= (cost.accessory || 0);
-  }
-  function consumeCraft(cost) {
-    var need = { weapon: cost.weapon || 0, armour: cost.armour || 0, accessory: cost.accessory || 0 };
-    var minLadder = cost.minLadder || 0;
-    var a = ownedList();
-    /* lowest qualifying grade first, so the best parts survive */
-    var order = a.map(function (n, i) {
-      var it = DB_LOOKUP[String(n).toLowerCase()];
-      return { n: n, i: i, line: (it && it.kind === 'mat') ? it.matLine : null,
-               lad: (it && it.kind === 'mat') ? MAT_LADDER.indexOf(it.matGrade) : -1 };
-    }).filter(function (o) { return o.line && o.lad >= minLadder && need[o.line] > 0; })
-      .sort(function (x, y) { return x.lad - y.lad; });
-    var dropIdx = {};
-    order.forEach(function (o) { if (need[o.line] > 0) { need[o.line]--; dropIdx[o.i] = 1; } });
-    if (need.weapon > 0 || need.armour > 0 || need.accessory > 0) return false;
-    saveOwned(a.filter(function (_, i) { return !dropIdx[i]; }));
-    return true;
-  }
-  function upgradeWeapon(name) {
-    var it = itemOf(name);
-    if (!it || it.slot !== 'weapon') return { ok: false, why: 'not-a-weapon' };
-    if (ownedList().indexOf(name) < 0) return { ok: false, why: 'not-owned' };
-    var cost = upgradeCost(name);
-    if (!canAffordCraft(cost)) return { ok: false, why: 'materials', cost: cost };
-    if (!consumeCraft(cost)) return { ok: false, why: 'materials', cost: cost };
-    var m = craftMap(); m.tiers[name] = (m.tiers[name] || 0) + 1; saveCraft(m);
-    gearChanged(); renderAll();
-    return { ok: true, tier: m.tiers[name], cost: cost };
-  }
-  function convertWeapon(name, target) {
-    var it = itemOf(name), tg = itemOf(target);
-    if (!it || it.slot !== 'weapon' || !tg || tg.slot !== 'weapon') return { ok: false, why: 'not-a-weapon' };
-    if (target === name) return { ok: false, why: 'same-weapon' };
-    if (familyOf(it) !== familyOf(tg)) return { ok: false, why: 'family-mismatch' };
-    var a = ownedList(), ix = a.indexOf(name);
-    if (ix < 0) return { ok: false, why: 'not-owned' };
-    var cost = convertCost();
-    if (!canAffordCraft(cost)) return { ok: false, why: 'materials', cost: cost };
-    if (!consumeCraft(cost)) return { ok: false, why: 'materials', cost: cost };
-    a = ownedList(); ix = a.indexOf(name); a.splice(ix, 1); a.push(target); saveOwned(a);
-    var m = craftMap(); if (m.tiers[target]) { delete m.tiers[target]; saveCraft(m); }
-    var eq = equippedMap();
-    if (eq.weapon === name) { eq.weapon = target; saveEq(eq); }
-    gearChanged(); renderAll();
-    return { ok: true, from: name, to: target, cost: cost };
-  }
-  window.__espilCraft = { recipes: CRAFT_RECIPES, tierOf: craftTierOf, tiers: function () { return craftMap().tiers; },
-    upgradeCost: upgradeCost, convertCost: convertCost, matCounts: matCounts, canAfford: canAffordCraft,
-    upgrade: upgradeWeapon, convert: convertWeapon, familyOf: function (name) { return familyOf(itemOf(name)); } };
 
   /* purchase mirror (v1 semantics): the shop fires espil-guide
      'bought' - record the item so the bag shows it */
@@ -433,19 +213,6 @@
   window.addEventListener('espil-guide', function (e) {
     var d = e.detail || {}; if (d.__fromGuide) return;
     if (d.type === 'bought' && d.item) { var a = ownedList(); a.push(String(d.item)); saveOwned(a); if (bagOpen()) renderBag(); }
-    if (d.type === 'monster-drop') {
-      var a2 = ownedList(), added = false;
-      if (Array.isArray(d.items) && d.items.length) {
-        d.items.forEach(function (it) {
-          var cnt = Math.max(1, it.count || 1);
-          for (var i = 0; i < cnt; i++) a2.push(String(it.name));
-          added = true;
-        });
-      } else if (Array.isArray(d.parts)) {
-        d.parts.forEach(function (pn) { a2.push(String(pn)); added = true; });
-      }
-      if (added) { saveOwned(a2); if (bagOpen()) renderBag(); }
-    }
   });
 
   /* S4 recovery listener: the bag's 'use' action has already
@@ -493,29 +260,6 @@
   }
   var STAT_KEYS = ['str', 'acc', 'int', 'dex', 'vit', 'wil'];
   var STAT_KR = { str: '힘', acc: '정확함', int: '지능', dex: '민첩성', vit: '강인함', wil: '의지' };
-  function computeStats() {
-    var info = myInfo(), eq = equippedMap();
-    var base = {}; STAT_KEYS.forEach(function (k) { base[k] = 8 + (info.level - 1) * 2; });
-    var tot = {}; STAT_KEYS.forEach(function (k) { tot[k] = base[k]; });
-    var def = 0, mdef = 0, meleeFlat = 0, magicFlat = 0, weapon = null;
-    Object.keys(eq).forEach(function (slot) {
-      var it = itemOf(eq[slot]); if (!it) return;
-      STAT_KEYS.forEach(function (k) { if (typeof it[k] === 'number') tot[k] += it[k]; });
-      def += it.def || 0; mdef += it.mdef || 0;
-      meleeFlat += it.melee || 0; magicFlat += it.magic || 0;
-      if (slot === 'weapon') weapon = it;
-    });
-    var wAtk = weapon ? (tieredAtk(weapon) || [Math.round(tieredMatk(weapon)[0] * 0.4), Math.round(tieredMatk(weapon)[1] * 0.4)]) : [1, 3];
-    var wMatk = weapon ? (tieredMatk(weapon) || [Math.round(tieredAtk(weapon)[0] * 0.4), Math.round(tieredAtk(weapon)[1] * 0.4)]) : [1, 2];
-    var mid = (wAtk[0] + wAtk[1]) / 2, mmid = (wMatk[0] + wMatk[1]) / 2;
-    return { base: base, tot: tot, level: info.level,
-      weaponAtk: wAtk,
-      melee: Math.round(mid + tot.str * 0.6) + meleeFlat,
-      magic: Math.round(mmid + tot.int * 0.6) + magicFlat,
-      def: def + Math.round(tot.vit * 1.5),
-      mdef: mdef + Math.round(tot.wil * 1.5 + tot.int * 0.2),
-      gearDef: def, gearMdef: mdef };
-  }
 
   /* ---------------- icons (SVG, one painter per shape) ---------------- */
   function iconSVG(it, size) {
@@ -548,344 +292,11 @@
       case 'shard': b = P('M18 3 L24 14 L20 30 L13 26 L10 12 Z', c1) + P('M18 3 L20 30', 'none', ' stroke="' + c2 + '" stroke-width="1.6"'); break;
       case 'plate': b = P('M8 7 L28 7 L26 29 L10 29 Z', c1) + '<rect x="12" y="12" width="12" height="3" fill="' + c2 + '"/><rect x="12" y="19" width="12" height="3" fill="' + c2 + '"/>'; break;
       case 'bead': b = '<circle cx="18" cy="18" r="10" fill="' + c1 + '"/><circle cx="14.6" cy="14" r="3.2" fill="#ffffff" opacity=".55"/><circle cx="18" cy="18" r="3.4" fill="' + c2 + '"/>'; break;
-      case 'boat': b = P('M5 20 L31 20 L27 29 L9 29 Z', c1) + P('M18 20 L18 8 L26 17 L18 17 Z', c2) + P('M4 31.4 L32 31.4', 'none', ' stroke="' + c1 + '" stroke-width="1.8" stroke-linecap="round"'); break;
-      case 'fish': b = P('M3 18 Q11 8 20 10 Q29 12 33 18 Q29 24 20 26 Q11 28 3 18 Z', c1) + P('M20 10 Q24 18 20 26 Q27 21 33 18 Q27 15 20 10 Z', c2) + '<circle cx="10.5" cy="15.5" r="1.7" fill="#22303a"/>'; break;
-      case 'rod': b = P('M7 29 L27 7', 'none', ' stroke="' + c1 + '" stroke-width="2.6" stroke-linecap="round"') + '<circle cx="12.5" cy="23.5" r="3.1" fill="none" stroke="' + c2 + '" stroke-width="1.8"/>' + P('M27 7 L27 15', 'none', ' stroke="' + c2 + '" stroke-width="1.1"'); break;
       default: b = '<rect x="8" y="9" width="20" height="18" rx="2.6" fill="' + c1 + '"/><rect x="8" y="15" width="20" height="3" fill="' + c2 + '"/>';
     }
     return '<svg viewBox="0 0 36 36" width="' + s + '" height="' + s + '" aria-hidden="true">' + b + '</svg>';
   }
 
-  /* ---------------- character stage (real avatar, v3) ----------------
-     Han 2026-11-18 (option A first): the profile shows the player's
-     REAL avatar, not a 2D composite. This block transplants the
-     verified gate-preview pattern (__espilCustPreview v1, espil
-     .online room, re-verified 2026-11-18 on the Lunaris bytes):
-     a small self-contained stage (own renderer / scene / camera /
-     lights) that stands the actual body - same builders, same
-     files, same framing - and idles it while the profile is open.
-
-     Bodies:
-     - style1-4 / kaykit: built through window.__espilBuildGateAvatar
-       (monolith), sharing the game's template caches. If that
-       surface is absent (builds before the preview shipment), the
-       entry reports failed and the stage shows a plain notice -
-       never a substitute character.
-     - master: loaded by this block (male.glb / female_idle.glb),
-       exactly like the gate preview, so entry machinery is never
-       fired from a window.
-     - lunaris: designated accounts only, read from the session
-       record's server mark; loads assets/zealandia/lunaris.glb
-       with the player path's framing.
-     Selection here is the SAVED character (espil_character +
-     espil_session_v1), read-only; this block writes no state.
-
-     Grounding: master / lunaris entries are grounded twice - at
-     bind pose (bbox) and again on the posed first frame (the idle
-     action applied, mixer updated, bbox recomputed). The second
-     pass answers the re-verification flag that the female master
-     could float above the shadow disc on bind-pose grounding.
-
-     Equipment on the 3D body: the game has no weapon GLBs or bone
-     attach for these bodies yet, so nothing is faked onto the
-     model; equipment lives in the slots and the (now honest) stat
-     box, and an equip change answers with the selection turn
-     gesture. Body-level gear reflection rides the avatar track. */
-  var AV = {
-    mounted: false, open: false, raf: 0, lastTs: 0,
-    renderer: null, scene: null, camera: null, pivot: null,
-    stageEl: null, labelEl: null, msgEl: null,
-    cur: null, selKey: '', equipKey: '', cache: {}, gesture: null, pollTimer: 0
-  };
-  function avLs(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
-  function avLsJson(k) { try { var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function avSelection() {
-    var rec = avLsJson('espil_character') || {};
-    var ses = avLsJson('espil_session_v1');
-    var gender = rec.gender === 'female' ? 'female' : 'male';
-    if (ses && ses.designatedBody === 'lunaris') return { gender: gender, body: 'lunaris', designated: 'lunaris' };
-    var bc = rec.bodyChoice;
-    if (/^(master|style[1-4]|kaykit)$/.test(bc || '')) return { gender: gender, body: bc, designated: null };
-    if (!ses) {
-      var mode = 'chibi';
-      try {
-        if (window.__espilGuestBodyState) mode = window.__espilGuestBodyState().mode || mode;
-        else if (window.__ESPIL_GUEST_BODY__) mode = window.__ESPIL_GUEST_BODY__;
-      } catch (e) {}
-      if (mode === 'kaykit') return { gender: gender, body: 'kaykit', designated: null };
-      if (mode === 'sprite') return { gender: gender, body: 'sprite', designated: null };
-      return { gender: gender, body: 'style1', designated: null };
-    }
-    return { gender: gender, body: 'master', designated: null };
-  }
-  function avSelKey(sel) { return sel.designated ? 'lunaris' : sel.gender + '|' + sel.body; }
-  function avBodyLabel(sel) {
-    if (sel.designated) return 'Lunaris · 이 계정의 지정 캐릭터입니다';
-    var g = sel.gender === 'female' ? 'Female' : 'Male';
-    var b = sel.body === 'master' ? 'Master' : sel.body === 'kaykit' ? 'KayKit' : sel.body === 'sprite' ? 'Sprite' : 'Style ' + sel.body.slice(-1);
-    return g + ' · ' + b;
-  }
-  function avStripRootMotion(clip) {
-    clip.tracks = clip.tracks.filter(function (t) {
-      var n = (t.name || '').toLowerCase();
-      var isPos = n.indexOf('.position') >= 0;
-      var isRoot = /^(mixamorig[_:]?hips|hips|armature|root)/.test(n);
-      return !(isPos && isRoot);
-    });
-    return clip;
-  }
-  function avNoCull(group) { group.traverse(function (o) { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; }); }
-  function avGroundPosed(model) {
-    try {
-      var bbox = new THREE.Box3().setFromObject(model);
-      if (isFinite(bbox.min.y)) model.position.y -= bbox.min.y;
-    } catch (e) {}
-  }
-  function avBuildMasterEntry(gender) {
-    var ent = { kind: 'master', ready: false, failed: false, group: new THREE.Group(), mixer: null, actions: {}, curAnim: null };
-    var loader = new THREE.GLTFLoader();
-    try { if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder); } catch (e) {}
-    loader.load(gender === 'female' ? 'assets/character/female_idle.glb' : 'assets/character/male.glb', function (gltf) {
-      try {
-        var model = gltf.scene;
-        model.rotation.y = Math.PI;
-        model.scale.setScalar(1.5);
-        var bbox = new THREE.Box3().setFromObject(model);
-        model.position.y -= bbox.min.y;
-        model.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-        ent.group.add(model);
-        var mixer = new THREE.AnimationMixer(model);
-        ent.mixer = mixer;
-        var clips = gltf.animations || [];
-        function findClip(rx) { for (var i = 0; i < clips.length; i++) { if (rx.test(clips[i].name)) return clips[i]; } return null; }
-        var idleClip = findClip(/baselayer|idle/i) || clips[0];
-        /* master-female grounding (2026-11-24): female_idle.glb's Idle carries
-           its Hips .position track at bind +20.14 parent units (constant), which
-           lifts the posed body off the disc; strip it like the male swap below. */
-        if (gender === 'female' && idleClip) idleClip = avStripRootMotion(idleClip);
-        if (idleClip) { ent.actions.idle = mixer.clipAction(idleClip); ent.actions.idle.play(); ent.curAnim = 'idle'; }
-        try { mixer.update(0); } catch (e) {}
-        avGroundPosed(model);
-        ent.ready = true;
-        if (gender === 'male') {
-          loader.load('assets/character/male_idle.glb', function (g2) {
-            var cs = g2.animations || [];
-            if (!cs.length || !ent.mixer) return;
-            var act = ent.mixer.clipAction(avStripRootMotion(cs[0]));
-            var old = ent.actions.idle;
-            ent.actions.idle = act;
-            if (ent.curAnim === 'idle') {
-              act.reset().fadeIn(.15).play();
-              if (old && old !== act) { old.fadeOut(.15); setTimeout(function () { try { old.stop(); } catch (e) {} }, 220); }
-            }
-          });
-        }
-      } catch (e) { ent.failed = true; }
-    }, undefined, function () { ent.failed = true; });
-    return ent;
-  }
-  function avBuildLunarisEntry() {
-    var ent = { kind: 'lunaris', ready: false, failed: false, group: new THREE.Group(), mixer: null, actions: {}, curAnim: null };
-    var loader = new THREE.GLTFLoader();
-    try { if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder); } catch (e) {}
-    loader.load('assets/zealandia/lunaris.glb', function (gltf) {
-      try {
-        var model = gltf.scene;
-        model.rotation.y = Math.PI;
-        var bbox = new THREE.Box3().setFromObject(model);
-        model.position.y -= bbox.min.y;
-        model.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-        ent.group.add(model);
-        var mixer = new THREE.AnimationMixer(model);
-        ent.mixer = mixer;
-        (gltf.animations || []).forEach(function (clip) { ent.actions[clip.name] = mixer.clipAction(clip); });
-        if (ent.actions.Idle) { ent.actions.Idle.play(); ent.curAnim = 'Idle'; }
-        try { mixer.update(0); } catch (e) {}
-        avGroundPosed(model);
-        ent.ready = true;
-      } catch (e) { ent.failed = true; }
-    }, undefined, function () { ent.failed = true; });
-    return ent;
-  }
-  function avBuildGameEntry(sel) {
-    var av = null;
-    try { av = window.__espilBuildGateAvatar ? window.__espilBuildGateAvatar(sel.gender, sel.body) : null; } catch (e) {}
-    if (!av) return { kind: 'game', ready: false, failed: true, group: new THREE.Group(), mixer: null, actions: {}, curAnim: null, av: null };
-    return { kind: 'game', ready: false, failed: false, group: av.group, av: av,
-             get mixer() { return av.mixer; }, get actions() { return av.actions || {}; },
-             get curAnim() { return av.curAnim; } };
-  }
-  function avEntryFor(sel) {
-    var key = avSelKey(sel);
-    if (AV.cache[key]) return AV.cache[key];
-    var ent;
-    if (sel.designated) ent = avBuildLunarisEntry();
-    else if (sel.body === 'master') ent = avBuildMasterEntry(sel.gender);
-    else ent = avBuildGameEntry(sel);
-    ent.key = key;
-    AV.cache[key] = ent;
-    return ent;
-  }
-  function avEntryReady(ent) {
-    if (!ent || ent.failed) return false;
-    if (ent.kind === 'game') return !!(ent.av && ent.av.ready && ent.av.mixer);
-    return !!ent.ready;
-  }
-  function avEntryPlayIdle(ent) {
-    if (!ent) return;
-    try {
-      if (ent.kind === 'game') { if (ent.av && ent.av.playAnim) ent.av.playAnim('idle'); return; }
-      if (ent.kind === 'lunaris') {
-        var w = ent.actions.Wave, id = ent.actions.Idle;
-        if (w && ent.curAnim === 'Wave') w.fadeOut(.15);
-        if (id) { id.reset().fadeIn(.15).play(); ent.curAnim = 'Idle'; }
-        return;
-      }
-      var a = ent.actions.idle;
-      if (a && ent.curAnim !== 'idle') { a.reset().fadeIn(.15).play(); ent.curAnim = 'idle'; }
-    } catch (e) {}
-  }
-  function avEase(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-  function avMount() {
-    if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader === 'undefined') return false;
-    var box = document.createElement('div');
-    box.className = 'eg-stage3d';
-    box.innerHTML = '<canvas class="eg-stage3d-cv"></canvas><div class="eg-stage-msg" style="display:none"></div><div class="eg-stage-label"></div>';
-    AV.stageEl = box;
-    AV.labelEl = box.querySelector('.eg-stage-label');
-    AV.msgEl = box.querySelector('.eg-stage-msg');
-    var cv = box.querySelector('canvas');
-    var renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    AV.renderer = renderer;
-    var scene = new THREE.Scene();
-    AV.scene = scene;
-    var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
-    camera.position.set(0, 1.04, 3.35);
-    camera.lookAt(0, 0.88, 0);
-    AV.camera = camera;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a6a3b, 1.05));
-    var key = new THREE.DirectionalLight(0xfff2dd, 1.6); key.position.set(1.6, 3.0, 2.4); scene.add(key);
-    var fill = new THREE.DirectionalLight(0xdfe8ff, 0.5); fill.position.set(-2.0, 1.2, 1.4); scene.add(fill);
-    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 28),
-      new THREE.MeshBasicMaterial({ color: 0x2a1a0c, transparent: true, opacity: 0.35, depthWrite: false }));
-    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002;
-    scene.add(disc);
-    var pivot = new THREE.Group();
-    pivot.rotation.y = Math.PI;
-    scene.add(pivot);
-    AV.pivot = pivot;
-    AV.mounted = true;
-    return true;
-  }
-  function avSizeRenderer() {
-    if (!AV.renderer || !AV.camera) return;
-    var cv = AV.renderer.domElement;
-    var w = cv.clientWidth || 260, h = cv.clientHeight || 292;
-    AV.renderer.setSize(w, h, false);
-    AV.camera.aspect = w / h;
-    AV.camera.updateProjectionMatrix();
-  }
-  function avShowSelection(animate) {
-    var sel = avSelection();
-    AV.sel = sel;
-    var key = avSelKey(sel);
-    if (AV.labelEl) AV.labelEl.textContent = sel.body === 'sprite' ? '' : avBodyLabel(sel);
-    if (sel.body === 'sprite') {
-      if (AV.cur && AV.cur.group && AV.cur.group.parent === AV.pivot) AV.pivot.remove(AV.cur.group);
-      AV.cur = null; AV.selKey = key;
-      if (AV.msgEl) { AV.msgEl.style.display = ''; AV.msgEl.textContent = '이 몸은 2D 스프라이트라 3D 미리보기가 없습니다.'; }
-      return;
-    }
-    var ent = avEntryFor(sel);
-    if (ent.failed) {
-      if (AV.msgEl) { AV.msgEl.style.display = ''; AV.msgEl.textContent = '캐릭터를 불러오지 못했습니다.'; }
-    } else if (AV.msgEl) AV.msgEl.style.display = 'none';
-    if (key !== AV.selKey || AV.cur !== ent) {
-      if (AV.cur && AV.cur.group && AV.cur.group.parent === AV.pivot) AV.pivot.remove(AV.cur.group);
-      AV.gesture = null;
-      if (AV.pivot) { AV.pivot.rotation.y = Math.PI; AV.pivot.position.y = 0; }
-      avNoCull(ent.group);
-      AV.pivot.add(ent.group);
-      AV.cur = ent;
-      avEntryPlayIdle(ent);
-      AV.selKey = key;
-      if (animate) AV.gesture = { t0: performance.now() };
-    }
-  }
-  function avTick(ts) {
-    if (!AV.open) { AV.raf = 0; return; }
-    AV.raf = requestAnimationFrame(avTick);
-    var dt = Math.min(0.05, AV.lastTs ? (ts - AV.lastTs) / 1000 : 0.016);
-    AV.lastTs = ts;
-    var ent = AV.cur;
-    if (ent && ent.mixer && avEntryReady(ent)) { try { ent.mixer.update(dt); } catch (e) {} }
-    if (AV.gesture && AV.pivot) {
-      var t = (ts - AV.gesture.t0) / 850;
-      if (t >= 1) { AV.pivot.rotation.y = Math.PI; AV.pivot.position.y = 0; AV.gesture = null; }
-      else { AV.pivot.rotation.y = Math.PI + Math.PI * 2 * avEase(t); AV.pivot.position.y = Math.sin(Math.PI * t) * 0.05; }
-    }
-    if (AV.renderer && AV.scene && AV.camera) AV.renderer.render(AV.scene, AV.camera);
-  }
-  function avSetOpen(on) {
-    if (on === AV.open) return;
-    AV.open = on;
-    if (on) {
-      if (!AV.mounted && !avMount()) return;
-      avAttachToSlot();
-      AV.lastTs = 0;
-      avSizeRenderer();
-      avShowSelection(false);
-      AV.equipKey = avEquipKey();
-      if (!AV.raf) AV.raf = requestAnimationFrame(avTick);
-      if (AV.pollTimer) clearInterval(AV.pollTimer);
-      AV.pollTimer = setInterval(function () {
-        if (!AV.open) return;
-        var k = avSelKey(avSelection());
-        if (k !== AV.selKey) avShowSelection(true);
-        var ek = avEquipKey();
-        if (ek !== AV.equipKey) { AV.equipKey = ek; AV.gesture = { t0: performance.now() }; }
-      }, 700);
-    } else {
-      if (AV.raf) cancelAnimationFrame(AV.raf);
-      AV.raf = 0;
-      if (AV.pollTimer) { clearInterval(AV.pollTimer); AV.pollTimer = 0; }
-      AV.gesture = null;
-      if (AV.pivot) { AV.pivot.rotation.y = Math.PI; AV.pivot.position.y = 0; }
-    }
-  }
-  function avEquipKey() {
-    var eq = equippedMap(), lk = lookMap();
-    return [eq.weapon, eq.top, lk.weapon, lk.top].join('|');
-  }
-  function avAttachToSlot() {
-    var slot = document.getElementById('espil-gear-stage-slot');
-    if (slot && AV.stageEl && AV.stageEl.parentNode !== slot) slot.appendChild(AV.stageEl);
-  }
-  function avOnProfileRender() {
-    if (AV.mounted) { avAttachToSlot(); avSizeRenderer(); if (AV.open) avShowSelection(false); }
-  }
-  function avStateHook() {
-    var ent = AV.cur;
-    return {
-      mounted: AV.mounted, open: AV.open, raf: !!AV.raf,
-      gender: AV.sel ? AV.sel.gender : null,
-      bodyKey: AV.sel ? AV.sel.body : null,
-      designated: AV.sel ? (AV.sel.designated || null) : null,
-      ready: ent ? avEntryReady(ent) : false,
-      failed: ent ? !!ent.failed : false,
-      clip: ent ? (ent.kind === 'game' ? (ent.av ? ent.av.curAnim : null) : ent.curAnim) : null
-    };
-  }
-  (function avWatchPanel() {
-    var p = document.getElementById('character-panel');
-    if (!p) { setTimeout(avWatchPanel, 800); return; }
-    new MutationObserver(function () {
-      avSetOpen(p.getAttribute('aria-hidden') === 'false');
-    }).observe(p, { attributes: true, attributeFilter: ['aria-hidden'] });
-    if (p.getAttribute('aria-hidden') === 'false') avSetOpen(true);
-    window.addEventListener('resize', function () { if (AV.open && AV.mounted) avSizeRenderer(); });
-  })();
 
   /* ---------------- styles ---------------- */
   var LOGWOOD_URL = (typeof window.__espilLogwoodUrl === 'string' && window.__espilLogwoodUrl) || 'assets/tex/logwood.jpg';
@@ -1020,111 +431,19 @@
     }
   }
 
-  /* ---------------- profile ---------------- */
-  var profTab = 'equip';
   function charPanel() { return document.getElementById('character-panel'); }
   function invPanel() { return document.getElementById('inventory-panel'); }
   function profileOpen() { var p = charPanel(); return !!p && p.getAttribute('aria-hidden') === 'false'; }
   function bagOpen() { var p = invPanel(); return !!p && p.getAttribute('aria-hidden') === 'false'; }
-  function slotCell(slot, name, fashion) {
-    var it = name ? itemOf(name) : null;
-    var gradeCol = it ? (GRADES[it.grade] || '#a97e46') : 'rgba(169,126,70,.5)';
-    return '<div class="eg-slot' + (it ? ' filled' : '') + '" data-gear-slot="' + slot + '"' +
-      (it ? ' title="' + esc(it.kr || it.name) + '"' : '') +
-      ' style="border-color:' + gradeCol + '">' +
-      (it ? iconSVG(it, 20) : '<span style="display:block;height:20px;line-height:20px;font-size:12px;opacity:.4">·</span>') +
-      '<span class="eg-itemlab">' + (it ? esc(it.kr || it.name) + (slot === 'weapon' && craftTierOf(name) ? ' +' + craftTierOf(name) : '') : '') + '</span>' +
-      '<span class="eg-slotlab">' + SLOT_KR[slot] + '</span></div>';
-  }
-  function statRows(pairs) {
-    return pairs.map(function (p) { return '<div class="eg-statrow"><span>' + p[0] + '</span><b>' + p[1] + '</b></div>'; }).join('');
-  }
-  function renderProfile() {
-    var g = document.getElementById('char-grid'); if (!g) return;
-    ensureStyle(); seedStarter(); grantBoat();
-    var info = myInfo();
-    var map = profTab === 'look' ? lookMap() : equippedMap();
-    var st = computeStats();
-    var wrap = document.createElement('div');
-    wrap.className = 'espil-gear';
-    var left = SLOT_DEFS.filter(function (s) { return s.col === 'L'; }).map(function (s) { return slotCell(s.key, map[s.key], profTab === 'look'); }).join('');
-    var right = SLOT_DEFS.filter(function (s) { return s.col === 'R'; }).map(function (s) { return slotCell(s.key, map[s.key], profTab === 'look'); }).join('');
-    var bottom = SLOT_DEFS.filter(function (s) { return s.col === 'B'; }).map(function (s) { return slotCell(s.key, map[s.key], profTab === 'look'); }).join('');
-    var stage = profTab === 'mount'
-      ? '<div class="eg-stage"><div class="eg-mount">탈것은 준비 중입니다.<br><span style="font-size:11.5px">이동 수단이 생기면 이곳에 표시됩니다.</span></div></div>'
-      : '<div class="eg-stage" id="espil-gear-stage-slot"></div>';
-    wrap.innerHTML =
-      '<div class="eg-head"><span class="eg-name">' + esc(info.name) + '</span>' +
-      '<span class="eg-lv">레벨 ' + info.level + ' ' + esc(info.cls) + '</span>' +
-      '<span class="eg-title">' + esc(info.title) + '</span>' +
-      '<button class="eg-titlebtn" id="eg-titlebtn" type="button">칭호</button></div>' +
-      '<div class="eg-tabs">' +
-      '<button class="eg-tab' + (profTab === 'equip' ? ' on' : '') + '" data-egtab="equip" type="button">장비 아이템</button>' +
-      '<button class="eg-tab' + (profTab === 'look' ? ' on' : '') + '" data-egtab="look" type="button">치장 아이템</button>' +
-      '<button class="eg-tab' + (profTab === 'mount' ? ' on' : '') + '" data-egtab="mount" type="button">탈것</button></div>' +
-      '<div class="eg-main"><div class="eg-col">' + left + '</div>' + stage + '<div class="eg-col">' + right + '</div></div>' +
-      '<div class="eg-bottom">' + bottom + '</div>' +
-      (profTab === 'look' ? '<p class="eg-foot">치장 아이템은 외형만 바꿉니다. 능력치는 장비 아이템 기준으로 계산됩니다.</p>' : '') +
-      '<p class="eg-foot" style="font-size:10px;opacity:.65;margin-top:3px">실제 아바타가 표시됩니다. 능력치는 실제 전투 계산에 닿는 수치만 표시합니다. 무기와 의상의 3D 반영은 아바타 트랙에서 단계적으로 연결됩니다.</p>' +
-      '<div class="eg-stats"><div class="eg-statbox"><h4>기본 능력치</h4>' +
-      statRows(STAT_KEYS.map(function (k) { return [STAT_KR[k], st.tot[k]]; })) +
-      '</div><div class="eg-statbox"><h4>주요 능력치</h4>' +
-      statRows([['무기 공격력', st.weaponAtk[0] + ' ~ ' + st.weaponAtk[1]], ['방어력', st.def]]) +
-      '</div></div>' +
-      '<p class="eg-foot">Leo Coin: ' + info.leo + (info.city ? ' · Now in: ' + esc(info.city) : '') +
-      '<button class="eg-custom" id="eg-custom" type="button">Customize</button>' +
-      '<button class="eg-portal" id="eg-portal" type="button">커뮤니티 센터</button></p>';
-    g.innerHTML = ''; g.appendChild(wrap);
-    avOnProfileRender();
-    wrap.querySelectorAll('[data-egtab]').forEach(function (b) {
-      b.addEventListener('click', function () { profTab = b.getAttribute('data-egtab'); renderProfile(); });
-    });
-    wrap.querySelectorAll('[data-gear-slot]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        var s = el.getAttribute('data-gear-slot');
-        if (profTab === 'look') { if (lookMap()[s]) unequipLook(s); }
-        else if (profTab === 'equip') { if (equippedMap()[s]) unequip(s); }
-      });
-    });
-    var tb = document.getElementById('eg-titlebtn');
-    if (tb) tb.addEventListener('click', function () {
-      var titles = getJSON(LS_TITLES, ['모험가']); if (!Array.isArray(titles) || !titles.length) titles = ['모험가'];
-      var cur = titles.indexOf(info.title); var next = titles[(cur + 1) % titles.length];
-      try { localStorage.setItem(LS_TITLE, next); } catch (e) {}
-      renderProfile();
-    });
-    var cb = document.getElementById('eg-custom');
-    if (cb) cb.addEventListener('click', function () { toggleProfile(false); if (window.__espilOpenCustomizer) window.__espilOpenCustomizer(); });
-    /* Community portal entry (Han 2026-11-20, portal phase A
-       amendment A): the cash shop's floating button is retired;
-       the center is entered from this window's bottom row, next
-       to Customize, with the same pattern - close this window,
-       open the destination (the portal on its feed tab; the cash
-       shop lives on inside as the fixed cash tab). */
-    var pb = document.getElementById('eg-portal');
-    if (pb) pb.addEventListener('click', function () {
-      toggleProfile(false);
-      if (window.__espilPortal && window.__espilPortal.open) { window.__espilPortal.open('feed'); return; }
-      /* The portal rides the same arrival bundle as this module;
-         if it has not landed yet, import it the way the loader
-         itself would. */
-      try {
-        import('./comm-portal.js').then(function () {
-          if (window.__espilPortal && window.__espilPortal.open) window.__espilPortal.open('feed');
-        }).catch(function () {});
-      } catch (e) {}
-    });
-  }
 
   /* ---------------- bag ---------------- */
   var bagTab = 'equip', bagSel = null;
   var BAG_TABS = [['equip', '장비'], ['use', '소비'], ['mat', '재료'], ['quest', '퀘스트'], ['etc', '기타']];
   function itemStatLines(it) {
     var out = [];
-    var ta = tieredAtk(it), tm = tieredMatk(it), tier = craftTierOf(it.name);
+    var ta = it.atk || null, tm = it.matk || null;
     if (ta) out.push('무기 공격력 ' + ta[0] + ' ~ ' + ta[1]);
     if (tm) out.push('마법 공격력 ' + tm[0] + ' ~ ' + tm[1]);
-    if (tier > 0 && (ta || tm)) out.push('강화 +' + tier);
     if (it.def) out.push('방어력 +' + it.def);
     if (it.mdef) out.push('마법 방어력 +' + it.mdef);
     STAT_KEYS.forEach(function (k) { if (typeof it[k] === 'number' && it[k]) out.push(STAT_KR[k] + ' +' + it[k]); });
@@ -1139,13 +458,10 @@
   }
   function renderBag() {
     var g = document.getElementById('inv-grid'); if (!g) return;
-    ensureStyle(); seedStarter(); grantBoat();
+    ensureStyle();
     var panel = invPanel();
     if (panel) { var h2 = panel.querySelector('.st-head h2'); if (h2) h2.textContent = '가방'; }
     var counts = ownedCounts();
-    var eq = equippedMap(), lk = lookMap();
-    var eqNames = {}; Object.keys(eq).forEach(function (s) { eqNames[eq[s]] = s; });
-    var lkNames = {}; Object.keys(lk).forEach(function (s) { lkNames[lk[s]] = s; });
     /* kind 'tool' (the Harbour Boat, the fishing rod) renders
        in the etc tab - the bag gains no new tab in v1
        (fishing/DESIGN.md section 7's build detail, set here
@@ -1157,7 +473,7 @@
     wrap.className = 'espil-bag';
     var cells = items.map(function (c) {
       var it = itemOf(c.name);
-      var badge = eqNames[c.name] ? '<span class="bag-e">E</span>' : (lkNames[c.name] ? '<span class="bag-e">치장</span>' : '');
+      var badge = '';
       return '<div class="bag-cell' + (bagSel === c.name ? ' sel' : '') + '" data-bag-item="' + esc(c.name) + '" title="' + esc(it.kr || it.name) + '" style="border-color:' + (GRADES[it.grade] || 'rgba(169,126,70,.45)') + '">' +
         iconSVG(it, 26) + badge + (c.n > 1 ? '<span class="bag-n">' + c.n + '</span>' : '') + '</div>';
     });
@@ -1168,52 +484,22 @@
     if (bagSel) {
       var sit = itemOf(bagSel);
       var lines = itemStatLines(sit);
-      var meta = (sit.kind === 'equip' ? SLOT_KR[resolveSlot(bagSel)] + ' · ' : '') +
+      var meta = (sit.kind === 'equip' ? (SLOT_KR[slotOf(bagSel)] || '반지') + ' · ' : '') +
         BAG_TABS.filter(function (t) { return t[0] === (sit.kind === 'tool' ? 'etc' : sit.kind); }).map(function (t) { return t[1]; })[0] + ' · ' + sit.grade;
       detail = '<div class="bag-dicon">' + iconSVG(sit, 38) + '</div><div class="bag-dbody">' +
         '<div class="bag-dname">' + esc(sit.kr || sit.name) + '</div>' +
         '<div class="bag-dmeta">' + esc(meta) + ' · 판매 가격: ' + sit.price + ' Leo</div>' +
         (lines.length ? '<div class="bag-dstats">' + esc(lines.join(' · ')) + '</div>' : '') +
         (sit.desc ? '<div class="bag-ddesc">' + esc(sit.desc) + '</div>' : '') + '</div>';
-      if (sit.kind === 'equip') {
-        var isEq = !!eqNames[bagSel], isLk = !!lkNames[bagSel];
-        btns = '<div class="bag-dbtns">' +
-          '<button class="bag-dbtn" data-bag-act="equip" type="button">' + (isEq ? '해제' : '착용') + '</button>' +
-          '<button class="bag-dbtn sub" data-bag-act="look" type="button">' + (isLk ? '치장 해제' : '치장 착용') + '</button></div>';
-      } else if (sit.kind === 'use') {
+      if (sit.kind === 'use') {
         btns = '<div class="bag-dbtns"><button class="bag-dbtn" data-bag-act="use" type="button">사용</button></div>';
-      }
-    }
-    /* ---- Batch 6 Item B: crafting strip (selected weapon) ---- */
-    var craftHtml = '';
-    if (bagSel) {
-      var cit = itemOf(bagSel);
-      if (cit.slot === 'weapon') {
-        var ct = craftTierOf(bagSel);
-        var uc = upgradeCost(bagSel), cc = convertCost();
-        var costTxt = function (c) {
-          var parts = [];
-          if (c.weapon) parts.push('무기 재료 ×' + c.weapon);
-          if (c.armour) parts.push('방어구 재료 ×' + c.armour);
-          if (c.accessory) parts.push('장신구 재료 ×' + c.accessory);
-          return parts.join(' · ') + ' (' + MAT_LADDER[c.minLadder] + ' 등급 이상)';
-        };
-        var famTargets = DB.filter(function (w) { return w.slot === 'weapon' && w.name !== bagSel && familyOf(w) === familyOf(cit); });
-        craftHtml = '<div class="bag-craft" style="margin-top:8px;padding:8px 10px;border:1px solid rgba(169,126,70,.55);border-radius:8px;background:rgba(46,32,16,.35)">' +
-          '<div style="font:800 12px Manrope,sans-serif;color:#f2d492">제작 · ' + esc(cit.kr || cit.name) + (ct ? ' +' + ct : '') + '</div>' +
-          '<div style="font-size:11px;margin-top:4px">강화 비용: ' + esc(costTxt(uc)) + ' → 공격 범위 +2~+3' +
-          ' <button class="bag-dbtn" data-craft-act="upgrade" type="button"' + (canAffordCraft(uc) ? '' : ' disabled style="opacity:.45"') + '>강화</button></div>' +
-          '<div style="font-size:11px;margin-top:4px">변환 비용: ' + esc(costTxt(cc)) +
-          ' <select id="eg-craft-target" style="max-width:150px">' + famTargets.map(function (w) { return '<option value="' + esc(w.name) + '">' + esc(w.kr || w.name) + '</option>'; }).join('') + '</select>' +
-          ' <button class="bag-dbtn" data-craft-act="convert" type="button"' + (famTargets.length && canAffordCraft(cc) ? '' : ' disabled style="opacity:.45"') + '>변환</button></div>' +
-          '<div style="font-size:10px;opacity:.7;margin-top:3px">재료는 몬스터 사냥 드랍으로 모읍니다. 변환하면 강화 단계는 초기화됩니다.</div></div>';
       }
     }
     var info = myInfo();
     wrap.innerHTML =
       '<div class="bag-tabs">' + BAG_TABS.map(function (t) { return '<button class="bag-tab' + (bagTab === t[0] ? ' on' : '') + '" data-bagtab="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="bag-grid">' + cells.join('') + '</div>' +
-      '<div class="bag-detail">' + detail + btns + '</div>' + craftHtml +
+      '<div class="bag-detail">' + detail + btns + '</div>' +
       '<p class="bag-foot"><span>가방 ' + counts.reduce(function (a, c) { return a + c.n; }, 0) + ' / 96</span><span>Leo Coin: ' + info.leo + '</span></p>';
     g.innerHTML = ''; g.appendChild(wrap);
     wrap.querySelectorAll('[data-bagtab]').forEach(function (b) {
@@ -1222,29 +508,10 @@
     wrap.querySelectorAll('[data-bag-item]').forEach(function (el) {
       el.addEventListener('click', function () { bagSel = el.getAttribute('data-bag-item'); renderBag(); });
     });
-    wrap.querySelectorAll('[data-craft-act]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        if (!bagSel) return;
-        var act = b.getAttribute('data-craft-act'), res = null;
-        if (act === 'upgrade') res = upgradeWeapon(bagSel);
-        else if (act === 'convert') {
-          var sel = document.getElementById('eg-craft-target');
-          if (sel) res = convertWeapon(bagSel, sel.value);
-        }
-        if (window.__espilToast) {
-          if (res && res.ok && act === 'upgrade') window.__espilToast('강화 성공: +' + res.tier);
-          else if (res && res.ok) window.__espilToast('변환 완료: ' + res.to);
-          else window.__espilToast('재료가 부족합니다');
-        }
-        renderBag();
-      });
-    });
     wrap.querySelectorAll('[data-bag-act]').forEach(function (b) {
       b.addEventListener('click', function () {
         var act = b.getAttribute('data-bag-act'); if (!bagSel) return;
-        if (act === 'equip') { var s = eqNames[bagSel]; if (s) unequip(s); else equip(bagSel); }
-        else if (act === 'look') { var s2 = lkNames[bagSel]; if (s2) unequipLook(s2); else equipLook(bagSel); }
-        else if (act === 'use') {
+        if (act === 'use') {
           var a = ownedList(), ix = a.indexOf(bagSel);
           if (ix >= 0) { a.splice(ix, 1); saveOwned(a); try { window.dispatchEvent(new CustomEvent('espil-item-used', { detail: { item: bagSel } })); } catch (e) {} }
           renderAll();
@@ -1254,7 +521,7 @@
   }
 
   /* ---------------- wiring ---------------- */
-  function renderAll() { if (profileOpen()) renderProfile(); if (bagOpen()) renderBag(); }
+  function renderAll() { if (bagOpen()) renderBag(); }
   /* Item 5 (Han 2026-11-04): the profile and the bag are INDEPENDENT -
      opening one no longer closes the other. When both are open the
      body carries .espil-panels-both and the CSS above lays the two
@@ -1268,7 +535,6 @@
       .observe(p, { attributes: true, attributeFilter: ['aria-hidden'] });
   }
   watch('inventory-panel', renderBag);
-  watch('character-panel', renderProfile);
   /* ---------------- draggable windows (Han 2026-11-11) ----------------
      The profile and the bag no longer sit fixed at screen centre:
      each can be dragged by its header (mouse or touch) and the
@@ -1387,7 +653,7 @@
       if (panel.getAttribute('aria-hidden') === 'false') panelApplyPos(panel, key);
     }).observe(panel, { attributes: true, attributeFilter: ['aria-hidden'] });
   }
-  var PANEL_DRAG = [['character-panel', 'profile'], ['inventory-panel', 'bag']];
+  var PANEL_DRAG = [['inventory-panel', 'bag']];
   PANEL_DRAG.forEach(function (cfg) {
     var p = document.getElementById(cfg[0]); if (p) panelDragWire(p, cfg[1]);
   });
@@ -1402,36 +668,8 @@
   if (document.body) new MutationObserver(panelReclampAll).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', panelReclampAll);
 
-  function toggleProfile(force) {
-    var p = charPanel(); if (!p) return;
-    var open = typeof force === 'boolean' ? force : p.getAttribute('aria-hidden') !== 'false';
-    if (open) renderProfile();
-    p.setAttribute('aria-hidden', String(!open));
-    syncBoth();
-  }
-  document.addEventListener('keydown', function (e) {
-    var ae = document.activeElement, tag = (ae && ae.tagName) || '';
-    if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    var k = ((window.__espilNormKey ? window.__espilNormKey(e) : e.key) || '').toLowerCase(); /* IME fix: jamo -> letter via the monolith helper, raw key if it is absent (carried from production panels.js) */
-    if (k === 'p' && !e.repeat) toggleProfile();
-    if (k === 'escape' && !e.__espilEscBacked) { var p = charPanel(); if (p && p.getAttribute('aria-hidden') === 'false') { e.__espilEscBacked = true; toggleProfile(false); } } /* ESC = BACK: one press, one layer */
-  });
-  window.__espilPanelsState = function () {
-    return { owned: ownedCounts(), equipped: equippedMap(),
-             profileOpen: (charPanel() || {}).getAttribute ? charPanel().getAttribute('aria-hidden') === 'false' : false };
-  };
-  window.__espilOpenSelfProfile = function () { toggleProfile(true); };
-  /* FISHING (Han 2026-11-25): the icon painter is exported so
-     fishing.js draws its tracking-game glyph and its catch sprite
-     with this same shape + two-colours drawing (fishing/DESIGN.md
-     sections 8 + B6) instead of growing a second painter. */
-  window.__espilItemIconSVG = iconSVG;
   window.__espilGearWindow = {
-    stats: computeStats, itemOf: itemOf, slots: SLOT_DEFS,
-    openProfile: function () { toggleProfile(true); },
-    openBag: function () { var ip = invPanel(); if (ip) { ip.setAttribute('aria-hidden', 'false'); renderBag(); } },
-    state: function () { return { equipped: equippedMap(), look: lookMap(), stats: computeStats(), bagTab: bagTab, profTab: profTab,
-      avatar: avStateHook() }; }
+    itemOf: itemOf,
+    openBag: function () { var ip = invPanel(); if (ip) { ip.setAttribute('aria-hidden', 'false'); renderBag(); } }
   };
-  seedStarter(); grantBoat();
 })();

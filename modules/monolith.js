@@ -7139,12 +7139,17 @@
          (the __espilSkills assembly, the recovery and revive
          paths) - kept verbatim.
        - The seam stubs (skillSlotForKey / doMove /
-         espilSwitchLoadout / paintMoveSlots / paintCooldowns /
-         updateSkillFx) are defined no-ops, so the main key
-         dispatch, the HUD paint callers and the main loop never
-         throw and ASDF / R / 1-4 fire nothing; updateSkillFx
-         still advances espilGameT, the clock the revive grace
-         reads. Removal owners: the D-1 / D-2 packages.
+         paintMoveSlots / paintCooldowns / updateSkillFx) are
+         defined no-ops, so the main key dispatch, the HUD
+         paint callers and the main loop never throw and ASDF /
+         R fire nothing; updateSkillFx still advances
+         espilGameT, the clock the revive grace reads.
+         espilSwitchLoadout and its 1-4 branch were removed by
+         Removal Package 3e (D-5, the loadout's named owner in
+         Package 2's residue table), so keys 1-4 fall through
+         the dispatch unbound. The remaining stubs' disposition
+         rides the D-6 package, which re-opens the skills
+         record block they share.
        ================================================================ */
     function moveSpeeds(){
       /* TUNING (Han 2026-11-23, FINAL): walk 5.0 / run 8.0 /
@@ -7240,7 +7245,6 @@
     }
     function skillSlotForKey(){ return null; }
     function doMove(){}
-    function espilSwitchLoadout(){}
     function paintMoveSlots(){}
     function paintCooldowns(){}
     function updateSkillFx(dt){ espilGameT+=dt; }
@@ -12264,7 +12268,7 @@
         if(typeof summonVehicle==='function')summonVehicle();
       }
       /* Pattern row: ASDF patterns + R Defense (combat spec
-         2026-11-26). 1-4 switch the weapon loadout. K is
+         2026-11-26). K is
          unbound - the skill tree is retired. */
       var ae=document.activeElement,atag=(ae&&ae.tagName)||'';
       if(!/INPUT|TEXTAREA|SELECT/.test(atag)){
@@ -12275,11 +12279,6 @@
             if(sl.move)doMove(sl.move);
             else if(sl.locked&&window.__espilToast)window.__espilToast(sl.locked+' arrives with the combat update.');
           }
-        }else if(lk>='1'&&lk<='4'){
-          /* Loadout switch (combat spec P2). Not an attack, so
-             the FPV skill-row suppression above does not apply;
-             the input-focus guard around this whole block does. */
-          if(!e.repeat)espilSwitchLoadout(parseInt(lk,10)-1);
         }else if(lk==='i'){
           /* QA #14 (UI room): I toggles inventory. */
           if(!e.repeat)toggleInventory();

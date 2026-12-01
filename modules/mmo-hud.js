@@ -380,16 +380,6 @@
         nb.__mmoWired = true;
         nb.addEventListener('pointerdown', function (e) { e.preventDefault(); sendKey('m', 'KeyM'); });
         b.parentNode.replaceChild(nb, b);
-      } else if (label === 'CHAR' && !b.__mmoWired) {
-        b.__mmoWired = true;
-        b.disabled = false;
-        b.classList.remove('is-off');
-        b.removeAttribute('aria-disabled');
-        b.addEventListener('pointerdown', function (e) {
-          e.preventDefault();
-          if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
-          else sendKey('p', 'KeyP');
-        });
       }
     });
     requestAnimationFrame(paintEspilTray);
@@ -506,10 +496,6 @@
     b5Menu4.setAttribute('aria-label', 'Menu shortcuts');
     var defs = [
       { id: 'bag', icon: '🎒', label: 'Bag', fn: function () { sendKey('i', 'KeyI'); } },
-      { id: 'profile', icon: '👤', label: 'Profile', fn: function () {
-          if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
-          else sendKey('p', 'KeyP');
-        } },
       { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { sendKey('y', 'KeyY'); } }
     ];
     defs.forEach(function (d) {
@@ -1283,9 +1269,6 @@
   var sheet = mk('div', 'espil-hud2-sheet');
   sheet.setAttribute('aria-hidden', 'true');
   var SHEET = [
-    { id: 'items', icon: '🧰', label: 'Items', key: 'P', fn: function () {
-        if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
-        else sendKey('p', 'KeyP'); } },
     { id: 'bag', icon: '🎒', label: 'Bag', key: 'I', fn: function () {
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
         else sendKey('i', 'KeyI'); } },
@@ -1404,11 +1387,6 @@
      pointers only - under fine pointers none of this is built. */
   var BK_PAGES = [
     { id: 'index', title: 'Menu' },
-    { id: 'items', title: 'Items', panelId: 'character-panel', closeId: 'char-close',
-      open: function () {
-        if (window.__espilOpenSelfProfile) window.__espilOpenSelfProfile();
-        else sendKey('p', 'KeyP');
-      } },
     { id: 'bag', title: 'Bag', panelId: 'inventory-panel', closeId: 'inv-close',
       open: function () {
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
