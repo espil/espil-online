@@ -455,11 +455,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     <button class="map-jump" id="map-jump" type="button" aria-label="Jump">JUMP</button>
     <button class="map-jump map-interact" id="map-interact" type="button" aria-label="Interact">USE</button>
     <button class="map-attack" id="map-attack" type="button" aria-label="Attack">&#9876;&#65039;</button>
-    <div class="map-status" id="map-status" aria-hidden="true">
-      <!-- Han 2026-10-14: HP/MP moved to the glass potion flasks in the bottom HUD. -->
-      <div class="ms-label"><span>EXP</span><span id="ms-exp-t">0%</span></div>
-      <div class="ms-bar ms-exp"><i id="ms-exp"></i></div>
-    </div>
     <!-- QA #7 (2026-10-09): 3-stage map (minimap → district → fullscreen), OSM tiles. -->
     <div id="minimap-wrap" data-stage="1" aria-label="Map">
       <div id="minimap"></div>
@@ -739,40 +734,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
   <script type="module" src="modules/time-of-day.js"></script>
 <script type="module" src="modules/presence.js"></script>
 <script type="module" src="modules/entry-popup.js"></script>
-</body>
-</html>
-tx.fillStyle=grad; ctx.fill();
-      /* luminous sheen pooled in the upper liquid, so it glows in the glass */
-      var sheen=ctx.createLinearGradient(0,Math.max(0,baseY-8),0,Math.min(H,baseY+64));
-      sheen.addColorStop(0,'rgba(255,255,232,0.36)');
-      sheen.addColorStop(1,'rgba(255,255,232,0)');
-      ctx.fillStyle=sheen; ctx.fill();
-      /* surface glint along the simulated line */
-      ctx.beginPath();
-      for(var gx=0;gx<N;gx++){ var gy=baseY+h[gx]; if(gx===0) ctx.moveTo((gx+0.5)/N*W,gy); else ctx.lineTo((gx+0.5)/N*W,gy); }
-      ctx.strokeStyle='rgba(245,255,220,0.75)'; ctx.lineWidth=2; ctx.stroke();
-      /* bubbles */
-      ctx.strokeStyle='rgba(255,255,255,0.45)'; ctx.lineWidth=1;
-      for(var bu=0;bu<bubbles.length;bu++){ var q=bubbles[bu]; ctx.beginPath(); ctx.arc(q.x,q.y,q.r,0,6.2832); ctx.stroke(); }
-      /* droplets */
-      for(var dr=0;dr<drops.length;dr++){
-        var o=drops[dr];
-        ctx.beginPath(); ctx.arc(o.x,o.y,o.r,0,6.2832);
-        ctx.fillStyle='rgba(250,255,224,0.95)'; ctx.fill();
-        ctx.beginPath(); ctx.arc(o.x-o.r*0.3,o.y-o.r*0.3,o.r*0.38,0,6.2832);
-        ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.fill();
-      }
-      requestAnimationFrame(frame);
-    }
-    running=true; requestAnimationFrame(frame);
-    /* Map-entry bridge (espilShowMapLoader): restart the liquid physics so
-       the re-shown glass fills and sloshes again. */
-    window.__espilStartLoaderPhysics=function(){
-      drops.length=0; last=performance.now();
-      if(!running){ running=true; requestAnimationFrame(frame); }
-    };
-  })();
-  </script>
 <script type="module" src="modules/language.js"></script>
 <script type="module" src="modules/pointer-shadow.js"></script>
 <script type="module" src="modules/entry-flow.js"></script>
@@ -783,9 +744,5 @@ tx.fillStyle=grad; ctx.fill();
 <script type="module" src="modules/custmerge.js"></script>
 <script type="module" src="modules/compass-nav.js"></script>
 <script type="module" src="modules/lazyload.js"></script>
-
-</script>
-
-
 </body>
 </html>
