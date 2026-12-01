@@ -20,8 +20,7 @@
   'use strict';
 
   /* ---------------- storage (v1-compatible keys) ---------------- */
-  var LS_OWN = 'espil_owned_items',
-      LS_TITLE = 'espil_gear_title', LS_TITLES = 'espil_titles';
+  var LS_OWN = 'espil_owned_items';
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function getJSON(k, dflt) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? dflt : v; } catch (e) { return dflt; } }
   function setJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -251,12 +250,9 @@
     var gender = rec && rec.gender === 'female' ? 'f' : 'm';
     var look = rec && rec.look ? rec.look : null;
     var leo = 1000; try { var v = parseInt(localStorage.getItem('espil_leo_balance'), 10); if (!isNaN(v)) leo = v; } catch (e) {}
-    var level = 1; try { var lv = parseInt(localStorage.getItem('espil_level'), 10); if (!isNaN(lv) && lv > 0) level = lv; } catch (e) {}
-    var cls = '모험가'; try { cls = localStorage.getItem('espil_class') || cls; } catch (e) {}
-    var title = '모험가'; try { title = localStorage.getItem(LS_TITLE) || title; } catch (e) {}
     var city = null;
     try { var st = window.__espilChatState && window.__espilChatState(); if (st && st.room) city = st.room.charAt(0).toUpperCase() + st.room.slice(1); } catch (e) {}
-    return { name: name, gender: gender, look: look, leo: leo, level: level, cls: cls, title: title, city: city };
+    return { name: name, gender: gender, look: look, leo: leo, city: city };
   }
   var STAT_KEYS = ['str', 'acc', 'int', 'dex', 'vit', 'wil'];
   var STAT_KR = { str: '힘', acc: '정확함', int: '지능', dex: '민첩성', vit: '강인함', wil: '의지' };

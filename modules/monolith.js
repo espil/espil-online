@@ -7133,23 +7133,26 @@
          movement loop - kept verbatim.
        - skillState + the espil_skills_v1 load + saveSkills(): the
          uncut fall-damage and death/revive code still writes hp
-         through this record - kept verbatim (the stored record is
-         neither deleted nor migrated: option A).
-       - gainKnowledge() and paintStatus(): called by uncut code
-         (the __espilSkills assembly, the recovery and revive
-         paths) - kept verbatim.
+         through this record - the record STAYS as the world
+         survival record (hp / maxhp / mp / maxmp). Its
+         proficiency fields (knowledge / alloc / exp / maxexp /
+         cd) were removed by Removal Package 3f (plan D-6); the
+         stored record is neither deleted nor migrated: option A.
+       - paintStatus(): called by the recovery and revive paths -
+         kept; its EXP paint was removed by Package 3f (D-6).
        - The seam stubs (skillSlotForKey / doMove /
-         paintMoveSlots / paintCooldowns / updateSkillFx) are
-         defined no-ops, so the main key dispatch, the HUD
-         paint callers and the main loop never throw and ASDF /
-         R fire nothing; updateSkillFx still advances
-         espilGameT, the clock the revive grace reads.
+         paintMoveSlots / paintCooldowns), gainKnowledge and the
+         __espilSkills assembly were removed by Removal Package
+         3f (plan D-6), together with their caller seams (the
+         keydown pattern row, the initSkillHud tail calls, the
+         #map-attack wiring): ASDF / R fire nothing, exactly as
+         the no-op stubs made them fire nothing. updateSkillFx
+         STAYS verbatim - it advances espilGameT, the clock the
+         revive grace reads (Package 3b settlement).
          espilSwitchLoadout and its 1-4 branch were removed by
          Removal Package 3e (D-5, the loadout's named owner in
          Package 2's residue table), so keys 1-4 fall through
-         the dispatch unbound. The remaining stubs' disposition
-         rides the D-6 package, which re-opens the skills
-         record block they share.
+         the dispatch unbound.
        ================================================================ */
     function moveSpeeds(){
       /* TUNING (Han 2026-11-23, FINAL): walk 5.0 / run 8.0 /
@@ -7170,47 +7173,27 @@
       if(window.__espilInside&&window.__espilInside.home){ r.walk=ESPIL_HOME_WALK; r.run=ESPIL_HOME_RUN; }
       return r;
     }
-    /* skillState is the live combat state (hp / mp / cd / exp
-       ride this one object). Its Knowledge balance and the tree
-       allocations (alloc) are RETIRED by the combat spec
-       (2026-11-26, sections 4.3-4.4): the stored record is
-       loaded and re-saved verbatim - never deleted, never
-       migrated - and no code reads alloc or spends Knowledge
-       any more. The balance's disposition is the COO's item,
-       not this build's. */
-    var skillState={knowledge:10,alloc:{},hp:100,maxhp:100,mp:50,maxmp:50,exp:0,maxexp:100,cd:{punch:0,kick:0,throw:0,defense:0}};
+    /* skillState is the world survival record (hp / mp ride
+       this one object): fall damage, the S4 recovery seam and
+       the revive chain write through it, and saveSkills()
+       persists it under espil_skills_v1. Its proficiency
+       fields (the Knowledge balance, the tree allocations,
+       exp, the move cooldowns) were retired by the combat
+       spec (2026-11-26) and removed by Removal Package 3f
+       (plan D-6): nothing granted, counted or displayed them
+       any more. The stored record is neither deleted nor
+       migrated - option A. */
+    var skillState={hp:100,maxhp:100,mp:50,maxmp:50};
     try{
       var _ss=JSON.parse(window.localStorage.getItem('espil_skills_v1')||'null');
       if(_ss){
-        /* Retired fields ride verbatim (combat spec 4.3): the
-           loader no longer filters alloc against a node table
-           (there is none) and no longer converts old points or
-           re-grants the starter Knowledge. */
-        if(_ss.alloc&&typeof _ss.alloc==='object')skillState.alloc=_ss.alloc;
-        if(typeof _ss.knowledge==='number')skillState.knowledge=_ss.knowledge;
         if(typeof _ss.hp==='number')skillState.hp=_ss.hp;
         if(typeof _ss.maxhp==='number')skillState.maxhp=_ss.maxhp;
         if(typeof _ss.mp==='number')skillState.mp=_ss.mp;
         if(typeof _ss.maxmp==='number')skillState.maxmp=_ss.maxmp;
       }
     }catch(e){}
-    /* Make sure every move has a cooldown slot (saves from older builds may not). */
-    for(var _mi=0,_mo=['a','s','d','f','defense'];_mi<_mo.length;_mi++){
-      if(typeof skillState.cd[_mo[_mi]]!=='number')skillState.cd[_mo[_mi]]=0;
-    }
     function saveSkills(){try{window.localStorage.setItem('espil_skills_v1',JSON.stringify(skillState));}catch(e){}}
-    /* Knowledge contact (combat spec 4.4): the balance's one
-       remaining seam, handed to the COO's disposition. The tree
-       panel's demo button - its only production caller - is
-       retired with the tree; the function and its __espilSkills
-       export stay in place. */
-    function gainKnowledge(n,source){
-      n=Math.max(0,Math.floor(n||0));
-      if(!n)return;
-      skillState.knowledge+=n;
-      saveSkills();paintStatus();
-      if(window.__espilToast)window.__espilToast('📚 +'+n+' Knowledge'+(source?' — '+source:''));
-    }
     function paintStatus(){
       var lv=document.getElementById('ms-lv');
       if(lv)lv.textContent='KEEPER';
@@ -7238,15 +7221,7 @@
       if(ms)ms.style.setProperty('--p',mpP);
       if(mpc)mpc.textContent=Math.round(mpP);
       if(mfv)mfv.textContent=Math.round(mpShow)+'/'+skillState.maxmp;
-      var exp=document.getElementById('ms-exp'),expt=document.getElementById('ms-exp-t');
-      var expPct=skillState.maxexp>0?100*skillState.exp/skillState.maxexp:0;
-      if(exp)exp.style.width=expPct+'%';
-      if(expt)expt.textContent=Math.round(expPct)+'%';
     }
-    function skillSlotForKey(){ return null; }
-    function doMove(){}
-    function paintMoveSlots(){}
-    function paintCooldowns(){}
     function updateSkillFx(dt){ espilGameT+=dt; }
     /* QA #14 (UI room, 2026-10-06): I/M/H/P hotkeys. K already bound above. */
     var inventoryOpen=false,characterOpen=false;
@@ -10113,7 +10088,7 @@
         if(el)el.setAttribute('aria-hidden','false');
       });
       if(!chatWelcomed){chatWelcomed=true;addChatMsg('','— '+espilCityDisplayName()+' —',true);addChatMsg('','Press Enter to chat.',true);}
-      paintStatus();paintMoveSlots();paintCooldowns();
+      paintStatus();
     }
     function hideSkillHud(){
       inventoryOpen=false;characterOpen=false;
@@ -10569,18 +10544,17 @@
       return {hp:skillState.hp,mp:skillState.mp};
     };
     window.__espilCombatState=function(){
-      /* Batch 5 merge: ONE definition - the canonical fields plus
-         the mobile cluster's cooldown map. (A second definition
-         added for item 3 briefly shadowed this one and dropped
-         guardAge/graceLeft/potions; merged back the same day.) */
-      var cds={};
-      try{ for(var ck in skillState.cd) cds[ck]=Math.round(skillState.cd[ck]*100)/100; }catch(e){}
+      /* Batch 5 merge: ONE definition - the canonical fields.
+         (A second definition added for item 3 briefly shadowed
+         this one and dropped guardAge/graceLeft/potions; merged
+         back the same day.) The cooldown map left with Removal
+         Package 3f (plan D-6). */
       return { dead:espilDead, hp:skillState.hp, maxhp:skillState.maxhp,
         mp:skillState.mp, maxmp:skillState.maxmp,
         guarding:(walkPlayer&&walkPlayer.guarding>0)?Math.round(walkPlayer.guarding*100)/100:0,
         guardAge:espilDefenseAt<0?null:Math.round((espilGameT-espilDefenseAt)*1000)/1000,
         graceLeft:Math.max(0,Math.round((espilGraceEnd-espilGameT)*1000)/1000),
-        potions:espilPotionCount(), lastHit:espilLastHit, cd:cds };
+        potions:espilPotionCount(), lastHit:espilLastHit };
     };
     /* ---- Revival Potion ownership (panels' bag list format) ---- */
     function espilOwnedList(){
@@ -10718,13 +10692,9 @@
         espilEvadeTimer=setTimeout(function(){ if(espilEvadeEl)espilEvadeEl.style.opacity='0'; },650);
       }catch(e){}
     }
-    /* __espilSkills.tree is retired with the tree (combat spec
-       4.1); state / gainKnowledge / move stay. */
-    window.__espilSkills={state:skillState,gainKnowledge:gainKnowledge,
-      move:doMove};
     /* ================================================================
-       BATCH 6 (Han 2026-11-07) - Item C gear skill trees + Item D
-       2D guest avatars.
+       BATCH 6 (Han 2026-11-07) - Item D 2D guest avatars. (Item
+       C's gear skill trees left with Removal Package 3f / D-6.)
        ================================================================ */
     /* ---------------- guest determination ----------------
        Guests are sessions without espil_session_v1. The account
@@ -10823,35 +10793,6 @@
       return null;
     }
 
-    /* ---------------- Item C: the gear trees (RETIRED) ----------------
-       Combat spec (Han 2026-11-26, section 4.1): the three gear
-       trees (weapon / armour / shoes) are removed - their node
-       tables, the raise path, and every combat read of them.
-       What stays, by the spec's own drafts: the espil_trees_v1
-       record itself (neither deleted nor migrated - 4.3) and
-       its proficiency counters, which keep counting kills /
-       hits weathered / metres travelled even though nothing
-       reads them now (section 6, Q10 draft), so a future
-       re-connection is not starved of data. */
-    var ESPIL_TREES_KEY='espil_trees_v1';
-    var espilTreesCache=null, espilTreesDirty=false;
-    function espilTrees(){
-      if(espilTreesCache)return espilTreesCache;
-      var t={prof:{weapon:{},armour:0,shoes:0},spent:{weapon:{},armour:0,shoes:0},alloc:{}};
-      try{
-        var raw=JSON.parse(window.localStorage.getItem(ESPIL_TREES_KEY)||'null');
-        if(raw){
-          if(raw.prof){ if(raw.prof.weapon)t.prof.weapon=raw.prof.weapon; if(typeof raw.prof.armour==='number')t.prof.armour=raw.prof.armour; if(typeof raw.prof.shoes==='number')t.prof.shoes=raw.prof.shoes; }
-          if(raw.spent){ if(raw.spent.weapon)t.spent.weapon=raw.spent.weapon; if(typeof raw.spent.armour==='number')t.spent.armour=raw.spent.armour; if(typeof raw.spent.shoes==='number')t.spent.shoes=raw.spent.shoes; }
-          if(raw.alloc)t.alloc=raw.alloc;
-        }
-      }catch(e){}
-      espilTreesCache=t;
-      return t;
-    }
-    function espilTreesSave(){ espilTreesDirty=false; try{ window.localStorage.setItem(ESPIL_TREES_KEY,JSON.stringify(espilTrees())); }catch(e){} }
-    function espilTreesMark(){ espilTreesDirty=true; }
-    setInterval(function(){ if(espilTreesDirty)espilTreesSave(); },2500);
     function espilFamilyEquipped(){
       try{
         var eq=JSON.parse(window.localStorage.getItem('espil_equipped')||'null');
@@ -10862,24 +10803,6 @@
         }
       }catch(e){}
       return null;
-    }
-    function espilTreeOnKill(){
-      var fam=espilFamilyEquipped(); if(!fam)return;
-      var t=espilTrees(); t.prof.weapon[fam]=(t.prof.weapon[fam]||0)+1; espilTreesMark();
-    }
-    function espilTreeOnHurt(){ var t=espilTrees(); t.prof.armour=(t.prof.armour||0)+1; espilTreesMark(); }
-    function espilTreeOnMove(d){ if(!(d>0))return; var t=espilTrees(); t.prof.shoes=(t.prof.shoes||0)+d; espilTreesMark(); }
-    /* Weapon Art forms, one per family (Item C). */
-    var ESPIL_ART_MOVES={
-      sword:{name:'Crescent Slash',icon:'⚔️',art:'art',color:0xffd76e,css:'#ffd76e',dmg:22,range:4.8,cd:2.0,arc:2.6,y:1.05,desc:'A wide crescent cut of the blade.'},
-      bow:{name:'Piercing Shot',icon:'🏹',art:'art',color:0x7dfce6,css:'#7dfce6',dmg:20,range:18,cd:2.2,arc:.8,y:1.25,proj:true,desc:'A shot that pierces down the facing line.'},
-      staff:{name:'Quote Burst',icon:'✨',art:'art',color:0xc9a6ff,css:'#c9a6ff',dmg:24,range:6.3,cd:2.4,arc:6.3,y:1.1,desc:'A burst of quoted force in every direction.'},
-      dagger:{name:'Flurry',icon:'🗡️',art:'art',color:0xbfe9ff,css:'#bfe9ff',dmg:18,range:3.6,cd:1.4,arc:1.8,y:1.0,desc:'A flurry of close cuts.'}
-    };
-    function espilArtMoveDef(){
-      var fam=espilFamilyEquipped();
-      if(fam&&ESPIL_ART_MOVES[fam])return ESPIL_ART_MOVES[fam];
-      return {name:'Weapon Art',icon:'⚔️',art:'art',color:0xffd76e,css:'#ffd76e',dmg:6,range:3.6,cd:2.2,arc:2.2,y:1.05,desc:'Equip a weapon to give the art its form.'};
     }
     /* ---------------- Item D: the 2D sprite avatar ----------------
        Guests render as billboard sprites from the delivered motion
@@ -12030,8 +11953,6 @@
        merged definition - Batch 5). */
     initChat();
     (function wireSkillHud(){
-      var atk=document.getElementById('map-attack');
-      if(atk)atk.addEventListener('pointerdown',function(e){e.preventDefault();doMove('a');});
       /* INTERACT button (Han 2026-10-20 mobile layout): the touch
          twin of Space - wall jump first while climbing, then the
          building/store interact, exactly the keydown order. */
@@ -12267,19 +12188,14 @@
       if(k.toLowerCase()==='b'&&!e.repeat){
         if(typeof summonVehicle==='function')summonVehicle();
       }
-      /* Pattern row: ASDF patterns + R Defense (combat spec
-         2026-11-26). K is
-         unbound - the skill tree is retired. */
+      /* REMOVAL PACKAGE 3f (plan D-6): the pattern row is gone -
+         skillSlotForKey / doMove left with the proficiency
+         remnants, so ASDF / R reach only the walk keys above
+         and fire nothing. The keep-side key chain follows. */
       var ae=document.activeElement,atag=(ae&&ae.tagName)||'';
       if(!/INPUT|TEXTAREA|SELECT/.test(atag)){
-        var lk=k.toLowerCase(),sl=skillSlotForKey(lk);
-        if(sl&&espilKbFpvActive())sl=null; /* KONBINIYA FPV: the skill row never fires inside - A/D are camera turns here (Han 2026-11-08) */
-        if(sl){
-          if(!e.repeat){
-            if(sl.move)doMove(sl.move);
-            else if(sl.locked&&window.__espilToast)window.__espilToast(sl.locked+' arrives with the combat update.');
-          }
-        }else if(lk==='i'){
+        var lk=k.toLowerCase();
+        if(lk==='i'){
           /* QA #14 (UI room): I toggles inventory. */
           if(!e.repeat)toggleInventory();
         }else if(lk==='h'){
@@ -12788,7 +12704,6 @@
       var _ms=moveSpeeds();
       var SPEED=p.swimming?_ms.swim*((typeof window.__espilSwimBoost==='number')?window.__espilSwimBoost:1):((p.running?_ms.run:_ms.walk)*(window.__espilSpeedBoost||1)); /* fast track (Han 2026-10-28): street tiles x2. NAME-ONLY ENTRY package 2 (2026-11-24): the swim branch reads its own lever - __espilSwimBoost is the boat module's speed lever, the exact analogue of __espilSpeedBoost on the land branch; unset it reads 1 and every swimmer is unchanged. The read is typeof-based, NOT ||1: the boat module brakes the body with lever 0 at a harbour edge, and ||1 would read that 0 as 1 (full swim speed) - the P2 verification rig caught exactly that escape at the Canada Place shoreline */
       p._dx=mx*SPEED*dt;p._dz=mz*SPEED*dt;
-      espilTreeOnMove(Math.sqrt(p._dx*p._dx+p._dz*p._dz)); /* Batch 6: shoes-tree metres */
       p.moving=il>.12;
       p.pos.x+=p._dx;collideCircleAxis(p,'x');
       p.pos.z+=p._dz;collideCircleAxis(p,'z');
