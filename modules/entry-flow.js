@@ -1130,6 +1130,38 @@
         reel.addEventListener('wheel', function () { cancelFlowReelSpin(reel); }, { passive: true });
         reel.addEventListener('touchstart', function () { cancelFlowReelSpin(reel); }, { passive: true });
         reel.addEventListener('pointerdown', function () { cancelFlowReelSpin(reel); }, { passive: true });
+        /* REEL CENTERING CORRECTION (Han 2026-11-27): the
+           pointer's selection is the hovered row - pair.css
+           already dresses :hover in the centred row's bright
+           colour - so a rested hover centres its row too,
+           under the same law (the selected row sits at the
+           centre). Mouse only, no button held, and never
+           while a spin runs (the sweep owns the reel; a
+           parked mouse must not fight it) or just after a
+           keyboard move (the _fvKeyUntil stamp above). The
+           120 ms intent delay means a mouse merely passing
+           over the reel scrolls nothing, and the 300 ms
+           suppression after a centre keeps the scroll's own
+           hover re-targeting - the next row sliding under a
+           stationary mouse - from cascading into a second
+           centre. */
+        var fvHoverTimer = 0, fvHoverUntil = 0;
+        reel.addEventListener('pointerover', function (e) {
+          if (e.pointerType !== 'mouse' || e.buttons) return;
+          if (reel._fvSpin) return;
+          var row = e.target && e.target.closest ? e.target.closest('.espil-flow-item') : null;
+          if (!row || row.parentNode !== reel) return;
+          if (Date.now() < fvHoverUntil) return;
+          if (fvHoverTimer) clearTimeout(fvHoverTimer);
+          fvHoverTimer = setTimeout(function () {
+            fvHoverTimer = 0;
+            if (reel._fvSpin) return;
+            if (Date.now() < (reel._fvKeyUntil || 0)) return;
+            if (!row.matches(':hover')) return;
+            centreFlowReelRow(row, false);
+            fvHoverUntil = Date.now() + 300;
+          }, 120);
+        }, { passive: true });
       })(fvReels[fvr]);
     }
   }
@@ -1266,6 +1298,45 @@
     };
     spin.raf = requestAnimationFrame(stepSpin);
   }
+
+  /* REEL CENTERING CORRECTION (Han 2026-11-27): "선택중인
+     항목이 중앙에 있어야해 - About을 선택하면 About이 중앙에
+     있어야지" - the selected row sits at the reel's centre,
+     the city-list law. The tracker above only DRESSES the
+     row nearest the centre; nothing scrolled the reel when
+     the selection moved. In the menu the selection is the
+     FOCUSED row (the keyboard pass below moves focus with
+     the arrows), and every row is already visible inside
+     the reel window, so a focus move scrolled nothing:
+     measured on production bytes, the reel stayed at
+     scrollTop 0 with Play centred while About carried the
+     focus +39.5 px below centre and Back +79.5 px. The city
+     list answers a selection move with
+     scrollIntoView({block:'center'}) and lets the scroll
+     event settle its tracker on that row; this is the same
+     answer for the flow reels, with the tracker run at once
+     so the mark lands with the scroll. A player's own
+     selection move also ends a running spin first (the
+     endSpin path - the grab listeners' intent idiom:
+     presentation motion never fights the player) and
+     stamps the reel so the hover path below yields to the
+     fresh keyboard move for 800 ms. The hover path passes
+     endSpin=false and never runs during a spin at all. The
+     window hook carries the helper to the keyboard pass,
+     which lives in its own closure (the __espilEntryConfirm
+     idiom). */
+  function centreFlowReelRow(row, endSpin) {
+    if (!row || !row.closest) return;
+    var reel = row.closest('.espil-flow-reel');
+    if (!reel) return;
+    if (endSpin) {
+      cancelFlowReelSpin(reel);
+      reel._fvKeyUntil = Date.now() + 800;
+    }
+    try { row.scrollIntoView({ block: 'center' }); } catch (e) {}
+    updateFlowViewReelCenter(reel);
+  }
+  window.__espilFlowReelCentre = function (row) { centreFlowReelRow(row, true); };
 
   /* Back entries (Han 2026-11-10: a way back at every step of
      the city-list flow). The city step's Back lives in the
@@ -3045,6 +3116,20 @@
         e.preventDefault();
         e.stopPropagation();
         btns[nidx].focus();
+        /* REEL CENTERING CORRECTION (Han 2026-11-27): a
+           selection move inside a flow reel centres the newly
+           focused row - the city-list law (in the city branch
+           above, the same press scrolls the list so the
+           selected row sits at the centre). The flow pass
+           exposes its centring as __espilFlowReelCentre; the
+           fallback is this handler's own city idiom verbatim.
+           Buttons outside a reel (the doors) keep the plain
+           focus move. */
+        var frow = btns[nidx];
+        if (frow.closest && frow.closest('.espil-flow-reel')) {
+          if (typeof window.__espilFlowReelCentre === 'function') window.__espilFlowReelCentre(frow);
+          else { try { frow.scrollIntoView({ block: 'center' }); } catch (err2) {} }
+        }
       } catch (err) {}
     }, true);
   } catch (e) {}
