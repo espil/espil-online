@@ -1812,12 +1812,13 @@
     status.className = 'bk-status';
     idxWrap.appendChild(status);
     var rowMeta = {
-      items: SHEET[0], bag: SHEET[1], map: SHEET[2], stall: SHEET[3],
+      bag: SHEET[0], map: SHEET[1], stall: SHEET[2],
       friends: { icon: '👥', key: 'O' }, settings: { icon: '⚙️', key: '' }, portal: { icon: '💬', key: '' }
     };
     BK_PAGES.forEach(function (p, i) {
       if (i === 0) return;
       var meta = rowMeta[p.id];
+      if (!meta) return;
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'h2-sheet-row';
