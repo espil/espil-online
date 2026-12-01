@@ -2798,14 +2798,6 @@
         else if(window.__espilBoat&&typeof window.__espilBoat.guideMooring==='function'){ window.__espilBoat.guideMooring(); }
         else espilVillageNotice(espilTailT('boatAutoDeploy'));
       });
-      if(acts.indexOf('fish')>=0)row(espilTailT('lmFish'),function(){
-        /* FISHING (Han 2026-11-25, fishing/DESIGN.md section 3):
-           the landmark row TEACHES the free action in the swim
-           row's guidance grammar - the mechanic itself is the
-           water at any shore, not this row. */
-        if(window.__espilFishing&&typeof window.__espilFishing.guide==='function'){ window.__espilFishing.guide(); }
-        else espilVillageNotice(espilTailT('fishGuideNotice'));
-      });
       /* The account line is always the last row (the upgrade door). */
       row(espilTailT('lmLogin'),function(){
         if(typeof window.__espilOpenAuth==='function'){ window.__espilOpenAuth(); }
@@ -7053,14 +7045,7 @@
       if(typeof ESPIL_P1!=='undefined'&&ESPIL_P1){
         var _la=espilNearestLabelAnchor(walkPlayer.pos.x,walkPlayer.pos.z);
         if(!_la){
-          /* FISHING (Han 2026-11-25, fishing/DESIGN.md section 5.1):
-             the cast claims the Use press ONLY here, at the end of
-             the chain where the too-far answer would fire - if a
-             building anchor, the arena portal, a kiosk or the boat
-             claimed the press above, fishing never sees it. When
-             fishing's cast test also fails, tryUse() returns false
-             and the too-far notice shows exactly as before. */
-          if(!(window.__espilFishing&&window.__espilFishing.tryUse()))espilSpaceTooFar();
+          espilSpaceTooFar();
           return;
         }
         /* NAME-ONLY ENTRY (Han 2026-11-24): layered BEHIND the
