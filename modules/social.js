@@ -47,18 +47,7 @@
           needPartyForChat: 'Party chat: join a party first (right-click a character, or press O).',
           tabFriends: 'FRIENDS', members: 'Members', autoMatch: 'Auto-match', findParty: 'Find a party', cancelMatch: 'Cancel',
           waitingMatch: 'Waiting for a match...', matchSoon: 'Auto-match is coming soon.', unconfirmed: 'unverified', inviteOnline: 'Online now' },
-    ko: { profile: '프로필', party: '파티 초대', trade: '거래', friend: '친구 등록', soon: 'COMING SOON', close: '닫기',
-          invited: '파티 초대를 보냈습니다: ', notConnected: '아직 도시에 연결되지 않았습니다.', declined: '님이 파티 초대를 거절했습니다: ',
-          partyFull: '파티가 가득 찼습니다.', gone: '상대방이 나갔습니다.', alreadyMember: '이미 같은 파티입니다.',
-          invTitle: '님이 파티에 초대했습니다.', accept: '수락', decline: '거절',
-          noParty: '아직 파티가 없습니다.', leave: '파티 나가기', partyChatHint: '파티 대화는 채팅창의 Party 채널에서 할 수 있습니다.',
-          invite: '초대', remove: '삭제', online: '접속 중', offline: '오프라인',
-          noFriends: '아직 친구가 없습니다. 월드에서 캐릭터를 우클릭하거나, 이름으로 추가하세요:',
-          add: '추가', namePh: '이름', you: '나', idLabel: '아이디', lookLabel: '캐릭터 외형',
-          maleLook: '남자 여행자', femaleLook: '여자 여행자', statusLabel: '상태', here: '접속 중',
-          cityLabel: '도시', distLabel: '거리', partyNow: '파티', membersWord: '명',
-          needPartyForChat: '파티 대화: 먼저 파티에 들어가세요 (캐릭터 우클릭, 또는 O키).',
-          tabFriends: '친구', members: '파티원', autoMatch: '자동 매칭', findParty: '파티 찾기', cancelMatch: '취소',
+    ko: { tabFriends: '친구', members: '파티원', autoMatch: '자동 매칭', findParty: '파티 찾기', cancelMatch: '취소',
           waitingMatch: '매칭을 기다리는 중입니다.', matchSoon: '자동 매칭은 준비 중입니다.', unconfirmed: '미확정', inviteOnline: '지금 접속 중' }
   };
   function t(k) { var d = T[lang()] || T.en; return d[k] || T.en[k] || k; }

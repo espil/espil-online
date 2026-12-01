@@ -94,37 +94,37 @@
      weapon), which is what makes them wearable as look items. */
   function rep(name, n) { var a = []; for (var i = 0; i < n; i++) a.push(name); return a; }
   var CATALOGUE = [
-    { id: 'fashion-hoodie', shelf: 'fashion', name: 'Cozy Hoodie', kr: '코지 후디', price: 300, once: true,
-      grants: ['Cozy Hoodie'], blurb: '치장 아이템 (머리). 능력치와 무관한 외형 아이템입니다.' },
-    { id: 'fashion-dress', shelf: 'fashion', name: 'One-Piece Dress Outfit', kr: '원피스 드레스', price: 500, once: true,
-      grants: ['One-Piece Dress Outfit'], blurb: '치장 아이템 (상의). 능력치와 무관한 외형 아이템입니다.' },
-    { id: 'fashion-shoes', shelf: 'fashion', name: 'Dress Shoes', kr: '드레스 슈즈', price: 200, once: true,
-      grants: ['Dress Shoes'], blurb: '치장 아이템 (신발). 능력치와 무관한 외형 아이템입니다.' },
-    { id: 'fashion-skateboard', shelf: 'fashion', name: 'Skateboard Blade', kr: '스케이트보드 블레이드', price: 400, once: true,
-      grants: ['Skateboard Blade'], blurb: '무기 치장. 들고 있는 무기의 겉모습만 바꿉니다.' },
-    { id: 'fashion-frog', shelf: 'fashion', name: 'Frog Staff', kr: '개구리 스태프', price: 400, once: true,
-      grants: ['Frog Staff'], blurb: '무기 치장. 들고 있는 무기의 겉모습만 바꿉니다.' },
-    { id: 'fashion-umbrella', shelf: 'fashion', name: 'Umbrella Sword', kr: '우산 소드', price: 400, once: true,
-      grants: ['Umbrella Sword'], blurb: '무기 치장. 들고 있는 무기의 겉모습만 바꿉니다.' },
-    { id: 'appearance-change-ticket', shelf: 'fashion', name: 'Appearance Change Ticket', kr: '외형 변경권', price: 300,
-      grants: [], entitlement: 'bodyChanges', blurb: '캐릭터의 성별과 몸통을 다시 정할 수 있는 권리 1회. 최초 설정 이후의 외형 변경은 이 변경권으로만 가능합니다 - 입장 화면(캐릭터 게이트)에서 변경하고 확인하면 1장이 사용됩니다.' },
-    { id: 'revival-potion-10', shelf: 'potion', name: 'Revival Potion x10', kr: '부활 포션 10개', price: 100,
-      grants: rep('Revival Potion', 10), blurb: '쓰러졌을 때 그 자리에서 HP/MP 50%로 부활합니다. (10개에 $1 - S1 기준 가격)' },
-    { id: 'bundle-recovery', shelf: 'convenience', name: 'Recovery Bundle', kr: '회복 묶음', price: 200,
+    { id: 'fashion-hoodie', shelf: 'fashion', name: 'Cozy Hoodie', kr: 'Cozy Hoodie', price: 300, once: true,
+      grants: ['Cozy Hoodie'], blurb: 'Fashion item (head). A cosmetic item with no effect on stats.' },
+    { id: 'fashion-dress', shelf: 'fashion', name: 'One-Piece Dress Outfit', kr: 'One-piece Dress', price: 500, once: true,
+      grants: ['One-Piece Dress Outfit'], blurb: 'Fashion item (top). A cosmetic item with no effect on stats.' },
+    { id: 'fashion-shoes', shelf: 'fashion', name: 'Dress Shoes', kr: 'Dress Shoes', price: 200, once: true,
+      grants: ['Dress Shoes'], blurb: 'Fashion item (shoes). A cosmetic item with no effect on stats.' },
+    { id: 'fashion-skateboard', shelf: 'fashion', name: 'Skateboard Blade', kr: 'Skateboard Blade', price: 400, once: true,
+      grants: ['Skateboard Blade'], blurb: 'Weapon fashion. Changes only the look of the weapon you\'re holding.' },
+    { id: 'fashion-frog', shelf: 'fashion', name: 'Frog Staff', kr: 'Frog Staff', price: 400, once: true,
+      grants: ['Frog Staff'], blurb: 'Weapon fashion. Changes only the look of the weapon you\'re holding.' },
+    { id: 'fashion-umbrella', shelf: 'fashion', name: 'Umbrella Sword', kr: 'Umbrella Sword', price: 400, once: true,
+      grants: ['Umbrella Sword'], blurb: 'Weapon fashion. Changes only the look of the weapon you\'re holding.' },
+    { id: 'appearance-change-ticket', shelf: 'fashion', name: 'Appearance Change Ticket', kr: 'Appearance Change Ticket', price: 300,
+      grants: [], entitlement: 'bodyChanges', blurb: 'One right to choose your character\'s gender and body again. After the first setup, appearance changes are only possible with this ticket - change and confirm at the entry screen (character gate) and 1 ticket is used.' },
+    { id: 'revival-potion-10', shelf: 'potion', name: 'Revival Potion x10', kr: 'Revival Potion x10', price: 100,
+      grants: rep('Revival Potion', 10), blurb: 'Revive on the spot at 50% HP/MP when you fall. ($1 for 10 - S1 reference price)' },
+    { id: 'bundle-recovery', shelf: 'convenience', name: 'Recovery Bundle', kr: 'Recovery Bundle', price: 200,
       grants: ['Burger', 'Burger', 'Fried Chicken', 'Banana Milk', 'Banana Milk'],
-      blurb: '버거 2, 프라이드치킨 1, 바나나우유 2. 가방에서 바로 먹을 수 있습니다.' },
-    { id: 'bundle-materials', shelf: 'convenience', name: 'Crafting Material Bundle', kr: '제작 재료 묶음', price: 300,
+      blurb: 'Burger x2, Fried Chicken x1, Banana Milk x2. Eat them straight from your bag.' },
+    { id: 'bundle-materials', shelf: 'convenience', name: 'Crafting Material Bundle', kr: 'Crafting Materials Bundle', price: 300,
       grants: ['Copper Ingot', 'Copper Ingot', 'Copper Plate', 'Copper Plate', 'Jade Bead', 'Jade Bead', 'Steel Ingot', 'Steel Plate', 'Sapphire Bead'],
-      blurb: '구리 주괴 2, 구리 판 2, 비취 구슬 2, 강철 주괴 1, 강철 판 1, 사파이어 구슬 1.' },
-    { id: 'arena-revive-credit', shelf: 'convenience', name: 'Arena Extra Revive', kr: '아레나 추가 부활', price: 100,
-      grants: [], entitlement: 'arenaRevives', blurb: '아레나에서 기본 부활 횟수를 다 쓴 뒤 추가로 부활할 수 있는 권리 1회.' }
+      blurb: 'Copper Ingot x2, Copper Plate x2, Jade Bead x2, Steel Ingot x1, Steel Plate x1, Sapphire Bead x1.' },
+    { id: 'arena-revive-credit', shelf: 'convenience', name: 'Arena Extra Revive', kr: 'Extra Arena Revival', price: 100,
+      grants: [], entitlement: 'arenaRevives', blurb: 'One right to revive once more in the arena after your basic revivals run out.' }
   ];
   var BY_ID = {};
   CATALOGUE.forEach(function (c) { BY_ID[c.id] = c; });
   var SHELVES = [
-    { key: 'fashion', title: '패션 치장' },
-    { key: 'potion', title: '부활 포션' },
-    { key: 'convenience', title: '편의 (방 재량)' }
+    { key: 'fashion', title: 'Fashion' },
+    { key: 'potion', title: 'Revival Potion' },
+    { key: 'convenience', title: 'Convenience (room discretion)' }
   ];
   var TOPUP_PACKS = [100, 500, 1000]; /* cents; display only until payment opens */
 
@@ -225,7 +225,7 @@
   var spentTokens = {};
   function buy(itemId, token) {
     if (ESPIL_CASH_SHOP_CLOSED) {
-      setMsg('캐시 상점이 닫혀 있어 지금은 구매할 수 없습니다.', true);
+      setMsg('The Cash Shop is closed, so you cannot buy right now.', true);
       return { ok: false, why: 'closed' };
     }
     var c = BY_ID[itemId];
@@ -237,10 +237,10 @@
     if (c.once && ledger.owned.indexOf(c.id) >= 0) return { ok: false, why: 'owned' };
     buyLock = true;
     try {
-      if (!charge(c.price, c.id)) { setMsg('캐시가 부족합니다. 충전은 배포 단계에서 열립니다.', true); return { ok: false, why: 'insufficient' }; }
+      if (!charge(c.price, c.id)) { setMsg('Not enough Cash. Top-ups open at the release stage.', true); return { ok: false, why: 'insufficient' }; }
       if (token) spentTokens[token] = 1;
       var g = grant(c.id);
-      setMsg(c.kr + ' 구매 완료. 가방에 들어갔습니다.', false);
+      setMsg(c.kr + ' purchase complete. It went into your bag.', false);
       return { ok: true, id: c.id, granted: g.granted };
     } finally {
       buyLock = false;
@@ -293,14 +293,14 @@
     winEl.setAttribute('aria-hidden', 'true');
     winEl.innerHTML =
       '<div class="ecw-card" role="dialog" aria-label="Cash Shop">' +
-      '<div class="ecw-head"><div class="ecw-title">캐시 상점</div>' +
+      '<div class="ecw-head"><div class="ecw-title">Cash Shop</div>' +
       '<div><span class="ecw-bal" id="espil-cash-bal"></span> ' +
-      '<button class="ecw-close" id="espil-cash-close" type="button">닫기</button></div></div>' +
+      '<button class="ecw-close" id="espil-cash-close" type="button">Close</button></div></div>' +
       '<div class="ecw-topup" id="espil-cash-topup"></div>' +
       '<div id="espil-cash-body"></div>' +
       '<div class="ecw-msg" id="espil-cash-msg"></div>' +
-      '<p class="ecw-note">패션 치장은 가방에 들어가며, 캐릭터 창(P)의 치장 아이템 탭에서 착용할 수 있습니다. ' +
-      '인게임 캐릭터에 바로 입혀지는 적용은 캐릭터 개편 라인에서 이어집니다. 등급이 붙은 무기와 방어구 자체는 팔지 않습니다.</p>' +
+      '<p class="ecw-note">Fashion items go into your bag, and you can wear them from the Fashion tab of the character window (P). ' +
+      'Applying them directly to your in-game character continues with the character overhaul line. Weapons and armour with grades are never sold.</p>' +
       '</div>';
     document.body.appendChild(winEl);
     balEl = winEl.querySelector('#espil-cash-bal');
@@ -321,22 +321,22 @@
     t.innerHTML = '';
     var label = document.createElement('span');
     label.style.cssText = 'font-size:13px;color:#d8c49a';
-    label.textContent = '캐시 충전:';
+    label.textContent = 'Top up Cash:';
     t.appendChild(label);
     TOPUP_PACKS.forEach(function (cents) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'ecw-buy';
-      b.textContent = fmt(cents) + ' 충전';
+      b.textContent = fmt(cents) + ' Top Up';
       b.addEventListener('click', function () {
-        setMsg('결제는 배포 단계에서 열립니다. 지금은 충전할 수 없습니다.', true);
+        setMsg('Payments open at the release stage. You cannot top up right now.', true);
       });
       t.appendChild(b);
     });
   }
   function render() {
     if (!winEl || !winEl.classList.contains('open')) return;
-    if (balEl) balEl.textContent = '보유 캐시 ' + fmt(ledger.balanceCents);
+    if (balEl) balEl.textContent = 'Your Cash ' + fmt(ledger.balanceCents);
     winEl.classList.toggle('closed', ESPIL_CASH_SHOP_CLOSED);
     if (ESPIL_CASH_SHOP_CLOSED) {
       /* TEMPORARY CLOSURE: the catalogue does not render; the
@@ -345,9 +345,9 @@
          and provably untouched. */
       if (bodyEl) bodyEl.innerHTML =
         '<div class="ecw-closed">' +
-        '<div class="ecw-closed-title">캐시 상점이 닫혀 있습니다</div>' +
-        '<div class="ecw-closed-line">지금은 캐시 상점을 이용하실 수 없습니다.<br>' +
-        '보유하신 캐시와 아이템, 변경권은 그대로 유지됩니다.</div>' +
+        '<div class="ecw-closed-title">The Cash Shop is closed</div>' +
+        '<div class="ecw-closed-line">The Cash Shop is unavailable right now.<br>' +
+        'Your Cash, items and change tickets stay exactly as they are.</div>' +
         '</div>';
       return;
     }
@@ -384,14 +384,14 @@
         if (owned) {
           var badge = document.createElement('span');
           badge.className = 'ecw-owned';
-          badge.textContent = '보유 중';
+          badge.textContent = 'Owned';
           row.appendChild(badge);
         } else {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'ecw-buy';
           b.setAttribute('data-cash-buy', c.id);
-          b.textContent = '구매';
+          b.textContent = 'Buy';
           /* one gesture = one purchase: the token is minted per
              render and spent by buy(); a second click landing on
              this same (now detached) node after a re-render still

@@ -292,7 +292,7 @@
         if (bit && bit.kind === 'tool') {
           s.posts = s.posts.filter(function (p) { return p !== best; });
           save(s); pushStall(true);
-          toast('이 아이템은 판매할 수 없습니다');
+          toast('This item cannot be sold');
           return;
         }
       }

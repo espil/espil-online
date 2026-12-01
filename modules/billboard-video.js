@@ -209,7 +209,7 @@
     ctx.font = 'bold 44px sans-serif';
     ctx.fillText(face.advertiser || 'ESPIL', CANVAS_W / 2, CANVAS_H / 2 - 8);
     ctx.font = '24px sans-serif'; ctx.fillStyle = '#8fa1b3';
-    ctx.fillText('광고 · ADVERTISEMENT', CANVAS_W / 2, CANVAS_H / 2 + 42);
+    ctx.fillText('ADVERTISEMENT', CANVAS_W / 2, CANVAS_H / 2 + 42);
     face.tex.needsUpdate = true;
   }
   function drawPoster(face) {
@@ -258,7 +258,7 @@
     var lctx = lc.getContext('2d');
     lctx.fillStyle = '#0d0f12'; lctx.fillRect(0, 0, 1024, 96);
     lctx.fillStyle = '#ffd94d'; lctx.font = 'bold 52px sans-serif'; lctx.textAlign = 'left';
-    lctx.fillText('광고', 28, 66);
+    lctx.fillText('AD', 28, 66);
     lctx.fillStyle = '#e8edf2'; lctx.font = '40px sans-serif';
     lctx.fillText('AD' + (cfg.advertiser ? ' · ' + cfg.advertiser : ''), 170, 64);
     var labelTex = new THREE.CanvasTexture(lc);

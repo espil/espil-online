@@ -164,14 +164,14 @@
     var wrap = document.createElement('div');
     wrap.id = 'espil-cust-lock';
     wrap.innerHTML =
-      '<div class="ecl-card" role="dialog" aria-label="캐릭터 외형">' +
-      '<div class="ecl-title">캐릭터 외형</div>' +
+      '<div class="ecl-card" role="dialog" aria-label="Character Appearance">' +
+      '<div class="ecl-title">Character Appearance</div>' +
       '<div class="ecl-body" id="ecl-body"></div>' +
       '<div class="ecl-line" id="ecl-status"></div>' +
       '<div class="ecl-line" id="ecl-tickets"></div>' +
       '<div class="ecl-row">' +
-      '<button type="button" class="ecl-btn" id="ecl-shop">캐시 상점 열기</button>' +
-      '<button type="button" class="ecl-btn sub" id="ecl-close">닫기</button>' +
+      '<button type="button" class="ecl-btn" id="ecl-shop">Open Cash Shop</button>' +
+      '<button type="button" class="ecl-btn sub" id="ecl-close">Close</button>' +
       '</div></div>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closeLockPanel(); });
@@ -199,13 +199,13 @@
   window.__espilOpenCustomizer = function () {
     var st = charSetupState();
     var p = ensureLockPanel();
-    p.querySelector('#ecl-body').textContent = '현재 캐릭터: ' + standingBodyLabel(st);
+    p.querySelector('#ecl-body').textContent = 'Current character: ' + standingBodyLabel(st);
     p.querySelector('#ecl-status').textContent = st.guest
-      ? '게스트는 입장 화면에서 자유롭게 바꿀 수 있습니다.'
+      ? 'Guests can change freely at the entry screen.'
       : (st.setupDone
-        ? '첫 설정이 완료되어 있습니다. 외형 변경은 변경권으로 입장 화면에서 가능합니다.'
-        : '아직 첫 설정을 마치지 않았습니다. 입장 화면에서 캐릭터를 설정해 주세요.');
-    p.querySelector('#ecl-tickets').textContent = '외형 변경권: ' + st.bodyChanges + '장';
+        ? 'Your first setup is complete. Appearance changes are possible at the entry screen with a change ticket.'
+        : 'You have not finished your first setup yet. Set your character at the entry screen.');
+    p.querySelector('#ecl-tickets').textContent = 'Appearance Change Tickets: ' + st.bodyChanges + '';
     p.classList.add('open');
     return true;
   };
@@ -336,7 +336,7 @@
   }
   function selKeyOf(sel) { return sel.designated ? 'lunaris' : sel.gender + '|' + sel.body; }
   function bodyLabel(sel) {
-    if (sel.designated) return 'Lunaris · 이 계정의 지정 캐릭터입니다';
+    if (sel.designated) return 'Lunaris · The designated character for this account';
     var g = sel.gender === 'female' ? 'Female' : 'Male';
     var b = sel.body === 'master' ? 'Master'
       : sel.body === 'kaykit' ? 'KayKit'

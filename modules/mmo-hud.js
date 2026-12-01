@@ -1168,9 +1168,9 @@
      swipe starts - those keep their own gestures. Coarse pointers
      and the in-map page only; place-space / arena child windows
      never arm this (their chat rules are untouched). */
-  var chatTab = mk('button', 'espil-hud2-chat-tab', '채팅');
+  var chatTab = mk('button', 'espil-hud2-chat-tab', 'Chat');
   chatTab.type = 'button';
-  chatTab.setAttribute('aria-label', '채팅 열기');
+  chatTab.setAttribute('aria-label', 'Open chat');
   function chatPaintTab() {
     if (!chatTab) return;
     chatTab.classList.toggle('chat-tab-on', !!(chatOff && chatHiddenBy === 'swipe'));

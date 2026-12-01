@@ -30,19 +30,19 @@
 
   /* ---------------- slots ---------------- */
   var SLOT_DEFS = [
-    { key: 'head',     kr: '모자',   col: 'L' },
-    { key: 'earring',  kr: '귀걸이', col: 'L' },
-    { key: 'necklace', kr: '목걸이', col: 'L' },
-    { key: 'glove',    kr: '장갑',   col: 'L' },
-    { key: 'cape',     kr: '망토',   col: 'L' },
-    { key: 'top',      kr: '상의',   col: 'R' },
-    { key: 'bottom',   kr: '하의',   col: 'R' },
-    { key: 'shoes',    kr: '신발',   col: 'R' },
-    { key: 'belt',     kr: '벨트',   col: 'R' },
-    { key: 'pet',      kr: '펫',     col: 'R' },
-    { key: 'weapon',   kr: '무기',   col: 'B' },
-    { key: 'ring1',    kr: '반지',   col: 'B' },
-    { key: 'ring2',    kr: '반지',   col: 'B' }
+    { key: 'head',     kr: 'Hat',   col: 'L' },
+    { key: 'earring',  kr: 'Earring', col: 'L' },
+    { key: 'necklace', kr: 'Necklace', col: 'L' },
+    { key: 'glove',    kr: 'Gloves',   col: 'L' },
+    { key: 'cape',     kr: 'Cape',   col: 'L' },
+    { key: 'top',      kr: 'Top',   col: 'R' },
+    { key: 'bottom',   kr: 'Bottom',   col: 'R' },
+    { key: 'shoes',    kr: 'Shoes',   col: 'R' },
+    { key: 'belt',     kr: 'Belt',   col: 'R' },
+    { key: 'pet',      kr: 'Pet',     col: 'R' },
+    { key: 'weapon',   kr: 'Weapon',   col: 'B' },
+    { key: 'ring1',    kr: 'Ring',   col: 'B' },
+    { key: 'ring2',    kr: 'Ring',   col: 'B' }
   ];
   var SLOT_KR = {}; SLOT_DEFS.forEach(function (s) { SLOT_KR[s.key] = s.kr; });
   var SLOT_RE = [
@@ -71,62 +71,62 @@
      app: {shape, c1, c2} - appearance descriptor for the preview
      painter and the bag icons. stats fields: str acc int dex vit
      wil; atk / matk are [min, max] ranges on weapons. */
-  var GRADES = { '일반': '#b8c4c9', '고급': '#79c26a', '희귀': '#5ea9e6', '영웅': '#b07fe8', '전설': '#f2a93b' };
+  var GRADES = { 'Common': '#b8c4c9', 'Fine': '#79c26a', 'Rare': '#5ea9e6', 'Epic': '#b07fe8', 'Legend': '#f2a93b' };
   var DB = [
-    { name: 'Worn Wooden Sword', kr: '낡은 목검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: '일반', atk: [3, 7], def: 0, mdef: 0, price: 30, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#b08954', c2: '#7a5a34' }, desc: '연습용으로 깎은 목검. 가볍고 손에 익습니다.' },
-    { name: 'Practice Staff', kr: '연습용 지팡이', slot: 'weapon', kind: 'equip', element: 'neutral', grade: '일반', matk: [4, 9], int: 2, def: 0, mdef: 0, price: 35, ep: { weapon: 'staff' }, app: { shape: 'staff', c1: '#8a6844', c2: '#57a7e8' }, desc: '끝에 작은 마력석이 박힌 연습용 지팡이.' },
-    { name: 'Iron Sword', kr: '철검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: '고급', atk: [9, 15], str: 2, def: 0, mdef: 0, price: 140, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#cfd8de', c2: '#5d6d78' }, desc: '단단하게 벼린 철검. 균형이 좋습니다.' },
-    { name: 'Hunter Bow', kr: '사냥꾼 활', slot: 'weapon', kind: 'equip', element: 'neutral', grade: '고급', atk: [7, 13], acc: 4, dex: 2, def: 0, mdef: 0, price: 130, ep: { weapon: 'bow' }, app: { shape: 'bow', c1: '#8a6844', c2: '#e8e0cc' }, desc: '사냥꾼들이 애용하는 단단한 활.' },
-    { name: 'Silver Dagger', kr: '은 단검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: '희귀', atk: [11, 17], dex: 3, acc: 3, def: 0, mdef: 0, price: 320, ep: { weapon: 'dagger' }, app: { shape: 'dagger', c1: '#e8eef2', c2: '#7a4a8c' }, desc: '은으로 날을 세운 단검. 빠르고 조용합니다.' },
-    { name: 'Ember Saber', kr: '불꽃 세이버', slot: 'weapon', kind: 'equip', element: 'fire', grade: '희귀', atk: [13, 19], str: 2, def: 0, mdef: 0, price: 520, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#e86a3a', c2: '#8f2f1a' }, desc: '날에 불꽃이 깃든 세이버. 이름처럼 붉게 타오릅니다.' },
-    { name: 'Frostbrand', kr: '서리검 프로스트브랜드', slot: 'weapon', kind: 'equip', element: 'water', grade: '희귀', atk: [12, 18], int: 2, def: 0, mdef: 0, price: 540, ep: { weapon: 'ice_sword' }, app: { shape: 'sword', c1: '#bfe9ff', c2: '#4f9cf2' }, desc: '닿는 것을 얼리는 서리 날의 검.' },
-    { name: 'Storm Bow', kr: '폭풍 활', slot: 'weapon', kind: 'equip', element: 'wind', grade: '영웅', atk: [15, 22], dex: 4, acc: 4, def: 0, mdef: 0, price: 890, ep: { weapon: 'bow' }, app: { shape: 'bow', c1: '#7dfce6', c2: '#2e8b74' }, desc: '시위를 당기면 바람이 운다는 활.' },
-    { name: 'Thorn Staff', kr: '가시 지팡이', slot: 'weapon', kind: 'equip', element: 'earth', grade: '고급', matk: [10, 16], int: 4, def: 0, mdef: 0, price: 460, ep: { weapon: 'staff' }, app: { shape: 'staff', c1: '#6a8a4a', c2: '#58c96b' }, desc: '덩굴 가시가 휘감긴 지팡이. 대지의 기운이 서려 있습니다.' },
-    { name: 'Moon Dagger', kr: '달빛 단검', slot: 'weapon', kind: 'equip', element: 'dark', grade: '영웅', atk: [16, 23], dex: 5, acc: 3, def: 0, mdef: 0, price: 920, ep: { weapon: 'dagger' }, app: { shape: 'dagger', c1: '#8f6fc9', c2: '#3a2a5e' }, desc: '달빛을 모아 벼린 단검. 어둠 속에서 더 빛납니다.' },
-    { name: 'Dawn Blade', kr: '새벽검', slot: 'weapon', kind: 'equip', element: 'light', grade: '전설', atk: [19, 27], str: 4, wil: 2, def: 0, mdef: 0, price: 1600, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#ffd23c', c2: '#f28ad0' }, desc: '새벽빛을 머금은 검. 전설의 등급에 걸맞은 위용입니다.' },
-    { name: 'Cloth Cap', kr: '천 모자', slot: 'head', kind: 'equip', grade: '일반', def: 2, mdef: 0, price: 20, app: { shape: 'cap', c1: '#c95f4f', c2: '#8f3a30' }, desc: '부드러운 천으로 만든 모자.' },
-    { name: 'Leather Hood', kr: '가죽 후드', slot: 'head', kind: 'equip', grade: '고급', def: 4, mdef: 1, dex: 1, price: 90, app: { shape: 'hood', c1: '#7a5a34', c2: '#54401f' }, desc: '비바람을 막아 주는 가죽 후드.' },
-    { name: 'Knight Helm', kr: '기사단 투구', slot: 'head', kind: 'equip', grade: '희귀', def: 8, mdef: 2, vit: 2, price: 300, app: { shape: 'helm', c1: '#c7d0d6', c2: '#8f2f2f' }, desc: '기사단의 문양이 새겨진 투구.' },
-    { name: 'Traveler Top', kr: '여행자 상의', slot: 'top', kind: 'equip', grade: '일반', def: 4, mdef: 1, price: 40, ep: { upper: 'leather' }, app: { shape: 'shirt', c1: '#57a773', c2: '#3c7a52' }, desc: '먼 길에도 끄떡없는 여행자 상의.' },
-    { name: 'Padded Armor', kr: '누비 갑옷', slot: 'top', kind: 'equip', grade: '고급', def: 9, mdef: 2, vit: 2, price: 180, ep: { upper: 'plate' }, app: { shape: 'armor', c1: '#7d8a94', c2: '#4d565e' }, desc: '두툼하게 누빈 갑옷. 충격을 잘 흡수합니다.' },
-    { name: 'Mage Robe', kr: '마법 로브', slot: 'top', kind: 'equip', grade: '희귀', def: 6, mdef: 6, int: 5, price: 340, ep: { upper: 'default' }, app: { shape: 'robe', c1: '#6a4a9e', c2: '#422a6e' }, desc: '마력이 실처럼 짜인 로브.' },
-    { name: 'Traveler Bottom', kr: '여행자 하의', slot: 'bottom', kind: 'equip', grade: '일반', def: 3, mdef: 0, price: 35, app: { shape: 'pants', c1: '#5d6d78', c2: '#3e4a52' }, desc: '무릎이 튼튼한 여행자 하의.' },
-    { name: 'Leather Pants', kr: '가죽 바지', slot: 'bottom', kind: 'equip', grade: '고급', def: 6, mdef: 1, dex: 1, price: 120, app: { shape: 'pants', c1: '#7a5a34', c2: '#54401f' }, desc: '질긴 가죽으로 만든 바지.' },
-    { name: 'Leather Shoes', kr: '가죽 신발', slot: 'shoes', kind: 'equip', grade: '일반', def: 2, mdef: 0, dex: 1, price: 25, app: { shape: 'boots', c1: '#8a6844', c2: '#5d4630' }, desc: '발에 잘 맞는 가죽 신발.' },
-    { name: 'Swift Boots', kr: '신속의 부츠', slot: 'shoes', kind: 'equip', grade: '희귀', def: 5, mdef: 2, dex: 5, acc: 2, price: 310, app: { shape: 'boots', c1: '#3f7fbf', c2: '#274d75' }, desc: '발놀림이 가벼워지는 부츠.' },
-    { name: 'Work Gloves', kr: '작업 장갑', slot: 'glove', kind: 'equip', grade: '일반', def: 1, mdef: 0, str: 1, price: 15, app: { shape: 'glove', c1: '#a8a29a', c2: '#6e6a63' }, desc: '손바닥이 두꺼운 작업 장갑.' },
-    { name: 'Old Cape', kr: '낡은 망토', slot: 'cape', kind: 'equip', grade: '일반', def: 2, mdef: 1, price: 45, app: { shape: 'cape', c1: '#7a6a58', c2: '#54483a' }, desc: '오래됐지만 정이 드는 망토.' },
-    { name: 'Copper Ring', kr: '구리 반지', slot: 'ring', kind: 'equip', grade: '일반', def: 0, mdef: 0, acc: 2, price: 25, app: { shape: 'ring', c1: '#c47b4a', c2: '#8f5630' }, desc: '소박한 구리 반지.' },
-    { name: 'Silver Ring', kr: '은 반지', slot: 'ring', kind: 'equip', grade: '고급', def: 0, mdef: 2, int: 3, wil: 1, price: 150, app: { shape: 'ring', c1: '#dfe6ea', c2: '#57a7e8' }, desc: '은은하게 빛나는 은 반지.' },
-    { name: 'Shell Necklace', kr: '조개 목걸이', slot: 'necklace', kind: 'equip', grade: '일반', def: 0, mdef: 1, wil: 2, price: 30, app: { shape: 'necklace', c1: '#e8dcc8', c2: '#e88ca0' }, desc: '바닷가 조개로 엮은 목걸이.' },
-    { name: 'Pearl Earring', kr: '진주 귀걸이', slot: 'earring', kind: 'equip', grade: '고급', def: 0, mdef: 1, acc: 2, int: 1, price: 110, app: { shape: 'earring', c1: '#f2ead8', c2: '#cfc4a8' }, desc: '작은 진주가 달린 귀걸이.' },
-    { name: 'Leather Belt', kr: '가죽 벨트', slot: 'belt', kind: 'equip', grade: '일반', def: 2, mdef: 0, vit: 1, price: 20, app: { shape: 'belt', c1: '#7a5a34', c2: '#c9a227' }, desc: '버클이 단단한 가죽 벨트.' },
-    { name: 'Mochi Pet', kr: '모찌 펫', slot: 'pet', kind: 'equip', grade: '희귀', def: 0, mdef: 0, wil: 3, price: 500, app: { shape: 'pet', c1: '#f2b8c6', c2: '#e88ca0' }, desc: '말랑말랑한 작은 친구. 늘 곁을 따라다닙니다.' },
-    { name: 'Worn Iron Shard', kr: '낡은 철 파편', slot: null, kind: 'mat', grade: '일반', matLine: 'weapon', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'shard', c1: '#e8e8e8', c2: '#4a4238' }, desc: '무기 제작 재료 (white).' },
-    { name: 'Brass Shard', kr: '황동 파편', slot: null, kind: 'mat', grade: '일반', matLine: 'weapon', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'shard', c1: '#f2d54b', c2: '#4a4238' }, desc: '무기 제작 재료 (yellow).' },
-    { name: 'Copper Ingot', kr: '구리 주괴', slot: null, kind: 'mat', grade: '고급', matLine: 'weapon', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'shard', c1: '#58c96b', c2: '#4a4238' }, desc: '무기 제작 재료 (green).' },
-    { name: 'Steel Ingot', kr: '강철 주괴', slot: null, kind: 'mat', grade: '희귀', matLine: 'weapon', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'shard', c1: '#4f9cf2', c2: '#4a4238' }, desc: '무기 제작 재료 (blue).' },
-    { name: 'Mithril Shard', kr: '미스릴 파편', slot: null, kind: 'mat', grade: '영웅', matLine: 'weapon', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'shard', c1: '#a86fe0', c2: '#4a4238' }, desc: '무기 제작 재료 (purple).' },
-    { name: 'Dragonsteel Shard', kr: '용강 파편', slot: null, kind: 'mat', grade: '영웅', matLine: 'weapon', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'shard', c1: '#e04b4b', c2: '#4a4238' }, desc: '무기 제작 재료 (red).' },
-    { name: 'Sunsteel Shard', kr: '태양강 파편', slot: null, kind: 'mat', grade: '전설', matLine: 'weapon', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'shard', c1: '#f2b63c', c2: '#4a4238' }, desc: '무기 제작 재료 (gold).' },
-    { name: 'Lunaris Shard', kr: '루나리스 파편', slot: null, kind: 'mat', grade: '전설', matLine: 'weapon', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'shard', c1: '#f28ad0', c2: '#4a4238' }, desc: '무기 제작 재료 (pink).' },
-    { name: 'Worn Hide Scrap', kr: '낡은 가죽 조각', slot: null, kind: 'mat', grade: '일반', matLine: 'armour', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'plate', c1: '#e8e8e8', c2: '#4a4238' }, desc: '방어구 제작 재료 (white).' },
-    { name: 'Brass Stud', kr: '황동 징', slot: null, kind: 'mat', grade: '일반', matLine: 'armour', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'plate', c1: '#f2d54b', c2: '#4a4238' }, desc: '방어구 제작 재료 (yellow).' },
-    { name: 'Copper Plate', kr: '구리 판', slot: null, kind: 'mat', grade: '고급', matLine: 'armour', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'plate', c1: '#58c96b', c2: '#4a4238' }, desc: '방어구 제작 재료 (green).' },
-    { name: 'Steel Plate', kr: '강철 판', slot: null, kind: 'mat', grade: '희귀', matLine: 'armour', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'plate', c1: '#4f9cf2', c2: '#4a4238' }, desc: '방어구 제작 재료 (blue).' },
-    { name: 'Mithril Plate', kr: '미스릴 판', slot: null, kind: 'mat', grade: '영웅', matLine: 'armour', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'plate', c1: '#a86fe0', c2: '#4a4238' }, desc: '방어구 제작 재료 (purple).' },
-    { name: 'Dragon Scale', kr: '용 비늘', slot: null, kind: 'mat', grade: '영웅', matLine: 'armour', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'plate', c1: '#e04b4b', c2: '#4a4238' }, desc: '방어구 제작 재료 (red).' },
-    { name: 'Sunsteel Plate', kr: '태양강 판', slot: null, kind: 'mat', grade: '전설', matLine: 'armour', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'plate', c1: '#f2b63c', c2: '#4a4238' }, desc: '방어구 제작 재료 (gold).' },
-    { name: 'Lunaris Silk', kr: '루나리스 실크', slot: null, kind: 'mat', grade: '전설', matLine: 'armour', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'plate', c1: '#f28ad0', c2: '#4a4238' }, desc: '방어구 제작 재료 (pink).' },
-    { name: 'Cracked Bead', kr: '금이 간 구슬', slot: null, kind: 'mat', grade: '일반', matLine: 'accessory', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'bead', c1: '#e8e8e8', c2: '#4a4238' }, desc: '장신구 제작 재료 (white).' },
-    { name: 'Brass Charm', kr: '황동 부적', slot: null, kind: 'mat', grade: '일반', matLine: 'accessory', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'bead', c1: '#f2d54b', c2: '#4a4238' }, desc: '장신구 제작 재료 (yellow).' },
-    { name: 'Jade Bead', kr: '비취 구슬', slot: null, kind: 'mat', grade: '고급', matLine: 'accessory', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'bead', c1: '#58c96b', c2: '#4a4238' }, desc: '장신구 제작 재료 (green).' },
-    { name: 'Sapphire Bead', kr: '사파이어 구슬', slot: null, kind: 'mat', grade: '희귀', matLine: 'accessory', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'bead', c1: '#4f9cf2', c2: '#4a4238' }, desc: '장신구 제작 재료 (blue).' },
-    { name: 'Amethyst Bead', kr: '자수정 구슬', slot: null, kind: 'mat', grade: '영웅', matLine: 'accessory', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'bead', c1: '#a86fe0', c2: '#4a4238' }, desc: '장신구 제작 재료 (purple).' },
-    { name: 'Ruby Bead', kr: '루비 구슬', slot: null, kind: 'mat', grade: '영웅', matLine: 'accessory', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'bead', c1: '#e04b4b', c2: '#4a4238' }, desc: '장신구 제작 재료 (red).' },
-    { name: 'Topaz Bead', kr: '토파즈 구슬', slot: null, kind: 'mat', grade: '전설', matLine: 'accessory', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'bead', c1: '#f2b63c', c2: '#4a4238' }, desc: '장신구 제작 재료 (gold).' },
-    { name: 'Lunaris Bead', kr: '루나리스 구슬', slot: null, kind: 'mat', grade: '전설', matLine: 'accessory', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'bead', c1: '#f28ad0', c2: '#4a4238' }, desc: '장신구 제작 재료 (pink).' },
-    { name: 'Revival Potion', kr: '부활 포션', slot: null, kind: 'use', grade: '캐시', cash: true, def: 0, mdef: 0, price: 0, app: { shape: 'drink', c1: '#e86a8a', c2: '#ffd23c' }, desc: '캐시 아이템 (10개에 $1). 쓰러졌을 때 그 자리에서 HP/MP 50%로 부활합니다. 캐시상점에서 구매할 수 있습니다.' }
+    { name: 'Worn Wooden Sword', kr: '낡은 목검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: 'Common', atk: [3, 7], def: 0, mdef: 0, price: 30, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#b08954', c2: '#7a5a34' }, desc: 'A wooden sword carved for practice. Light and easy in the hand.' },
+    { name: 'Practice Staff', kr: '연습용 지팡이', slot: 'weapon', kind: 'equip', element: 'neutral', grade: 'Common', matk: [4, 9], int: 2, def: 0, mdef: 0, price: 35, ep: { weapon: 'staff' }, app: { shape: 'staff', c1: '#8a6844', c2: '#57a7e8' }, desc: 'A practice staff with a small mana stone set into its tip.' },
+    { name: 'Iron Sword', kr: '철검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: 'Fine', atk: [9, 15], str: 2, def: 0, mdef: 0, price: 140, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#cfd8de', c2: '#5d6d78' }, desc: 'A sturdily forged iron sword. Well balanced.' },
+    { name: 'Hunter Bow', kr: '사냥꾼 활', slot: 'weapon', kind: 'equip', element: 'neutral', grade: 'Fine', atk: [7, 13], acc: 4, dex: 2, def: 0, mdef: 0, price: 130, ep: { weapon: 'bow' }, app: { shape: 'bow', c1: '#8a6844', c2: '#e8e0cc' }, desc: 'A sturdy bow favored by hunters.' },
+    { name: 'Silver Dagger', kr: '은 단검', slot: 'weapon', kind: 'equip', element: 'neutral', grade: 'Rare', atk: [11, 17], dex: 3, acc: 3, def: 0, mdef: 0, price: 320, ep: { weapon: 'dagger' }, app: { shape: 'dagger', c1: '#e8eef2', c2: '#7a4a8c' }, desc: 'A dagger edged in silver. Fast and quiet.' },
+    { name: 'Ember Saber', kr: '불꽃 세이버', slot: 'weapon', kind: 'equip', element: 'fire', grade: 'Rare', atk: [13, 19], str: 2, def: 0, mdef: 0, price: 520, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#e86a3a', c2: '#8f2f1a' }, desc: 'A saber wreathed in flame along its edge. It burns red, true to its name.' },
+    { name: 'Frostbrand', kr: '서리검 프로스트브랜드', slot: 'weapon', kind: 'equip', element: 'water', grade: 'Rare', atk: [12, 18], int: 2, def: 0, mdef: 0, price: 540, ep: { weapon: 'ice_sword' }, app: { shape: 'sword', c1: '#bfe9ff', c2: '#4f9cf2' }, desc: 'A frost-edged sword that freezes whatever it touches.' },
+    { name: 'Storm Bow', kr: '폭풍 활', slot: 'weapon', kind: 'equip', element: 'wind', grade: 'Epic', atk: [15, 22], dex: 4, acc: 4, def: 0, mdef: 0, price: 890, ep: { weapon: 'bow' }, app: { shape: 'bow', c1: '#7dfce6', c2: '#2e8b74' }, desc: 'A bow said to make the wind sing when its string is drawn.' },
+    { name: 'Thorn Staff', kr: '가시 지팡이', slot: 'weapon', kind: 'equip', element: 'earth', grade: 'Fine', matk: [10, 16], int: 4, def: 0, mdef: 0, price: 460, ep: { weapon: 'staff' }, app: { shape: 'staff', c1: '#6a8a4a', c2: '#58c96b' }, desc: 'A staff entwined with thorny vines. The energy of the earth dwells in it.' },
+    { name: 'Moon Dagger', kr: '달빛 단검', slot: 'weapon', kind: 'equip', element: 'dark', grade: 'Epic', atk: [16, 23], dex: 5, acc: 3, def: 0, mdef: 0, price: 920, ep: { weapon: 'dagger' }, app: { shape: 'dagger', c1: '#8f6fc9', c2: '#3a2a5e' }, desc: 'A dagger forged from gathered moonlight. It shines brighter in the dark.' },
+    { name: 'Dawn Blade', kr: '새벽검', slot: 'weapon', kind: 'equip', element: 'light', grade: 'Legend', atk: [19, 27], str: 4, wil: 2, def: 0, mdef: 0, price: 1600, ep: { weapon: 'greatsword' }, app: { shape: 'sword', c1: '#ffd23c', c2: '#f28ad0' }, desc: 'A sword holding the light of dawn. Its majesty befits its legendary grade.' },
+    { name: 'Cloth Cap', kr: '천 모자', slot: 'head', kind: 'equip', grade: 'Common', def: 2, mdef: 0, price: 20, app: { shape: 'cap', c1: '#c95f4f', c2: '#8f3a30' }, desc: 'A cap made of soft cloth.' },
+    { name: 'Leather Hood', kr: '가죽 후드', slot: 'head', kind: 'equip', grade: 'Fine', def: 4, mdef: 1, dex: 1, price: 90, app: { shape: 'hood', c1: '#7a5a34', c2: '#54401f' }, desc: 'A leather hood that keeps out wind and rain.' },
+    { name: 'Knight Helm', kr: '기사단 투구', slot: 'head', kind: 'equip', grade: 'Rare', def: 8, mdef: 2, vit: 2, price: 300, app: { shape: 'helm', c1: '#c7d0d6', c2: '#8f2f2f' }, desc: 'A helm engraved with the knight order’s emblem.' },
+    { name: 'Traveler Top', kr: '여행자 상의', slot: 'top', kind: 'equip', grade: 'Common', def: 4, mdef: 1, price: 40, ep: { upper: 'leather' }, app: { shape: 'shirt', c1: '#57a773', c2: '#3c7a52' }, desc: 'A traveler’s top that holds up on long roads.' },
+    { name: 'Padded Armor', kr: '누비 갑옷', slot: 'top', kind: 'equip', grade: 'Fine', def: 9, mdef: 2, vit: 2, price: 180, ep: { upper: 'plate' }, app: { shape: 'armor', c1: '#7d8a94', c2: '#4d565e' }, desc: 'Thickly padded armor. It absorbs impacts well.' },
+    { name: 'Mage Robe', kr: '마법 로브', slot: 'top', kind: 'equip', grade: 'Rare', def: 6, mdef: 6, int: 5, price: 340, ep: { upper: 'default' }, app: { shape: 'robe', c1: '#6a4a9e', c2: '#422a6e' }, desc: 'A robe woven with threads of mana.' },
+    { name: 'Traveler Bottom', kr: '여행자 하의', slot: 'bottom', kind: 'equip', grade: 'Common', def: 3, mdef: 0, price: 35, app: { shape: 'pants', c1: '#5d6d78', c2: '#3e4a52' }, desc: 'Traveler’s bottoms with sturdy knees.' },
+    { name: 'Leather Pants', kr: '가죽 바지', slot: 'bottom', kind: 'equip', grade: 'Fine', def: 6, mdef: 1, dex: 1, price: 120, app: { shape: 'pants', c1: '#7a5a34', c2: '#54401f' }, desc: 'Pants made of tough leather.' },
+    { name: 'Leather Shoes', kr: '가죽 신발', slot: 'shoes', kind: 'equip', grade: 'Common', def: 2, mdef: 0, dex: 1, price: 25, app: { shape: 'boots', c1: '#8a6844', c2: '#5d4630' }, desc: 'Leather shoes that fit your feet well.' },
+    { name: 'Swift Boots', kr: '신속의 부츠', slot: 'shoes', kind: 'equip', grade: 'Rare', def: 5, mdef: 2, dex: 5, acc: 2, price: 310, app: { shape: 'boots', c1: '#3f7fbf', c2: '#274d75' }, desc: 'Boots that make your steps lighter.' },
+    { name: 'Work Gloves', kr: '작업 장갑', slot: 'glove', kind: 'equip', grade: 'Common', def: 1, mdef: 0, str: 1, price: 15, app: { shape: 'glove', c1: '#a8a29a', c2: '#6e6a63' }, desc: 'Work gloves with thick palms.' },
+    { name: 'Old Cape', kr: '낡은 망토', slot: 'cape', kind: 'equip', grade: 'Common', def: 2, mdef: 1, price: 45, app: { shape: 'cape', c1: '#7a6a58', c2: '#54483a' }, desc: 'An old cape you have grown fond of.' },
+    { name: 'Copper Ring', kr: '구리 반지', slot: 'ring', kind: 'equip', grade: 'Common', def: 0, mdef: 0, acc: 2, price: 25, app: { shape: 'ring', c1: '#c47b4a', c2: '#8f5630' }, desc: 'A plain copper ring.' },
+    { name: 'Silver Ring', kr: '은 반지', slot: 'ring', kind: 'equip', grade: 'Fine', def: 0, mdef: 2, int: 3, wil: 1, price: 150, app: { shape: 'ring', c1: '#dfe6ea', c2: '#57a7e8' }, desc: 'A silver ring with a soft shine.' },
+    { name: 'Shell Necklace', kr: '조개 목걸이', slot: 'necklace', kind: 'equip', grade: 'Common', def: 0, mdef: 1, wil: 2, price: 30, app: { shape: 'necklace', c1: '#e8dcc8', c2: '#e88ca0' }, desc: 'A necklace strung from seaside shells.' },
+    { name: 'Pearl Earring', kr: '진주 귀걸이', slot: 'earring', kind: 'equip', grade: 'Fine', def: 0, mdef: 1, acc: 2, int: 1, price: 110, app: { shape: 'earring', c1: '#f2ead8', c2: '#cfc4a8' }, desc: 'An earring set with a small pearl.' },
+    { name: 'Leather Belt', kr: '가죽 벨트', slot: 'belt', kind: 'equip', grade: 'Common', def: 2, mdef: 0, vit: 1, price: 20, app: { shape: 'belt', c1: '#7a5a34', c2: '#c9a227' }, desc: 'A leather belt with a sturdy buckle.' },
+    { name: 'Mochi Pet', kr: '모찌 펫', slot: 'pet', kind: 'equip', grade: 'Rare', def: 0, mdef: 0, wil: 3, price: 500, app: { shape: 'pet', c1: '#f2b8c6', c2: '#e88ca0' }, desc: 'A soft little friend. It always follows at your side.' },
+    { name: 'Worn Iron Shard', kr: '낡은 철 파편', slot: null, kind: 'mat', grade: 'Common', matLine: 'weapon', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'shard', c1: '#e8e8e8', c2: '#4a4238' }, desc: 'Weapon crafting material (white).' },
+    { name: 'Brass Shard', kr: '황동 파편', slot: null, kind: 'mat', grade: 'Common', matLine: 'weapon', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'shard', c1: '#f2d54b', c2: '#4a4238' }, desc: 'Weapon crafting material (yellow).' },
+    { name: 'Copper Ingot', kr: '구리 주괴', slot: null, kind: 'mat', grade: 'Fine', matLine: 'weapon', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'shard', c1: '#58c96b', c2: '#4a4238' }, desc: 'Weapon crafting material (green).' },
+    { name: 'Steel Ingot', kr: '강철 주괴', slot: null, kind: 'mat', grade: 'Rare', matLine: 'weapon', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'shard', c1: '#4f9cf2', c2: '#4a4238' }, desc: 'Weapon crafting material (blue).' },
+    { name: 'Mithril Shard', kr: '미스릴 파편', slot: null, kind: 'mat', grade: 'Epic', matLine: 'weapon', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'shard', c1: '#a86fe0', c2: '#4a4238' }, desc: 'Weapon crafting material (purple).' },
+    { name: 'Dragonsteel Shard', kr: '용강 파편', slot: null, kind: 'mat', grade: 'Epic', matLine: 'weapon', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'shard', c1: '#e04b4b', c2: '#4a4238' }, desc: 'Weapon crafting material (red).' },
+    { name: 'Sunsteel Shard', kr: '태양강 파편', slot: null, kind: 'mat', grade: 'Legend', matLine: 'weapon', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'shard', c1: '#f2b63c', c2: '#4a4238' }, desc: 'Weapon crafting material (gold).' },
+    { name: 'Lunaris Shard', kr: '루나리스 파편', slot: null, kind: 'mat', grade: 'Legend', matLine: 'weapon', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'shard', c1: '#f28ad0', c2: '#4a4238' }, desc: 'Weapon crafting material (pink).' },
+    { name: 'Worn Hide Scrap', kr: '낡은 가죽 조각', slot: null, kind: 'mat', grade: 'Common', matLine: 'armour', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'plate', c1: '#e8e8e8', c2: '#4a4238' }, desc: 'Armor crafting material (white).' },
+    { name: 'Brass Stud', kr: '황동 징', slot: null, kind: 'mat', grade: 'Common', matLine: 'armour', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'plate', c1: '#f2d54b', c2: '#4a4238' }, desc: 'Armor crafting material (yellow).' },
+    { name: 'Copper Plate', kr: '구리 판', slot: null, kind: 'mat', grade: 'Fine', matLine: 'armour', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'plate', c1: '#58c96b', c2: '#4a4238' }, desc: 'Armor crafting material (green).' },
+    { name: 'Steel Plate', kr: '강철 판', slot: null, kind: 'mat', grade: 'Rare', matLine: 'armour', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'plate', c1: '#4f9cf2', c2: '#4a4238' }, desc: 'Armor crafting material (blue).' },
+    { name: 'Mithril Plate', kr: '미스릴 판', slot: null, kind: 'mat', grade: 'Epic', matLine: 'armour', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'plate', c1: '#a86fe0', c2: '#4a4238' }, desc: 'Armor crafting material (purple).' },
+    { name: 'Dragon Scale', kr: '용 비늘', slot: null, kind: 'mat', grade: 'Epic', matLine: 'armour', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'plate', c1: '#e04b4b', c2: '#4a4238' }, desc: 'Armor crafting material (red).' },
+    { name: 'Sunsteel Plate', kr: '태양강 판', slot: null, kind: 'mat', grade: 'Legend', matLine: 'armour', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'plate', c1: '#f2b63c', c2: '#4a4238' }, desc: 'Armor crafting material (gold).' },
+    { name: 'Lunaris Silk', kr: '루나리스 실크', slot: null, kind: 'mat', grade: 'Legend', matLine: 'armour', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'plate', c1: '#f28ad0', c2: '#4a4238' }, desc: 'Armor crafting material (pink).' },
+    { name: 'Cracked Bead', kr: '금이 간 구슬', slot: null, kind: 'mat', grade: 'Common', matLine: 'accessory', matGrade: 'white', def: 0, mdef: 0, price: 10, app: { shape: 'bead', c1: '#e8e8e8', c2: '#4a4238' }, desc: 'Accessory crafting material (white).' },
+    { name: 'Brass Charm', kr: '황동 부적', slot: null, kind: 'mat', grade: 'Common', matLine: 'accessory', matGrade: 'yellow', def: 0, mdef: 0, price: 15, app: { shape: 'bead', c1: '#f2d54b', c2: '#4a4238' }, desc: 'Accessory crafting material (yellow).' },
+    { name: 'Jade Bead', kr: '비취 구슬', slot: null, kind: 'mat', grade: 'Fine', matLine: 'accessory', matGrade: 'green', def: 0, mdef: 0, price: 25, app: { shape: 'bead', c1: '#58c96b', c2: '#4a4238' }, desc: 'Accessory crafting material (green).' },
+    { name: 'Sapphire Bead', kr: '사파이어 구슬', slot: null, kind: 'mat', grade: 'Rare', matLine: 'accessory', matGrade: 'blue', def: 0, mdef: 0, price: 45, app: { shape: 'bead', c1: '#4f9cf2', c2: '#4a4238' }, desc: 'Accessory crafting material (blue).' },
+    { name: 'Amethyst Bead', kr: '자수정 구슬', slot: null, kind: 'mat', grade: 'Epic', matLine: 'accessory', matGrade: 'purple', def: 0, mdef: 0, price: 85, app: { shape: 'bead', c1: '#a86fe0', c2: '#4a4238' }, desc: 'Accessory crafting material (purple).' },
+    { name: 'Ruby Bead', kr: '루비 구슬', slot: null, kind: 'mat', grade: 'Epic', matLine: 'accessory', matGrade: 'red', def: 0, mdef: 0, price: 140, app: { shape: 'bead', c1: '#e04b4b', c2: '#4a4238' }, desc: 'Accessory crafting material (red).' },
+    { name: 'Topaz Bead', kr: '토파즈 구슬', slot: null, kind: 'mat', grade: 'Legend', matLine: 'accessory', matGrade: 'gold', def: 0, mdef: 0, price: 220, app: { shape: 'bead', c1: '#f2b63c', c2: '#4a4238' }, desc: 'Accessory crafting material (gold).' },
+    { name: 'Lunaris Bead', kr: '루나리스 구슬', slot: null, kind: 'mat', grade: 'Legend', matLine: 'accessory', matGrade: 'pink', def: 0, mdef: 0, price: 350, app: { shape: 'bead', c1: '#f28ad0', c2: '#4a4238' }, desc: 'Accessory crafting material (pink).' },
+    { name: 'Revival Potion', kr: '부활 포션', slot: null, kind: 'use', grade: 'Cash', cash: true, def: 0, mdef: 0, price: 0, app: { shape: 'drink', c1: '#e86a8a', c2: '#ffd23c' }, desc: 'Cash item ($1 for 10). Revives you on the spot at 50% HP/MP when you fall. Available at the Cash Shop.' }
   ];
   var DB_LOOKUP = {};
   DB.forEach(function (it) { DB_LOOKUP[it.name.toLowerCase()] = it; });
@@ -176,9 +176,9 @@
     var buyPrice = Object.prototype.hasOwnProperty.call(FOOD_PRICE, name) ? FOOD_PRICE[name] : (name === 'Onigiri' ? 2 : 0);
     var foodShape = /ramen/i.test(name) ? 'cup' : (/milk|cola|coffee|juice|water|shake/i.test(name) ? 'drink' : 'food');
     return { name: name, kr: name, slot: slot, kind: slot ? 'equip' : (isFood ? 'use' : 'etc'),
-      grade: '일반', def: 0, mdef: 0, price: isFood ? Math.max(1, Math.floor(buyPrice / 3)) : 10,
+      grade: 'Common', def: 0, mdef: 0, price: isFood ? Math.max(1, Math.floor(buyPrice / 3)) : 10,
       app: { shape: slot || (isFood ? foodShape : 'box'), c1: '#9aa7ad', c2: '#5d6d78' },
-      desc: isFood ? '먹으면 기운이 나는 음식.' : '' };
+      desc: isFood ? 'Food that restores your energy when eaten.' : '' };
   }
 
   /* COMM-WIDGET seam (Han 2026-11-25 17:27 item 2, comm-widget/
@@ -255,7 +255,7 @@
     return { name: name, gender: gender, look: look, leo: leo, city: city };
   }
   var STAT_KEYS = ['str', 'acc', 'int', 'dex', 'vit', 'wil'];
-  var STAT_KR = { str: '힘', acc: '정확함', int: '지능', dex: '민첩성', vit: '강인함', wil: '의지' };
+  var STAT_KR = { str: 'Strength', acc: 'Accuracy', int: 'Intelligence', dex: 'Dexterity', vit: 'Vitality', wil: 'Will' };
 
   /* ---------------- icons (SVG, one painter per shape) ---------------- */
   function iconSVG(it, size) {
@@ -434,21 +434,21 @@
 
   /* ---------------- bag ---------------- */
   var bagTab = 'equip', bagSel = null;
-  var BAG_TABS = [['equip', '장비'], ['use', '소비'], ['mat', '재료'], ['quest', '퀘스트'], ['etc', '기타']];
+  var BAG_TABS = [['equip', 'Equipment'], ['use', 'Consumables'], ['mat', 'Materials'], ['quest', 'Quest'], ['etc', 'Etc']];
   function itemStatLines(it) {
     var out = [];
     var ta = it.atk || null, tm = it.matk || null;
-    if (ta) out.push('무기 공격력 ' + ta[0] + ' ~ ' + ta[1]);
-    if (tm) out.push('마법 공격력 ' + tm[0] + ' ~ ' + tm[1]);
-    if (it.def) out.push('방어력 +' + it.def);
-    if (it.mdef) out.push('마법 방어력 +' + it.mdef);
+    if (ta) out.push('Weapon ATK ' + ta[0] + ' ~ ' + ta[1]);
+    if (tm) out.push('Magic ATK ' + tm[0] + ' ~ ' + tm[1]);
+    if (it.def) out.push('DEF +' + it.def);
+    if (it.mdef) out.push('Magic DEF +' + it.mdef);
     STAT_KEYS.forEach(function (k) { if (typeof it[k] === 'number' && it[k]) out.push(STAT_KR[k] + ' +' + it[k]); });
     var rec = RECOVERY[it.name];
     if (rec && (rec.hp || rec.mp)) {
       var rp = [];
       if (rec.hp) rp.push('HP +' + rec.hp);
       if (rec.mp) rp.push('MP +' + rec.mp);
-      out.push('회복 ' + rp.join(' · '));
+      out.push('Restores ' + rp.join(' · '));
     }
     return out;
   }
@@ -456,7 +456,7 @@
     var g = document.getElementById('inv-grid'); if (!g) return;
     ensureStyle();
     var panel = invPanel();
-    if (panel) { var h2 = panel.querySelector('.st-head h2'); if (h2) h2.textContent = '가방'; }
+    if (panel) { var h2 = panel.querySelector('.st-head h2'); if (h2) h2.textContent = 'Bag'; }
     var counts = ownedCounts();
     /* kind 'tool' (the Harbour Boat, the fishing rod) renders
        in the etc tab - the bag gains no new tab in v1
@@ -470,25 +470,25 @@
     var cells = items.map(function (c) {
       var it = itemOf(c.name);
       var badge = '';
-      return '<div class="bag-cell' + (bagSel === c.name ? ' sel' : '') + '" data-bag-item="' + esc(c.name) + '" title="' + esc(it.kr || it.name) + '" style="border-color:' + (GRADES[it.grade] || 'rgba(169,126,70,.45)') + '">' +
+      return '<div class="bag-cell' + (bagSel === c.name ? ' sel' : '') + '" data-bag-item="' + esc(c.name) + '" title="' + esc(it.name) + '" style="border-color:' + (GRADES[it.grade] || 'rgba(169,126,70,.45)') + '">' +
         iconSVG(it, 26) + badge + (c.n > 1 ? '<span class="bag-n">' + c.n + '</span>' : '') + '</div>';
     });
     var total = Math.max(40, Math.ceil(items.length / 5) * 5);
     for (var i = items.length; i < total; i++) cells.push('<div class="bag-cell empty"></div>');
-    var detail = '<div class="bag-dbody"><div class="bag-dname">아이템을 선택하세요</div><div class="bag-ddesc">가방의 아이템을 누르면 정보가 표시됩니다.</div></div>';
+    var detail = '<div class="bag-dbody"><div class="bag-dname">Select an item</div><div class="bag-ddesc">Tap an item in your bag to see its details.</div></div>';
     var btns = '';
     if (bagSel) {
       var sit = itemOf(bagSel);
       var lines = itemStatLines(sit);
-      var meta = (sit.kind === 'equip' ? (SLOT_KR[slotOf(bagSel)] || '반지') + ' · ' : '') +
+      var meta = (sit.kind === 'equip' ? (SLOT_KR[slotOf(bagSel)] || 'Ring') + ' · ' : '') +
         BAG_TABS.filter(function (t) { return t[0] === (sit.kind === 'tool' ? 'etc' : sit.kind); }).map(function (t) { return t[1]; })[0] + ' · ' + sit.grade;
       detail = '<div class="bag-dicon">' + iconSVG(sit, 38) + '</div><div class="bag-dbody">' +
-        '<div class="bag-dname">' + esc(sit.kr || sit.name) + '</div>' +
-        '<div class="bag-dmeta">' + esc(meta) + ' · 판매 가격: ' + sit.price + ' Leo</div>' +
+        '<div class="bag-dname">' + esc(sit.name) + '</div>' +
+        '<div class="bag-dmeta">' + esc(meta) + ' · Sell price: ' + sit.price + ' Leo</div>' +
         (lines.length ? '<div class="bag-dstats">' + esc(lines.join(' · ')) + '</div>' : '') +
         (sit.desc ? '<div class="bag-ddesc">' + esc(sit.desc) + '</div>' : '') + '</div>';
       if (sit.kind === 'use') {
-        btns = '<div class="bag-dbtns"><button class="bag-dbtn" data-bag-act="use" type="button">사용</button></div>';
+        btns = '<div class="bag-dbtns"><button class="bag-dbtn" data-bag-act="use" type="button">Use</button></div>';
       }
     }
     var info = myInfo();
@@ -496,7 +496,7 @@
       '<div class="bag-tabs">' + BAG_TABS.map(function (t) { return '<button class="bag-tab' + (bagTab === t[0] ? ' on' : '') + '" data-bagtab="' + t[0] + '" type="button">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="bag-grid">' + cells.join('') + '</div>' +
       '<div class="bag-detail">' + detail + btns + '</div>' +
-      '<p class="bag-foot"><span>가방 ' + counts.reduce(function (a, c) { return a + c.n; }, 0) + ' / 96</span><span>Leo Coin: ' + info.leo + '</span></p>';
+      '<p class="bag-foot"><span>Bag ' + counts.reduce(function (a, c) { return a + c.n; }, 0) + ' / 96</span><span>Leo Coin: ' + info.leo + '</span></p>';
     g.innerHTML = ''; g.appendChild(wrap);
     wrap.querySelectorAll('[data-bagtab]').forEach(function (b) {
       b.addEventListener('click', function () { bagTab = b.getAttribute('data-bagtab'); bagSel = null; renderBag(); });

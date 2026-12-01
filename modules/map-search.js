@@ -24,39 +24,11 @@
       outside: 'That place is outside downtown - navigation only works downtown.',
       noRoute: 'No walking route found to that spot.',
       navTo: 'Navigating to '
-    },
-    ko: {
-      ph: '다운타운 주소나 장소를 검색하세요',
-      go: '이동',
-      searching: '검색 중...',
-      notFound: '다운타운에서 일치하는 장소를 찾지 못했습니다. 다른 주소를 입력해 보세요.',
-      outside: '다운타운 밖의 장소입니다. 내비게이션은 다운타운 안에서만 됩니다.',
-      noRoute: '그 위치까지의 도보 경로를 찾지 못했습니다.',
-      navTo: '안내 시작: '
-    },
-    fr: {
-      ph: 'Rechercher une adresse du centre-ville',
-      go: 'Aller',
-      searching: 'Recherche...',
-      notFound: 'Aucun lieu trouvé au centre-ville. Essayez une autre adresse.',
-      outside: 'Ce lieu est hors du centre-ville - la navigation y est limitée.',
-      noRoute: 'Aucun itinéraire à pied vers ce point.',
-      navTo: 'Navigation vers '
-    },
-    zh: {
-      ph: '搜索市中心的地址或地点',
-      go: '前往',
-      searching: '搜索中...',
-      notFound: '在市中心找不到匹配地点。请换一个地址。',
-      outside: '该地点在市中心之外 - 导航仅限市中心。',
-      noRoute: '找不到到那里的步行路线。',
-      navTo: '正在导航到 '
-    }
-  };
+    }};
   function lang() {
-    var l = 'en';
-    try { l = localStorage.getItem('espil_lang') || 'en'; } catch (e) {}
-    return STR[l] ? l : 'en';
+    /* English only (Han 2026-11-27): the stored espil_lang value is
+       never read; the string table carries English only. */
+    return 'en';
   }
   function t(k) { return (STR[lang()] || STR.en)[k] || STR.en[k] || k; }
   function toast(msg) {

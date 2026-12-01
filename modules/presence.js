@@ -28,7 +28,7 @@
   var ARENA_MARK = null;
   try { ARENA_MARK = JSON.parse(sessionStorage.getItem('espil_store_space_v1') || 'null'); } catch(_){}
   var ARENA_CHILD = !!(ARENA_MARK && ARENA_MARK.slug === 'arena' && ARENA_MARK.city);
-  var NAME_PH = { en: 'Your name', ko: '이름을 입력하세요', fr: 'Votre nom', zh: '你的名字' };
+  var NAME_PH = {en:'Your name'};
 
   function $(id){ return document.getElementById(id); }
   function lang(){ try { return window.__espilLang ? window.__espilLang() : 'en'; } catch(_){ return 'en'; } }
@@ -448,11 +448,7 @@
   var DM_T = {
     en: { interact: 'Interact', dm: '1:1 Chat', trade: 'Trade', profile: 'Profile', close: 'Close',
           gone: 'This user has left.', tradeSoon: 'Trading opens with the stall economy update.',
-          msgPh: 'Message - Enter to send', here: 'here now', away: 'left' },
-    ko: { interact: '상호작용', dm: '둘이채팅', trade: '거래', profile: '프로필', close: '닫기',
-          gone: '상대방이 나갔습니다.', tradeSoon: '거래는 노점 경제 업데이트와 함께 열립니다.',
-          msgPh: '메시지 - Enter로 전송', here: '접속 중', away: '나감' }
-  };
+          msgPh: 'Message - Enter to send', here: 'here now', away: 'left' }};
   function dmT(k){ var d = DM_T[lang()] || DM_T.en; return (d && d[k]) || DM_T.en[k] || k; }
   function escT(t){ return String(t).replace(/[<>&"']/g, function(c){ return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 

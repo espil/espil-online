@@ -111,7 +111,7 @@
     doneHandled = false;
     ensureOverlay();
     var fb = overlay.querySelector('#espil-custmerge-fallback');
-    if (fb) fb.textContent = (m === 'gate') ? '기본 선택으로 계속하기' : '닫기';
+    if (fb) fb.textContent = (m === 'gate') ? 'Continue with the default selection' : 'Close';
     frame.src = 'customizer.html?from=' + m;
     overlay.classList.add('open');
     return true;

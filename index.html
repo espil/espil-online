@@ -242,17 +242,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       <div class="topbar-actions">
         <button class="pill-btn" id="notice-open" type="button" aria-label="Open notices" data-i18n="noticeBtn">Notice</button>
         <button class="pill-btn" id="bgm-toggle" type="button" aria-pressed="true" aria-label="Toggle theme music" aria-describedby="bgm-card">&#9834;</button>
-        <!-- Language selector (Han 2026-10-23): beside the BGM button,
-             showing the current language; the list opens below it. -->
-        <span class="lang-wrap" id="lang-wrap">
-          <button class="pill-btn" id="lang-toggle" type="button" aria-haspopup="listbox" aria-expanded="false">English</button>
-          <span class="lang-menu" id="lang-menu" role="listbox" aria-hidden="true">
-            <button type="button" class="lang-opt" data-lang="ko" role="option">한국어</button>
-            <button type="button" class="lang-opt" data-lang="fr" role="option">Français</button>
-            <button type="button" class="lang-opt" data-lang="en" role="option">English</button>
-            <button type="button" class="lang-opt" data-lang="zh" role="option">中文</button>
-          </span>
-        </span>
         <!-- Settings gear (Han batch 5 #3, 2026-10-20): the EXIT
              button that stood here (Han 2026-10-18) is removed on
              Han's order; the gear at the same spot opens the
@@ -404,7 +393,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <button class="city-return" id="city-return" type="button" data-i18n="returnEarth">RETURN TO EARTH</button>
       </div>
       <p class="site-credit" style="margin:8px 0 0;text-align:center;font-size:11px;letter-spacing:.04em;color:rgba(235,248,244,.55)">Created by <a href="https://han.espil.online" target="_blank" rel="noopener" style="color:rgba(190,242,228,.85);text-decoration:none">han.espil.online</a></p>
-      <p class="site-credit" style="margin:4px 0 0;text-align:center;font-size:11px;letter-spacing:.04em;color:rgba(235,248,244,.55)"><a href="/privacy" style="color:rgba(190,242,228,.85);text-decoration:none">개인정보처리방침 / Privacy Policy</a> · <a href="/terms" style="color:rgba(190,242,228,.85);text-decoration:none">서비스 약관 / Terms of Service</a></p>
+      <p class="site-credit" style="margin:4px 0 0;text-align:center;font-size:11px;letter-spacing:.04em;color:rgba(235,248,244,.55)"><a href="/privacy" style="color:rgba(190,242,228,.85);text-decoration:none">Privacy Policy</a> · <a href="/terms" style="color:rgba(190,242,228,.85);text-decoration:none">Terms of Service</a></p>
       <!-- #12 (Han 2nd QA): Store interaction modal -->
       <div id="store-modal" class="hidden" role="dialog" aria-label="Store interaction" style="display:none!important">
         <div class="store-modal-panel">
@@ -535,13 +524,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         </div>
         <label for="opt-city" data-i18n="citySelect">CITY SELECT</label>
         <select id="opt-city"></select>
-        <label for="opt-lang" style="margin-top:16px;" data-i18n="langLabel">LANGUAGE</label>
-        <select id="opt-lang">
-          <option value="ko">한국어</option>
-          <option value="fr">Français</option>
-          <option value="en">English</option>
-          <option value="zh">中文</option>
-        </select>
         <p class="set-note">Choosing a city returns you to the globe, on approach to that city. The current city is selected by default.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         </div>
