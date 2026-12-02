@@ -116,6 +116,11 @@
       '#espil-mmo-zone{position:absolute;inset:0;text-align:center;font-size:10px;font-weight:700;' +
         'line-height:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65);letter-spacing:.02em}' +
     '}' +
+    /* Han 2026-12-01 item 8: the HP/MP gauges are removed - the
+       flask wraps never render, on ANY pointer (this rule sits
+       outside the pointer media blocks on purpose; their paint
+       stopped in monolith's paintStatus in the same bundle) */
+    '#quickbar #hp-flask-wrap,#quickbar #mp-flask-wrap{display:none!important}' +
     /* ---- quickbar on touch screens: first-pass wooden tray --------- */
     '@media (pointer:coarse){' +
       '#quickbar{background-image:linear-gradient(180deg,rgba(124,90,54,.93),rgba(94,64,35,.95)),url("assets/tex/logwood.jpg");' +
@@ -149,15 +154,19 @@
       'text-shadow:0 1px 2px rgba(0,0,0,.5)}' +
     'body:not(.in-map) #espil-loc{display:none}' +
     /* ---- chat: transparent, the client's values ---------------------- */
-    '.chat-window{background-image:linear-gradient(180deg,rgba(52,35,19,.82),rgba(36,24,12,.86)),url("assets/tex/logwood.jpg");' +
-      'background-size:cover,300px;border:1.5px solid #a97e46;border-radius:14px;' +
-      'color:#fff6da;box-shadow:inset 0 1px 0 rgba(255,224,170,.25),0 8px 18px rgba(20,10,0,.35)}' +
-    '.chat-window .chat-log{color:#fff6da;text-shadow:0 1px 3px rgba(0,0,0,.5)}' +
+    /* LoL manner (Han 2026-12-01, item 8): the chat window is a
+       dark translucent pane, bottom-left - quiet (half-faded)
+       while idle, fully present while typing or hovered. The
+       logwood face it wore retires with this bundle. */
+    '.chat-window{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.14);border-radius:10px;' +
+      'color:#fff;box-shadow:0 8px 18px rgba(0,0,0,.35);opacity:.5;transition:opacity .25s ease}' +
+    '.chat-window.typing,.chat-window:hover{opacity:1}' +
+    '.chat-window .chat-log{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}' +
     '.chat-window .chat-log .sys{color:#ffe9a8}' +
-    '.chat-channel{color:rgba(255,246,218,.85);border-radius:999px}' +
-    '.chat-channel.is-active{background:rgba(202,160,106,.38);color:#fff6da}' +
-    '#chat-input{background:rgba(24,15,7,.55);border:1.5px solid rgba(202,160,106,.75);border-radius:10px;color:#fff6da}' +
-    '#chat-bubble{background:rgba(42,29,16,.9);color:#fff6da;border:1.5px solid #caa06a}' +
+    '.chat-channel{color:rgba(255,255,255,.85);border-radius:999px}' +
+    '.chat-channel.is-active{background:rgba(255,255,255,.2);color:#fff}' +
+    '#chat-input{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;color:#fff}' +
+    '#chat-bubble{background:rgba(0,0,0,.65);color:#fff;border:1px solid rgba(255,255,255,.35)}' +
     '#espil-chat{background:transparent;border:none;border-radius:0;padding:2px 4px;box-shadow:none}' +
     '.espil-chat-line{background:rgba(35,22,11,.55);border:1px solid rgba(202,160,106,.4);color:#fff6da;' +
       'text-shadow:0 1px 3px rgba(0,0,0,.55)}' +
@@ -239,14 +248,15 @@
   window.addEventListener('resize', paintEspilTray);
 
   /* ---- DOM -------------------------------------------------------- */
-  /* the status pill: name + role + Leo text only (no portrait -
-     Han correction 2026-11-03, see the header note) */
-  var status = document.createElement('div');
-  status.id = 'espil-mmo-status';
-  status.setAttribute('aria-hidden', 'true');
-  status.innerHTML = '<div class="mmo-who"><div class="mmo-name" id="espil-mmo-name">Guest</div>' +
-    '<div class="mmo-sub" id="espil-mmo-sub">Guest Traveler</div>' +
-    '<div class="mmo-leo"><span class="mmo-coin"></span><span id="espil-mmo-leo">Leo 1,000</span></div></div>';
+  /* the status pill RETIRED (Han 2026-12-01, item 8): the HUD
+     block that showed the Leo balance, the character name and
+     the job/role line is removed from the HUD - Leo lives on
+     the center and shop surfaces only now. (The block stood
+     here since 2026-11-03: #espil-mmo-status carrying
+     #espil-mmo-name, #espil-mmo-sub and #espil-mmo-leo, painted
+     by refresh() below; its theme CSS stays in the string
+     above as inert history - no element can match it.) */
+  var status = null;
   var strip = document.createElement('div');
   strip.id = 'espil-mmo-strip';
   strip.setAttribute('aria-hidden', 'true');
@@ -260,7 +270,6 @@
      REMOVED - the chat window rests visible, as on desktop. */
   function mount() {
     if (!document.body) return;
-    if (!document.getElementById('espil-mmo-status')) document.body.appendChild(status);
     if (!document.getElementById('espil-loc')) document.body.appendChild(loc);
     /* the gauge strip lives in the tray's right column once the
        quickbar structure is assembled (see the wiring below); until
@@ -277,18 +286,7 @@
     var inMap = document.body && document.body.classList.contains('in-map');
     if (!inMap) return;
     if (status) status.setAttribute('aria-hidden', 'false');
-    /* status pill text: guest name + role + Leo balance */
-    var nm = 'Guest';
-    try { nm = localStorage.getItem('espil_username') || 'Guest'; } catch (_) {}
-    var nameEl = document.getElementById('espil-mmo-name');
-    if (nameEl && nameEl.textContent !== nm) nameEl.textContent = nm;
-    var subEl = document.getElementById('espil-mmo-sub');
-    if (subEl) { var subTxt = /^Guest/.test(nm) ? 'Guest Traveler' : 'Traveler'; if (subEl.textContent !== subTxt) subEl.textContent = subTxt; }
-    var leo = 1000;
-    try { var lv = parseInt(localStorage.getItem('espil_leo_balance') || '1000', 10); if (!isNaN(lv)) leo = lv; } catch (_) {}
-    var leoEl = document.getElementById('espil-mmo-leo');
-    var leoTxt = 'Leo ' + leo.toLocaleString('en-US');
-    if (leoEl && leoEl.textContent !== leoTxt) leoEl.textContent = leoTxt;
+    /* status pill paint removed with the pill (item 8) */
     /* gauge: city pill + tutorial progress fill + position text */
     var key = window.__espilCityKey || 'vancouver';
     var zone = CITY_NAMES[key] || 'Vancouver';
@@ -660,11 +658,14 @@
        below (landscape: left of the 118px minimap; portrait:
        the right column under the score line, the minimap
        being top-left there). */
-    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:114px;width:48px;height:48px;' +
-      'border-radius:50%;z-index:45;align-items:center;justify-content:center;font-size:21px;line-height:1;' +
+    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:114px;width:auto;height:48px;' +
+      'border-radius:999px;z-index:45;align-items:center;justify-content:center;gap:7px;font-size:21px;line-height:1;' +
       'background:rgba(20,26,22,.82);border:2px solid rgba(255,233,184,.55);color:#ffe9b8;cursor:pointer;' +
-      'box-shadow:0 4px 14px rgba(0,0,0,.4);padding:0;touch-action:manipulation}' +
-    '#espil-hud2-portal img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;pointer-events:none}' +
+      'box-shadow:0 4px 14px rgba(0,0,0,.4);padding:0 13px 0 0;touch-action:manipulation}' +
+    '#espil-hud2-portal img{width:48px;height:48px;flex:none;display:block;border-radius:50%;object-fit:cover;pointer-events:none}' +
+    /* Han 2026-12-01 item 3: the word "Community" rides small
+       beside the community center icon */
+    '#espil-hud2-portal .h2-portal-label{font:800 11px/1 "Manrope",sans-serif;letter-spacing:.02em;pointer-events:none}' +
     '#espil-hud2-portal.on{border-color:#ffd97a;background:#6d5836;color:#ffe9bd;box-shadow:0 0 0 3px rgba(255,217,122,.45),0 4px 14px rgba(0,0,0,.4)}' +
     '#espil-hud2-portal:active{filter:brightness(1.3)}' +
     '@media (pointer:coarse){' +
@@ -1344,7 +1345,7 @@
   var portalPlace = false;
   try { portalPlace = !!sessionStorage.getItem('espil_store_space_v1'); } catch (e) {}
   if (!portalPlace) {
-    portalBtn = mk('button', 'espil-hud2-portal', '<img src="apple-touch-icon.png" alt="" draggable="false">');
+    portalBtn = mk('button', 'espil-hud2-portal', '<img src="apple-touch-icon.png" alt="" draggable="false"><span class="h2-portal-label">Community</span>');
     portalBtn.type = 'button';
     portalBtn.setAttribute('aria-expanded', 'false');
     var paintPortalBtn = function () {
@@ -1401,13 +1402,12 @@
       open: function () { var g = el('city-settings'); if (g) g.click(); },
       isOpen: function () { var n = el('settings-panel'); return !!(n && n.classList.contains('open')); } },
     /* Portal phase A (Han 2026-11-19/20): the book's cash page
-       becomes the portal page - same slot, same 9-page count.
-       The page's predecessor was the shop itself, so it lands on
-       the portal's cash tab (the 5.2 caller-intent rule); the
-       cash shop lives on inside the portal as the fixed cash
-       tab and is never a standalone book page again. */
+       became the portal page - same slot, same page count.
+       REVISION (Han 2026-12-01, item 5): the cash shop is
+       removed for now and the portal has no cash tab, so the
+       page lands on the portal's Main (profile) tab. */
     { id: 'portal', title: 'Community', nodeId: 'espil-portal-window', closeId: 'espil-portal-close',
-      open: function () { if (window.__espilPortal) window.__espilPortal.open('cash'); },
+      open: function () { if (window.__espilPortal) window.__espilPortal.open('main'); },
       close: function () { if (window.__espilPortal) window.__espilPortal.close(); },
       isOpen: function () { var n = el('espil-portal-window'); return !!(n && n.classList.contains('open')); } }
   ];
@@ -1472,8 +1472,11 @@
   function bkPaintStatus() {
     var s = el('bk-status');
     if (!s) return;
-    var leo = coin.querySelector('.h2-num');
-    s.textContent = 'Leo ' + (leo && leo.textContent ? leo.textContent : '');
+    /* item 8: the HUD coin is gone - the book's status line
+       reads the same balance store the coin painted from */
+    var leo = 1000;
+    try { var lv = parseInt(localStorage.getItem('espil_leo_balance') || '1000', 10); if (!isNaN(lv)) leo = lv; } catch (e) {}
+    s.textContent = 'Leo ' + leo.toLocaleString('en-US');
   }
   function bkPaintMapStage() {
     var s = el('bk-map-stage');
@@ -1904,7 +1907,11 @@
   var mounted = false;
   function mount() {
     if (!document.body) return;
-    [coin, score, timefps, menu, chars, chatBtn, chatTab, actions, sheet, book, portalBtn].forEach(function (n) {
+    /* item 8 (Han 2026-12-01): the Leo coin is OUT of the HUD -
+       Leo shows on center/shop surfaces only, so the coin root
+       is never mounted (the variable stays for its readers,
+       which now read the balance store directly) */
+    [score, timefps, menu, chars, chatBtn, chatTab, actions, sheet, book, portalBtn].forEach(function (n) {
       if (n && !n.parentNode) document.body.appendChild(n);
     });
     var wrap = el('minimap-wrap');
@@ -2066,12 +2073,7 @@
     layoutActions();
     var inMap = document.body && document.body.classList.contains('in-map');
     if (!inMap || !coarse()) return;
-    /* Leo coin */
-    var leo = 1000;
-    try { var lv = parseInt(localStorage.getItem('espil_leo_balance') || '1000', 10); if (!isNaN(lv)) leo = lv; } catch (e) {}
-    var numEl = coin.querySelector('.h2-num');
-    var lt = leo.toLocaleString('en-US');
-    if (numEl && numEl.textContent !== lt) numEl.textContent = lt;
+    /* Leo coin paint removed with the coin (item 8) */
     /* pose + zone + active */
     var pose = null;
     try { pose = window.__espilPlayerPose ? window.__espilPlayerPose() : null; } catch (e) {}
@@ -2133,7 +2135,7 @@
     s.charList = cur.charN;
     s.fps = fpsAvg;
     s.attacksOff = !!(actBtns.atk && actBtns.atk.classList.contains('h2-off'));
-    s.leoText = (coin.querySelector('.h2-num') || {}).textContent || '';
+    s.leoText = (function () { try { var v = parseInt(localStorage.getItem('espil_leo_balance') || '1000', 10); return isNaN(v) ? '' : v.toLocaleString('en-US'); } catch (e) { return ''; } })(); /* item 8: read from the balance store - the HUD coin is gone */
     /* 2026-11-11 directive surface: the menu sheet */
     s.menuButtons = menu.querySelectorAll('button').length;
     s.sheetOpen = sheetOpen();

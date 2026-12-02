@@ -84,6 +84,21 @@
    'espil-portal-state' window event so the HUD toggle's
    active face never forks from the real state.
 
+   REVISION (Han 2026-12-01, items 4/5/6 + UI room CENTER-SPEC):
+   the center opens as a HALF-SCREEN split (right half; the
+   world keeps the left, live; full width at or under 820 px);
+   the tabs are small icons in a LEFT vertical rail, Main and
+   Market ONLY - the feed is ON HOLD (its code stays below,
+   unpresented) and the cash shop is REMOVED for now (no tab,
+   no hosting; callers asking for 'cash' land on Main). Main
+   is the profile: the avatar largest, the photo album with
+   this city's own photo, the account email/id, and the
+   personal-info entries that exist today (character look via
+   the standing customizer surface, sign-out via social.js's
+   own wiring). The center differs per city by its photo set
+   and its city branding; structure and tab grammar stay
+   common. The market is untouched.
+
    Module sources are TAGLESS (house rule) - no script tags here.
 
    V2 (2026-11-26, Han items 8 + 9): every string this module
@@ -183,7 +198,16 @@
          #3b6ea5, the colour tab set, dotted box heads, the
          miniroom tint #fdf6ec for the market ground. The dock
          geometry (mount, size) is the widget build's own. */
-      '#espil-portal-window{position:fixed;top:174px;right:10px;width:min(920px,96vw);height:min(84vh,860px,calc(100vh - 184px));z-index:44;display:none}' +
+      /* HALF-SCREEN SPLIT (Han 2026-12-01, item 4 + CENTER-SPEC):
+         the center takes the RIGHT HALF of the screen at full
+         height; the world keeps the left half, live beside it -
+         not a full-cover window. Foldable rule: at or under
+         820 px wide (a folded or narrow portrait screen) the
+         center takes the full width, since half of a narrow
+         screen fits neither side; the split returns as the
+         screen widens. */
+      '#espil-portal-window{position:fixed;top:0;right:0;width:50vw;height:100dvh;z-index:44;display:none}' +
+      '@media (max-width:820px){#espil-portal-window{width:100vw}}' +
       '#espil-portal-window.open{display:block}' +
       '.epw-card{background:#fff;border:2px solid #5f87a8;border-radius:12px;' +
       'width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:18px 22px 14px;color:#33383d;' +
@@ -194,13 +218,17 @@
       '.epw-title .epw-house{color:#f26d21;margin-right:6px}' +
       '.epw-close{border:1px solid #d35400;background:#f26d21;color:#fff;border-radius:4px;padding:8px 14px;cursor:pointer;font-weight:bold;min-width:48px;min-height:48px;font-size:12px}' +
       '.epw-close:hover{background:#d35400}' +
-      '.epw-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}' +
-      '.epw-tab{border:none;color:#fff;border-radius:6px;padding:9px 18px;cursor:pointer;font-weight:bold;font-size:13px;min-height:48px;box-shadow:2px 2px 5px rgba(23,48,74,.25)}' +
-      '.epw-tab[data-ep-tab="main"]{background:#f26d21}' +
-      '.epw-tab[data-ep-tab="feed"]{background:#5b8c5a}' +
-      '.epw-tab[data-ep-tab="market"]{background:#3b6ea5}' +
-      '.epw-tab[data-ep-tab="cash"]{background:#7a5ba6}' +
-      '.epw-tab.on{filter:brightness(1.13);box-shadow:3px 3px 8px rgba(23,48,74,.4);outline:2px solid rgba(51,56,61,.35)}' +
+      /* LEFT ICON RAIL (Han 2026-12-01, item 5 + CENTER-SPEC):
+         the tabs are small icons down the LEFT edge, like a
+         book's bookmark tabs - icon only, a 48 px+ touch area,
+         the active tab in the theme yellow. Tabs are Main and
+         Market ONLY: the feed is on hold (no tab) and the cash
+         shop is removed (no tab). */
+      '.epw-body{display:flex;flex:1;min-height:0}' +
+      '.epw-rail{display:flex;flex-direction:column;gap:8px;padding:2px 10px 2px 0;margin-right:12px;border-right:1px dotted #b7c9d8}' +
+      '.epw-tab{border:1px solid #b7c9d8;background:#fff;color:#33383d;border-radius:8px;width:52px;min-height:52px;cursor:pointer;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:2px 2px 5px rgba(23,48,74,.18)}' +
+      '.epw-tab.on{background:#ffc61a;border-color:#d35400;box-shadow:3px 3px 8px rgba(23,48,74,.35)}' +
+      '.epw-panes{flex:1;min-width:0;display:flex;flex-direction:column}' +
       '.epw-pane{display:none;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8fb0cc #e8eff5}' +
       '.epw-pane.on{display:block}' +
       '#ep-pane-feed>*{max-width:640px;margin-left:auto;margin-right:auto}' +
@@ -233,11 +261,10 @@
       '.eph-line:last-child{border-bottom:none}' +
       '.eph-links{display:flex;flex-direction:column;gap:6px}' +
       '.eph-link{border:none;color:#fff;border-radius:6px;padding:9px 12px;cursor:pointer;font-weight:bold;font-size:13px;min-height:48px;text-align:left}' +
-      '.eph-link[data-ep-goto="feed"]{background:#5b8c5a}' +
-      '.eph-link[data-ep-goto="market"]{background:#3b6ea5}' +
-      '.eph-link[data-ep-goto="cash"]{background:#7a5ba6}' +
+      '.eph-link{background:#3b6ea5}' +
+      '.eph-link[data-ep-act="look"]{background:#f26d21}' +
       '.eph-avatarwin{border:1px solid #b7c9d8;border-radius:6px;padding:6px;background:#fdfdf8;margin-bottom:14px}' +
-      '.eph-stage{position:relative;height:190px;border:1px solid #d8e2ec;overflow:hidden;background:linear-gradient(180deg,#dfeaf3 0%,#dfeaf3 60%,#efdfba 60.2%,#e2c892 100%)}' +
+      '.eph-stage{position:relative;height:250px;border:1px solid #d8e2ec;overflow:hidden;background:linear-gradient(180deg,#dfeaf3 0%,#dfeaf3 60%,#efdfba 60.2%,#e2c892 100%)}' +
       '.eph-stage canvas{display:block;width:100%;height:100%}' +
       '.eph-nametag{position:absolute;left:12px;bottom:10px;background:rgba(255,255,255,.88);border:1px solid #b7c9d8;border-radius:3px;padding:1px 7px;font-weight:bold;color:#33383d;font-size:12px;z-index:3}' +
       '.eph-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;font-size:12px;color:#6b7683;z-index:2}' +
@@ -312,10 +339,9 @@
       '.epm-btn{border:1px solid #d35400;background:#f26d21;color:#fff;border-radius:4px;padding:8px 16px;cursor:pointer;font-weight:bold;font-size:13.5px;min-height:48px}' +
       '.epm-btn.sub{border-color:#3b6ea5;background:#fff;color:#3b6ea5}' +
       '.epm-btn[disabled]{opacity:.45;cursor:default}' +
-      '#espil-cash-window.ep-hosted{position:static!important;inset:auto!important;width:100%!important;height:100%!important;background:none!important;z-index:auto!important}' +
-      '#espil-cash-window.ep-hosted.open{display:block!important}' +
-      '.ep-hosted .ecw-card{width:100%!important;max-width:none!important;height:100%;max-height:none!important;overflow-y:auto}' +
-      '.ep-hosted .ecw-close{display:none!important}';
+      '.eph-album figure{margin:0}' +
+      '.eph-album img{width:100%;border-radius:6px;border:1px solid #b7c9d8;display:block}' +
+      '.eph-album figcaption{font-size:11.5px;color:#6b7683;padding-top:4px}';
     document.head.appendChild(st);
 
     winEl = document.createElement('div');
@@ -325,20 +351,20 @@
       '<div class="epw-card" role="dialog" id="ep-card">' +
       '<div class="epw-head"><div class="epw-title"><span class="epw-house">\u2302</span><span id="ep-title"></span></div>' +
       '<button class="epw-close" id="espil-portal-close" type="button"></button></div>' +
-      '<div class="epw-tabs">' +
+      '<div class="epw-body">' +
+      '<div class="epw-rail">' +
       '<button class="epw-tab" data-ep-tab="main" type="button"></button>' +
-      '<button class="epw-tab" data-ep-tab="feed" type="button"></button>' +
       '<button class="epw-tab" data-ep-tab="market" type="button"></button>' +
-      '<button class="epw-tab" data-ep-tab="cash" type="button"></button>' +
       '</div>' +
+      '<div class="epw-panes">' +
       '<div class="epw-pane" id="ep-pane-main">' +
       '<div class="eph-cols">' +
       '<div class="eph-rail">' +
       '<div class="eph-box"><div class="eph-name" id="ep-main-name"></div><div id="ep-main-info"></div></div>' +
-      '<div class="eph-box"><h4 id="ep-main-quickh"></h4><div class="eph-links">' +
-      '<button class="eph-link" data-ep-goto="feed" type="button"></button>' +
-      '<button class="eph-link" data-ep-goto="market" type="button"></button>' +
-      '<button class="eph-link" data-ep-goto="cash" type="button"></button>' +
+      '<div class="eph-box"><h4 id="ep-main-accth"></h4><div id="ep-main-account"></div>' +
+      '<div class="eph-links">' +
+      '<button class="eph-link" data-ep-act="look" type="button"></button>' +
+      '<button class="eph-link" data-ep-act="signout" type="button" style="display:none"></button>' +
       '</div></div>' +
       '</div>' +
       '<div class="eph-main">' +
@@ -348,19 +374,15 @@
       '</div>' +
       '<div class="eph-openbar"><span class="lbl" id="ep-main-bodylabel"></span><span class="city" id="ep-main-cityline"></span></div>' +
       '</div>' +
+      '<div class="eph-box"><h4 id="ep-main-albumh"></h4><div id="ep-main-album"></div></div>' +
       '<div class="eph-box"><h4 id="ep-main-visith"></h4><div id="ep-main-visit"></div></div>' +
       '</div>' +
       '</div>' +
       '</div>' +
-      '<div class="epw-pane" id="ep-pane-feed">' +
-      '<div class="epw-city" id="ep-feed-city"></div>' +
-      '<div id="ep-feed-list"></div>' +
-      '<div class="epw-comp" id="ep-feed-comp"></div>' +
-      '</div>' +
       '<div class="epw-pane" id="ep-pane-market">' +
       '<div id="ep-market-root"></div>' +
       '</div>' +
-      '<div class="epw-pane" id="ep-pane-cash"></div>' +
+      '</div>' +
       '</div>';
     document.body.appendChild(winEl);
     listEl = winEl.querySelector('#ep-feed-list');
@@ -374,20 +396,20 @@
     Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-tab]'), function (b) {
       b.addEventListener('click', function () { selectTab(b.getAttribute('data-ep-tab')); });
     });
-    Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-goto]'), function (b) {
-      b.addEventListener('click', function () { selectTab(b.getAttribute('data-ep-goto')); });
+    Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-act]'), function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-ep-act');
+        /* Character look rides the standing customizer surface
+           (the lock-info panel - Han 2026-12-01 item 9: the
+           customizer is an essential surface and this entry
+           must keep landing on it). Sign-out rides social.js's
+           own #set-logout wiring in the settings panel - the
+           logout logic itself is never forked here. */
+        if (act === 'look') { if (window.__espilOpenCustomizer) window.__espilOpenCustomizer(); }
+        if (act === 'signout') { var lo = document.getElementById('set-logout'); if (lo) lo.click(); }
+      });
     });
     renderChrome();
-    /* While the cash window is hosted in the cash pane, its own
-       backdrop-click close must not fire: the pane is an ancestor,
-       so this capture listener sees a click aimed at the hosted
-       window's own backdrop area first and stops it here. The
-       shop's card clicks pass through untouched. */
-    winEl.querySelector('#ep-pane-cash').addEventListener('click', function (e) {
-      if (cashHosted && e.target && e.target.id === 'espil-cash-window') {
-        e.stopPropagation(); e.preventDefault();
-      }
-    }, true);
     document.addEventListener('keydown', function (e) {
       /* ESC = BACK (Han 2026-11-26, item 3): the widget is one
          layer - close it, mark the press spent, and never let
@@ -408,79 +430,64 @@
     var card = winEl.querySelector('#ep-card');
     if (card) card.setAttribute('aria-label', T('ccTitle'));
     var tt = winEl.querySelector('#ep-title');
-    if (tt) tt.textContent = T('ccTitle');
+    if (tt) { var lbl = cityLabel(); tt.textContent = T('ccTitle') + (lbl ? ' \u00b7 ' + lbl : ''); }
     var cl = winEl.querySelector('#espil-portal-close');
     if (cl) cl.textContent = T('ccClose');
-    var tabKeys = { main: 'ccTabMain', feed: 'ccTabFeed', market: 'ccTabMarket', cash: 'ccTabCash' };
+    /* Icon rail (item 5): the tab buttons carry an icon face;
+       their accessible names still come from the language
+       table. The account box head and its two action labels
+       are plain English - no cc keys exist for them and the
+       standing pack is English. */
+    var tabIcons = { main: '\uD83D\uDC64', market: '\uD83E\uDDFA' };
+    var tabKeys = { main: 'ccTabMain', market: 'ccTabMarket' };
     Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-tab]'), function (b) {
-      var k = tabKeys[b.getAttribute('data-ep-tab')];
-      if (k) b.textContent = T(k);
+      var tb = b.getAttribute('data-ep-tab');
+      if (tabIcons[tb]) b.textContent = tabIcons[tb];
+      if (tabKeys[tb]) { b.setAttribute('aria-label', T(tabKeys[tb])); b.title = T(tabKeys[tb]); }
     });
-    Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-goto]'), function (b) {
-      var k = tabKeys[b.getAttribute('data-ep-goto')];
-      if (k) b.textContent = T(k);
-    });
-    var qh = winEl.querySelector('#ep-main-quickh');
-    if (qh) qh.textContent = T('ccQuickGo');
+    var ah = winEl.querySelector('#ep-main-accth');
+    if (ah) ah.textContent = 'Account';
+    var lk = winEl.querySelector('[data-ep-act="look"]');
+    if (lk) lk.textContent = 'Character look';
+    var so = winEl.querySelector('[data-ep-act="signout"]');
+    if (so) so.textContent = 'Sign out';
+    var ab = winEl.querySelector('#ep-main-albumh');
+    if (ab) ab.textContent = 'Photos';
     var vh = winEl.querySelector('#ep-main-visith');
     if (vh) vh.textContent = T('ccVisitTitle');
   }
 
   /* ---------------- tabs ---------------- */
   function selectTab(tab) {
-    if (tab !== 'main' && tab !== 'feed' && tab !== 'market' && tab !== 'cash') tab = 'feed';
-    if (tab !== 'cash' && cashHosted) unhostCash();
+    /* Tabs are Main and Market ONLY (Han 2026-12-01, items
+       5 + 6): the feed is ON HOLD - its code stays in this
+       module but no tab or pane presents it - and the cash
+       shop is REMOVED for now, so 'cash' has no tab either.
+       Any caller still asking for 'feed' or 'cash' (the
+       customizer lock panel's shop button, a tab stored from
+       before this build) lands on Main. */
+    if (tab !== 'main' && tab !== 'market') tab = 'main';
     curTab = tab;
     try { localStorage.setItem(LS_TAB, tab); } catch (e) {}
     Array.prototype.forEach.call(winEl.querySelectorAll('[data-ep-tab]'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-ep-tab') === tab);
     });
-    ['main', 'feed', 'market', 'cash'].forEach(function (t) {
+    ['main', 'market'].forEach(function (t) {
       var p = winEl.querySelector('#ep-pane-' + t);
       if (p) p.classList.toggle('on', t === tab);
     });
     if (tab === 'main') renderMain(); else ccsSetOpen(false);
-    if (tab === 'feed') renderFeed();
     if (tab === 'market') enterMarket(); else stopMarketTimer();
-    if (tab === 'cash') hostCash();
   }
 
-  /* ---------------- cash tab hosting ----------------
-     The cash window keeps its own DOM, ledger and open()/close();
-     hosting only moves the node into the pane and restyles it
-     (the book's espil-booked pattern, scoped to this module).
-     open() runs first so the ledger re-read the arena guard
-     relies on happens exactly as a standalone open. */
-  function hostCash() {
-    var pane = winEl.querySelector('#ep-pane-cash');
-    if (window.__espilCash && window.__espilCash.open) {
-      window.__espilCash.open();
-      var n = document.getElementById('espil-cash-window');
-      if (n && n.parentNode !== pane) {
-        pane.appendChild(n);
-        n.classList.add('ep-hosted');
-        cashHosted = true;
-      }
-      return;
-    }
-    /* The cash shop rides the arrival bundle; if it has not
-       landed yet on this page, pull it in directly (the lock
-       panel's established fallback pattern). */
-    pane.innerHTML = '<div class="epw-note" style="padding:14px 2px">' + esc(T('ccCashLoading')) + '</div>';
-    var s = document.createElement('script');
-    s.src = 'modules/cashshop.js';
-    s.onload = function () { if (curTab === 'cash' && winEl.classList.contains('open')) hostCash(); };
-    document.head.appendChild(s);
-  }
-  function unhostCash() {
-    var n = document.getElementById('espil-cash-window');
-    if (n) {
-      n.classList.remove('ep-hosted');
-      if (n.parentNode !== document.body) document.body.appendChild(n);
-    }
-    cashHosted = false;
-    if (window.__espilCash && window.__espilCash.close) window.__espilCash.close();
-  }
+  /* ---------------- cash tab hosting - RETIRED -------------
+     (Han 2026-12-01, item 5): the cash shop is removed for
+     now. The hosting pair that stood here (hostCash /
+     unhostCash, which moved #espil-cash-window into the cash
+     pane) is gone with the tab; the cashshop module itself is
+     untouched and simply never opens from the center. Where
+     the appearance-change ticket's sale could live next is
+     an open junction - see the bundle report. */
 
   /* ---------------- feed ---------------- */
   function prunePosts() {
@@ -1023,6 +1030,39 @@
         '<div class="eph-line">' + esc(TF('ccMyLeo', '{n}', leoBalance())) + '</div>' +
         '<div class="eph-line">' + esc(signedIn() ? T('ccSignedIn') : T('ccGuestState')) + '</div>';
     }
+    /* Account (item 6): the account email/id from the auth
+       state hook (social.js) - for email accounts the id IS
+       the account email. Guests get the standing guest line.
+       The sign-out row shows only while signed in. */
+    var acct = winEl.querySelector('#ep-main-account');
+    if (acct) {
+      var as = null;
+      try { as = window.__espilAuthState ? window.__espilAuthState() : null; } catch (e) {}
+      if (as && as.signedIn && as.id) {
+        acct.innerHTML = '<div class="eph-line">' + esc(as.id) + '</div>';
+      } else {
+        acct.innerHTML = '<div class="eph-line">' + esc(T('ccGuestState')) + '</div>';
+      }
+      var so2 = winEl.querySelector('[data-ep-act="signout"]');
+      if (so2) so2.style.display = (as && as.signedIn) ? '' : 'none';
+    }
+    /* Photos (item 6 + CENTER-SPEC): the album carries THIS
+       city's own photo - the per-city difference rides the
+       photo set and the city branding (the title and the
+       city line above carry the name). The frame keeps the
+       minihompy blue: the sampled modal hues of all six city
+       photos coincide, so no honest per-city accent exists
+       to apply - measured in the bundle report. */
+    var alb = winEl.querySelector('#ep-main-album');
+    if (alb) {
+      var rk = roomKey();
+      var slug = rk === 'newyork' ? 'new-york' : rk;
+      if (slug) {
+        alb.innerHTML = '<div class="eph-album"><figure><img src="assets/cities/' + esc(slug) + '.webp" alt="' + esc(label || '') + '"><figcaption>' + esc(label || '') + '</figcaption></figure></div>';
+        var im = alb.querySelector('img');
+        if (im) im.addEventListener('error', function () { alb.innerHTML = ''; });
+      } else alb.innerHTML = '';
+    }
     var box = winEl.querySelector('#ep-main-visit');
     if (box) {
       var st = chatState();
@@ -1367,7 +1407,6 @@
     if (!winEl) return;
     ccsSetOpen(false);
     stopMarketTimer();
-    if (cashHosted) unhostCash();
     winEl.classList.remove('open');
     winEl.setAttribute('aria-hidden', 'true');
     portalEvent();

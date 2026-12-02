@@ -1307,7 +1307,7 @@
     }
     var walkPlayer=null,walkColliders=[];
     var walkKeys={};
-    var walkCamYaw=0,walkCamPitch=.84,walkCamDist=5.5; /* Cauldron style: 48° pitch; default follow distance 5.5 m (Han 2026-11-23 tuning verdict - screen too far: back to his 2026-11-09 proportion default; the 7.0 m zoom-out of 2026-11-10, and the 6.2 m, 2.95 m and 14 m defaults before it, are all superseded) */
+    var walkCamYaw=0,walkCamPitch=.84,walkCamDist=9; /* default follow distance 9.0 m (Han 2026-12-01 item 7, real city proportions - supersedes the 5.5 m of the 2026-11-23 tuning verdict for this default; the arena place child still raises its own via __espilSetFollowDist) */ /* Cauldron style: 48° pitch; default follow distance 5.5 m (Han 2026-11-23 tuning verdict - screen too far: back to his 2026-11-09 proportion default; the 7.0 m zoom-out of 2026-11-10, and the 6.2 m, 2.95 m and 14 m defaults before it, are all superseded) */
     /* QA #15 (2026-10-06): sprint is a Ctrl toggle, not hold-Shift. */
     var sprintOn=false;
     function updateSprintUI(){
@@ -2274,8 +2274,8 @@
             if(typeof walkAvatar!=='undefined'&&walkAvatar&&walkAvatar.playLand)walkAvatar.playLand(); }
         }
         var td=Math.max(0,Math.min(1,(nowD-a.startedAt)/a.dur));
-        var fd=1-td; walkCamDist=5.5+54.5*fd*fd;
-        if(td>=1){ p._espilArrive=null; walkCamDist=5.5; }
+        var fd=1-td; walkCamDist=9+51*fd*fd;
+        if(td>=1){ p._espilArrive=null; walkCamDist=9; }
         return;
       }
       var now=performance.now();
@@ -3752,7 +3752,18 @@
        reads this constant or the published window.__espilAvatarScaleF,
        so the halving propagates from this one definition; physics,
        collision and support keep the true body as before. */
-    var ESPIL_AVATAR_F=4.67*Math.pow(2,-1.5);
+    /* REVISION (Han 2026-12-01, item 7): REAL CITY PROPORTIONS.
+       The drawn figure stood 1.8 m x F tall: 5.94 m at the frozen
+       3.3022, 2.97 m after the 2026-11-20 halving - two-thirds of
+       this world's own 1-storey band (ESPIL_ROOF_MANTLE_MAX_H,
+       4.5 m) for a body whose true physics height is 1.8 m
+       (PLAYER_H 1.9, eye 1.72). F is now exactly 1: the drawing
+       IS the true body, 1.80 m, the proportion a person holds
+       against the baked buildings and streets. Every consumer
+       (the local visual root, remote avatars at the F read in
+       espilAv2Step, the sprite layerF) reads this one constant,
+       so the shrink propagates from this one definition. */
+    var ESPIL_AVATAR_F=1;
     var espilP1={map:null,ready:false,failed:null,hiddenApplied:false,initTried:false,bannerEl:null,mapEl:null,layerAdded:false,layerLive:false,layerRenderer:null,layerCam:null,gameCanvasHidden:false,layerSignaled:false,zoom:null,zoomT:null,zoomDrive:false,style3dOff:false,style3dTries:0};
     /* ARENA PLACE (Han 2026-11-18): the follow framing's default
        zoom target, as a variable instead of the 20.39 literal
@@ -3762,7 +3773,7 @@
        place-space child raises its own document's default to the
        9.5 m draft through __espilSetFollowDist below; the street
        window never calls it and keeps 20.39 exactly. */
-    var espilFollowZoomT=20.39;
+    var espilFollowZoomT=19.50; /* REVISION (Han 2026-12-01, item 7): the street default widens with the true-size character - ZoomFromDist(9.0) = 19.50 on the standing bridge (was 20.39 = ZoomFromDist(5.5), the 2026-11-23 tuning; Han's new proportion order supersedes it for the street window) */
     espilP1.envReady=false;
     (window.__ESPIL_ENV_READY__||Promise.resolve()).then(function(){espilP1.envReady=true;},function(){espilP1.envReady=true;});
     function espilP1Token(){
@@ -7166,32 +7177,15 @@
     }catch(e){}
     function saveSkills(){try{window.localStorage.setItem('espil_skills_v1',JSON.stringify(skillState));}catch(e){}}
     function paintStatus(){
-      var lv=document.getElementById('ms-lv');
-      if(lv)lv.textContent='KEEPER';
-      /* Han 2026-10-14: HP/MP render into the glass potion flasks (--p fill).
-         HEAL FX (Han 2026-11-13): while a heal animation runs, the
-         flasks render the animation's display value (smooth fill +
-         tick-up number) - hard-capped at true state, so a mid-window
-         hit is never masked. Inactive = true state, byte-identical. */
-      var _hfx=(typeof espilHealDisp!=='undefined')?espilHealDisp:null;
-      var hpShow=(_hfx&&_hfx.hp.active)?Math.min(_hfx.hp.val,skillState.hp):skillState.hp;
-      var mpShow=(_hfx&&_hfx.mp.active)?Math.min(_hfx.mp.val,skillState.mp):skillState.mp;
-      var hpP=Math.max(0,Math.min(100,100*hpShow/skillState.maxhp));
-      var hw=document.getElementById('hp-water'),hs=document.getElementById('hp-swirl'),
-          hpc=document.getElementById('hp-pct'),hfv=document.getElementById('hp-flask-val'),
-          hwrap=document.getElementById('hp-flask-wrap');
-      if(hw)hw.style.setProperty('--p',hpP);
-      if(hs)hs.style.setProperty('--p',hpP);
-      if(hpc)hpc.textContent=Math.round(hpP);
-      if(hfv)hfv.textContent=Math.round(hpShow)+'/'+skillState.maxhp;
-      if(hwrap)hwrap.classList.toggle('low',hpP<=25);
-      var mpP=Math.max(0,Math.min(100,100*mpShow/skillState.maxmp));
-      var mw=document.getElementById('mp-water'),ms=document.getElementById('mp-swirl'),
-          mpc=document.getElementById('mp-pct'),mfv=document.getElementById('mp-flask-val');
-      if(mw)mw.style.setProperty('--p',mpP);
-      if(ms)ms.style.setProperty('--p',mpP);
-      if(mpc)mpc.textContent=Math.round(mpP);
-      if(mfv)mfv.textContent=Math.round(mpShow)+'/'+skillState.maxmp;
+      /* REVISION (Han 2026-12-01, item 8): the HP/MP gauges are
+         REMOVED from the HUD - the glass-flask paint that stood
+         here (and the #ms-lv job line above it) is gone, and
+         mmo-hud's theme hides the flask wraps in the same
+         bundle, so no gauge renders. The survival record
+         itself (espil_skills_v1) is untouched: hp/mp still
+         load, save and drive recovery exactly as before -
+         only the display is retired. This hook stays because
+         the recovery and revive paths call it. */
     }
     function updateSkillFx(dt){ espilGameT+=dt; }
     /* QA #14 (UI room, 2026-10-06): I/M/H/P hotkeys. K already bound above. */
@@ -8940,7 +8934,7 @@
       chatInput.addEventListener('keydown',function(e){
         e.stopPropagation(); /* game keys must not fire while typing */
         if(e.key==='Enter'){e.preventDefault();sendChat();}
-        else if(e.key==='Escape'){e.preventDefault();setChatTyping(false);}
+        else if(e.key==='Escape'){e.preventDefault();chatInput.value='';setChatTyping(false);} /* LoL manner (Han 2026-12-01, item 8): Esc drops the draft and closes the input */
       });
       chatInput.addEventListener('blur',function(){setChatTyping(false);});
       var chips=chatWindow.querySelectorAll('.chat-channel');
@@ -13054,6 +13048,7 @@
       targetYaw=Math.atan2(cityDirection.x,cityDirection.z);
       targetPitch=Math.asin(Math.max(-1,Math.min(1,cityDirection.y)));
       prepareNavigationView(marker);
+      if(window.__espilZoomEnterArmed)espilLandingWarmCity(ESPIL_CITY_KEYS[marker.userData.name]); /* item 1: the loading starts WITH the zoom, not after it (the arm is set before the delegated click, so a confirmed zoom is exactly the armed case) */
     }
     function nearestFacingMarker(){
       var dir=camera.position.clone().normalize(),best=null,bestDot=-2;
@@ -13321,6 +13316,42 @@
       }
       entryTimers.push(setTimeout(step,600));
     }
+    /* ENTRY LOADING OVERLAP (Han 2026-12-01, item 1): the
+       confirmed entry used to run SERIALLY - the 4.2 s approach
+       zoom (smoothZoomTo in selectCity), then the 2.6 s globe
+       dive, and only at the dive's bottom the navigation - so
+       the game page's whole load (its document, the district +
+       collision payloads, ~6.7 MB) started after ~6.8 s of
+       theatre with zero loading progress. The warm-up below
+       starts the SAME loads at confirm time, in parallel with
+       the zoom: a document prefetch for the city's own path
+       and plain fetches of the district + collision URLs (the
+       exact URLs espilDistrictFetchAll will request on the
+       game page), fully consumed so the HTTP cache holds them
+       and the game page's own fetches answer from cache
+       instead of the network. Nothing here navigates and
+       nothing is awaited: the dive still ends the zoom exactly
+       as before, and the game page still gates on its own
+       data - both halves of the entry now share one window.
+       A cancelled zoom leaves only warm cache behind, which
+       is harmless. */
+    var espilWarmedCityKey=null;
+    function espilLandingWarmCity(cityKey){
+      if(window.__ESPIL_GAME_PAGE)return;
+      if(!cityKey||espilWarmedCityKey===cityKey)return;
+      var cfg=(typeof ESPIL_CITIES!=='undefined'&&ESPIL_CITIES)?ESPIL_CITIES[cityKey]:null;
+      var path=(typeof ESPIL_CITY_PATHS!=='undefined'&&ESPIL_CITY_PATHS)?ESPIL_CITY_PATHS[cityKey]:null;
+      if(!cfg||!path)return;
+      espilWarmedCityKey=cityKey;
+      window.__espilLandingWarmed=cityKey; /* rig seam: the city the landing page is warming */
+      try{
+        var l=document.createElement('link');
+        l.rel='prefetch'; l.href='/'+path;
+        document.head.appendChild(l);
+      }catch(e){}
+      try{ fetch(cfg.district).then(function(r){ return r.arrayBuffer(); }).catch(function(){}); }catch(e){}
+      try{ fetch(cfg.collision).then(function(r){ return r.arrayBuffer(); }).catch(function(){}); }catch(e){}
+    }
     function startCityEntry(){
       window.__espilZoomEnterArmed=false; /* ENTRY CONFIRMATION (Han 2026-11-26): an entry begun by any path spends the arm */
       if(!selected||entryActive||cityPhaseActive)return;
@@ -13335,6 +13366,7 @@
            The game page's boot poller re-selects this city and
            clicks through its ENTER button. */
         try{sessionStorage.setItem('espil_pending_city',selected.userData.name);}catch(e){}
+        espilLandingWarmCity(newCityKey); /* item 1: the dive's 2.6 s is loading time too (entry is certain at this point, armed or not) */
         /* Globe dive (guide step 5, Han 2026-10-21): the Earth camera
            dives to the selected city over 2.6 s (accelerating) while
            the UI layer closes its clouds on espil-dive-start;
