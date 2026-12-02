@@ -651,18 +651,19 @@
        the corner the attribution line crowds. The button now
        rests LEFT of the minimap, vertically centred on it
        (centre y 138): right 176px (a >=14px gap to the disc's
-       left edge), top 114px. Its face is the Earth logo - the
+       left edge), top 100px at the doubled 76 px height
+       (follow-up D2, 2026-12-01; the centre y 138 stands). Its face is the Earth logo - the
        site's designated logo mark, /apple-touch-icon.png, the
        rendered Earth disc the landing carries - not a glyph.
        The coarse arrangements re-place it in their own blocks
        below (landscape: left of the 118px minimap; portrait:
        the right column under the score line, the minimap
        being top-left there). */
-    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:114px;width:auto;height:48px;' +
+    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:100px;width:auto;height:76px;' +
       'border-radius:999px;z-index:45;align-items:center;justify-content:center;gap:7px;font-size:21px;line-height:1;' +
       'background:rgba(20,26,22,.82);border:2px solid rgba(255,233,184,.55);color:#ffe9b8;cursor:pointer;' +
-      'box-shadow:0 4px 14px rgba(0,0,0,.4);padding:0 13px 0 0;touch-action:manipulation}' +
-    '#espil-hud2-portal img{width:48px;height:48px;flex:none;display:block;border-radius:50%;object-fit:cover;pointer-events:none}' +
+      'box-shadow:0 4px 14px rgba(0,0,0,.4);padding:0 16px 0 0;touch-action:manipulation}' +
+    '#espil-hud2-portal img{width:76px;height:76px;flex:none;display:block;border-radius:50%;object-fit:cover;pointer-events:none}' +
     /* Han 2026-12-01 item 3: the word "Community" rides small
        beside the community center icon */
     '#espil-hud2-portal .h2-portal-label{font:800 11px/1 "Manrope",sans-serif;letter-spacing:.02em;pointer-events:none}' +
@@ -765,7 +766,9 @@
       'body.in-map #minimap-wrap[data-stage="1"]{top:10px!important;right:10px!important;left:auto!important;' +
         'width:118px!important;height:118px!important;border-radius:12px!important;transform:none}' +
       /* comm-center toggle: left of this minimap (its left
-         edge rests at right:128), centred on it (centre y 69) */
+         edge rests at right:128). D2: at 76 px tall the
+         shipped top (45) is kept and the pill grows downward
+         (45..121), clear of the score box (ends y 40) */
       'body.in-map #espil-hud2-portal{right:142px!important;top:45px!important}' +
       'body.in-map #espil-hud2-timefps{top:132px;right:10px;width:118px}' +
       'body.in-map #espil-hud2-menu{left:50%;transform:translateX(-50%);top:46px;flex-direction:row}' +
@@ -793,8 +796,9 @@
       /* comm-center toggle: the portrait minimap is top-left,
          so the button keeps the right column but drops under
          the score line (ends y 88) and ends above the topbar
-         pills (top 164): 110..158 */
-      'body.in-map #espil-hud2-portal{right:14px!important;top:110px!important}' +
+         pills (top 164 + safe-area). D2: at 76 px tall
+         the button fills the free slot exactly: 88..164 */
+      'body.in-map #espil-hud2-portal{right:14px!important;top:88px!important}' +
       'body.in-map #espil-hud2-coin{left:110px;top:10px;flex-direction:row}' +
       '#espil-hud2-coin .h2-medal{width:20px;height:20px;font-size:9px}' +
       '#espil-hud2-coin .h2-num{font-size:10px}' +

@@ -179,6 +179,30 @@
     if (!r) return '';
     return r.charAt(0).toUpperCase() + r.slice(1);
   }
+
+  /* PER-CITY ACCENT (UI room CENTER-SPEC, hand-picked palette -
+     Han 2026-12-01 item 6, follow-up D1): sampling the six city
+     photos cannot separate the cities (all land on the same
+     teal-blue - measured in the revision bundle), so the UI
+     room fixed this palette by hand. The accent touches ONLY
+     the active tab, the sign (the house glyph in the title),
+     and border emphasis (the head divider, the Main box-head
+     underlines, the Market rail-head underlines). Cream
+     surfaces and the minihompy blue frame stay common to
+     every city. Keyed by the same room key the title and the
+     album read (roomKey()); before the join settles it falls
+     back to the standing minihompy orange, the pre-accent
+     look. */
+  var CITY_ACCENT = {
+    vancouver: '#2F8F6E', auckland: '#2E6FB7', paris: '#C26D9B',
+    tokyo: '#DE4B39', london: '#6C5BB5', newyork: '#E8A013'
+  };
+  function cityAccent() { return CITY_ACCENT[roomKey()] || '#f26d21'; }
+  function applyAccent() {
+    if (!winEl) return;
+    var card = winEl.querySelector('#ep-card');
+    if (card) card.style.setProperty('--ep-accent', cityAccent());
+  }
   function hhmm(ts) {
     var d = new Date(ts || 0);
     var h = d.getHours(), m = d.getMinutes();
@@ -213,28 +237,28 @@
       'width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:18px 22px 14px;color:#33383d;' +
       'font-family:"Malgun Gothic","Apple SD Gothic Neo",Dotum,"Manrope",sans-serif;' +
       'box-shadow:0 14px 40px rgba(23,48,74,.4)}' +
-      '.epw-head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px double #b7c9d8;padding-bottom:8px;margin-bottom:10px}' +
+      '.epw-head{display:flex;align-items:center;justify-content:space-between;border-bottom:3px double var(--ep-accent,#f26d21);padding-bottom:8px;margin-bottom:10px}' +
       '.epw-title{font-size:19px;font-weight:bold;color:#33383d}' +
-      '.epw-title .epw-house{color:#f26d21;margin-right:6px}' +
+      '.epw-title .epw-house{color:var(--ep-accent,#f26d21);margin-right:6px}' +
       '.epw-close{border:1px solid #d35400;background:#f26d21;color:#fff;border-radius:4px;padding:8px 14px;cursor:pointer;font-weight:bold;min-width:48px;min-height:48px;font-size:12px}' +
       '.epw-close:hover{background:#d35400}' +
       /* LEFT ICON RAIL (Han 2026-12-01, item 5 + CENTER-SPEC):
          the tabs are small icons down the LEFT edge, like a
          book's bookmark tabs - icon only, a 48 px+ touch area,
-         the active tab in the theme yellow. Tabs are Main and
+         the active tab in the per-city accent (D1). Tabs are Main and
          Market ONLY: the feed is on hold (no tab) and the cash
          shop is removed (no tab). */
       '.epw-body{display:flex;flex:1;min-height:0}' +
       '.epw-rail{display:flex;flex-direction:column;gap:8px;padding:2px 10px 2px 0;margin-right:12px;border-right:1px dotted #b7c9d8}' +
       '.epw-tab{border:1px solid #b7c9d8;background:#fff;color:#33383d;border-radius:8px;width:52px;min-height:52px;cursor:pointer;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:2px 2px 5px rgba(23,48,74,.18)}' +
-      '.epw-tab.on{background:#ffc61a;border-color:#d35400;box-shadow:3px 3px 8px rgba(23,48,74,.35)}' +
+      '.epw-tab.on{background:var(--ep-accent,#f26d21);border-color:var(--ep-accent,#f26d21);box-shadow:3px 3px 8px rgba(23,48,74,.35)}' +
       '.epw-panes{flex:1;min-width:0;display:flex;flex-direction:column}' +
       '.epw-pane{display:none;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8fb0cc #e8eff5}' +
       '.epw-pane.on{display:block}' +
       '#ep-pane-feed>*{max-width:640px;margin-left:auto;margin-right:auto}' +
       '#ep-pane-market{position:relative;overflow:hidden}' +
       '#ep-market-root{height:100%}' +
-      '.epw-city{font-size:14px;font-weight:bold;color:#d35400;border-bottom:2px solid #f26d21;padding-bottom:4px;margin-bottom:10px}' +
+      '.epw-city{font-size:14px;font-weight:bold;color:var(--ep-accent,#f26d21);border-bottom:2px solid var(--ep-accent,#f26d21);padding-bottom:4px;margin-bottom:10px}' +
       '.epf-post{border:1px solid #b7c9d8;border-radius:6px;background:#fff;margin-bottom:12px;overflow:hidden}' +
       '.epf-meta{font-size:11.5px;color:#6b7683;background:#fdf6ee;border-bottom:1px dotted #b7c9d8;padding:7px 12px}' +
       '.epf-meta b{color:#3b6ea5;font-size:12.5px}' +
@@ -255,7 +279,7 @@
       '.eph-rail{width:208px;flex:none;padding-right:14px;border-right:1px dotted #b7c9d8}' +
       '.eph-main{flex:1;padding-left:16px;min-width:0}' +
       '.eph-box{border:1px solid #b7c9d8;border-radius:6px;padding:9px 10px;margin-bottom:12px;background:#fff}' +
-      '.eph-box h4{font-size:11px;color:#d35400;border-bottom:1px dotted #b7c9d8;padding-bottom:4px;margin-bottom:7px;letter-spacing:.4px}' +
+      '.eph-box h4{font-size:11px;color:#d35400;border-bottom:1px dotted var(--ep-accent,#f26d21);padding-bottom:4px;margin-bottom:7px;letter-spacing:.4px}' +
       '.eph-name{font-size:16px;font-weight:bold;color:#33383d;margin-bottom:4px;word-break:break-word}' +
       '.eph-line{font-size:12px;color:#6b7683;padding:2.5px 0;border-bottom:1px dotted #e3ebf2}' +
       '.eph-line:last-child{border-bottom:none}' +
@@ -279,7 +303,7 @@
       /* market: the miniroom ground carries the tab */
       '.epm-wrap{display:flex;gap:14px;height:100%;background:#fdf6ec;border:1px solid #e8d3ae;border-radius:6px;padding:10px;box-sizing:border-box}' +
       '.epm-rail{width:220px;flex:none;overflow-y:auto;padding:10px 12px;background:#fff;border:1px solid #b7c9d8;border-radius:6px}' +
-      '.epm-rail-h{font-size:11px;font-weight:bold;color:#d35400;letter-spacing:.4px;border-bottom:1px dotted #b7c9d8;padding-bottom:4px;margin:14px 0 7px}' +
+      '.epm-rail-h{font-size:11px;font-weight:bold;color:#d35400;letter-spacing:.4px;border-bottom:1px dotted var(--ep-accent,#f26d21);padding-bottom:4px;margin:14px 0 7px}' +
       '.epm-rail-h:first-child{margin-top:0}' +
       '.epm-cats{display:flex;flex-direction:column;gap:5px}' +
       '.epm-catbtn{border:1px solid #b7c9d8;background:#fff;color:#33383d;border-radius:4px;padding:6px 12px;cursor:pointer;font-weight:bold;font-size:13px;min-height:48px;text-align:left}' +
@@ -429,6 +453,7 @@
     if (!winEl) return;
     var card = winEl.querySelector('#ep-card');
     if (card) card.setAttribute('aria-label', T('ccTitle'));
+    applyAccent();
     var tt = winEl.querySelector('#ep-title');
     if (tt) { var lbl = cityLabel(); tt.textContent = T('ccTitle') + (lbl ? ' \u00b7 ' + lbl : ''); }
     var cl = winEl.querySelector('#espil-portal-close');
@@ -1051,8 +1076,8 @@
        photo set and the city branding (the title and the
        city line above carry the name). The frame keeps the
        minihompy blue: the sampled modal hues of all six city
-       photos coincide, so no honest per-city accent exists
-       to apply - measured in the bundle report. */
+       photos coincide, so the accent rides the UI room's
+       hand-picked palette instead (applyAccent, D1). */
     var alb = winEl.querySelector('#ep-main-album');
     if (alb) {
       var rk = roomKey();
