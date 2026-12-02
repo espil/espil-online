@@ -1418,6 +1418,7 @@
       if(!pb)return 1e9;
       var best=1e9;
       for(var i=0;i<pb.length;i++){
+        if(pb[i].tree)continue;
         var d=espilPolyProbe(pb[i],px,pz).d;
         if(d<best)best=d;
       }
@@ -1498,6 +1499,7 @@
       if(!espilPolyHash)return null;
       var recs=espilCollectRecsNear(px,pz,ESPIL_LABEL_INTERACT_R), best=null, bestD=1e9;
       for(var i=0;i<recs.length;i++){
+        if(recs[i].tree)continue;
         var a=espilLabelAnchor(recs[i]);
         var d=Math.hypot(px-a.x,pz-a.z);
         if(d<bestD){bestD=d;best={rec:recs[i],d:d,ax:a.x,az:a.z};}
@@ -1606,7 +1608,7 @@
       if(on&&!uiOpen&&espilPolyHash&&espilMarkEnsurePool()){
         var recs=espilCollectRecsNear(px,pz,ESPIL_MARK_CULL);
         for(var i=0;i<recs.length;i++){
-          var rec=recs[i];
+          var rec=recs[i]; if(rec.tree)continue;
           espilMarkResolve(rec);
           if(!espilMarkMarked(rec))continue;
           var a=espilLabelAnchor(rec);
@@ -1661,7 +1663,7 @@
         var recs=espilCollectRecsNear(px,pz,ESPIL_LABEL_RADIUS);
         var cands=[];
         for(var i=0;i<recs.length;i++){
-          var rec=recs[i];
+          var rec=recs[i]; if(rec.tree)continue;
           var d=espilPolyProbe(rec,px,pz).d; if(d<0)d=0;
           if(d>ESPIL_LABEL_RADIUS)continue;
           espilLabelResolveName(rec);
@@ -2403,7 +2405,7 @@
            height - same polygon, same h as the drawn extrusion. */
         var pb2=espilPolyBucketAt(x,z);
         if(pb2)for(var qi=0;qi<pb2.length;qi++){
-          var qr=pb2[qi]; if(qr.h<=best)continue;
+          var qr=pb2[qi]; if(qr.tree)continue; if(qr.h<=best)continue;
           if(x<qr.x0-PLAYER_R||x>qr.x1+PLAYER_R||z<qr.z0-PLAYER_R||z>qr.z1+PLAYER_R)continue;
           if(espilPolyProbe(qr,x,z).d<=PLAYER_R)best=qr.h;
         }
@@ -2501,6 +2503,74 @@
       }
       window.__espilPolyCount=cnt;
     }
+
+    /* TREE COLLISION (Han 2026-12-01, directive 2 follow-up): the
+       Map room's per-city tree bake (assets/osm/<city>_trees.json,
+       pair world frame, points [x, z, src] - 0 = mapped OSM tree
+       node, 1 = wood/forest fill, 2 = park fill) registers into the
+       SAME record store the P1 judge reads (espilPolyHash), as
+       octagon records of the bake's own trunk radius (0.35 m) with
+       the retired tree collider's top (2.8 m, buildOsmTrees'
+       addCollider). A record carries tree:1 - the wall sweep
+       (espilPolyResolveAxis), the shared point test
+       (espilPolyPointBlocked) and the QRF baked guard read it;
+       every surface, support, label, mark, glow, resume and
+       facing consumer skips it (a trunk is a wall, never a
+       building and never a floor). Duplicate points (the wood and
+       park fills coincide where polygons overlap) register once,
+       under the lowest src. A point whose collision cell is water
+       never registers - a trunk must not wall off a swim.
+       Registration is staged in slices like the district mesh
+       build so the loader keeps breathing, and publishes its
+       counts on window.__espilTreeState. One district loads per
+       page session and a city switch reloads, so the store only
+       ever holds the current city's trunks. */
+    var espilTreeState=null;
+    function espilTreeInsert(rec){
+      var bx0=Math.floor((rec.x0-2)/ESPIL_POLY_CELL), bx1=Math.floor((rec.x1+2)/ESPIL_POLY_CELL);
+      var bz0=Math.floor((rec.z0-2)/ESPIL_POLY_CELL), bz1=Math.floor((rec.z1+2)/ESPIL_POLY_CELL);
+      for(var bx=bx0;bx<=bx1;bx++)for(var bz=bz0;bz<=bz1;bz++){
+        var k=bx+','+bz, arr=espilPolyHash[k];
+        if(!arr)arr=espilPolyHash[k]=[];
+        arr.push(rec);
+      }
+    }
+    function espilRegisterTrees(){
+      var cfg=espilCityCfg();
+      if(!cfg.trees||espilTreeState)return;
+      var st=espilTreeState={city:espilCityKey(),done:false,registered:0,bySrc:{0:0,1:0,2:0},dup:0,water:0,ms:0};
+      window.__espilTreeState=st;
+      fetch(cfg.trees).then(function(r){return r.json();}).then(function(doc){
+        if(!espilPolyHash||!espilCollision||!espilCollision.cls){st.failed='store-not-ready';return;}
+        var pts=(doc&&doc.points)||[], R=(doc&&typeof doc.trunk_radius_m==='number')?doc.trunk_radius_m:0.35;
+        var seen={}, uniq=[];
+        for(var i=0;i<pts.length;i++){
+          var k=pts[i][0]+','+pts[i][1];
+          if(seen[k]===undefined){ seen[k]=uniq.length; uniq.push([pts[i][0],pts[i][1],pts[i][2]]); }
+          else{ st.dup++; if(pts[i][2]<uniq[seen[k]][2])uniq[seen[k]][2]=pts[i][2]; }
+        }
+        var c=espilCollision, i0=0, t0=performance.now();
+        (function slice(){
+          var end=Math.min(uniq.length,i0+15000);
+          for(var i=i0;i<end;i++){
+            var x=uniq[i][0], z=uniq[i][1], s=uniq[i][2];
+            var cx=Math.floor((x-cfg.ox-c.origin[0])/c.cell), cz=Math.floor((z-cfg.oz-c.origin[1])/c.cell);
+            if(cx>=0&&cz>=0&&cx<c.w&&cz<c.h){
+              var pal=c.palette[c.cls[cz*c.w+cx]]||{};
+              if(pal.swimmable||pal.name==='water'){ st.water++; continue; }
+            }
+            var ring=[];
+            for(var j=0;j<8;j++){ var a=j*Math.PI/4+Math.PI/8; ring.push([x+R*Math.cos(a),z+R*Math.sin(a)]); }
+            espilTreeInsert({ring:ring,h:2.8,x0:x-R,x1:x+R,z0:z-R,z1:z+R,cx:x,cz:z,tree:1,src:s});
+            st.registered++; st.bySrc[s]++;
+          }
+          i0=end;
+          if(i0<uniq.length){ setTimeout(slice,0); return; }
+          st.ms=Math.round(performance.now()-t0); st.done=true;
+          console.log('[Trees] registered '+st.registered+' trunk records ('+st.dup+' duplicates merged, '+st.water+' water points skipped) in '+st.ms+' ms');
+        })();
+      }).catch(function(e){ st.failed=String(e&&e.message||e); console.warn('[Trees] registration failed:',e); });
+    }
     function espilPolyBucketAt(x,z){
       if(!espilPolyHash)return null;
       return espilPolyHash[Math.floor(x/ESPIL_POLY_CELL)+','+Math.floor(z/ESPIL_POLY_CELL)]||null;
@@ -2533,12 +2603,12 @@
        loads per page session; the landing sets window.__espilCityKey
        at entry and a city switch reloads (see startCityEntry). --- */
     var ESPIL_CITIES={
-      vancouver:{district:'assets/osm/vancouver_district_sample.json',collision:'assets/osm/vancouver_collision.json',ox:0,oz:0,core:true,bounds:{x0:-1799,z0:-2028,x1:2027,z1:1956},spawn:{x:3,z:31},landmark:{name:'Canada Place',x:694,z:-560,face:0,radius:800,activities:['photo','eat','swim','boat','fish','arena'],landSummon:{x:746,z:-752},photo:{cx:694,cz:-560,camH:2,lx:694,lz:-649.8,lookH:16}}}, /* bounds = the district extent, added 2026-10-19 for the last-place resume rule (Han PC verdict #9): resume judges the full playable extent, not the smaller downtown boundary polygon. First-summon place (Han 2026-10-18): the Vancouver Art Gallery's Robson Square plaza - gallery record bbox x[-46.9..52.9] z[-57.6..16.8], the point sits 14.2 m south of its south face on its centre axis, inside no footprint */
-      auckland:{district:'assets/osm/auckland_district.json',collision:'assets/osm/auckland_collision.json',ox:10000,oz:0,core:false,spawn:{x:10302.9,z:-1001.9},bounds:{x0:9243,z0:-1595,x1:11024,z1:1080},harbour:{w:3600,d:1750,dx:140,dz:-1865},landmark:{name:'Sky Tower',x:9904,z:-406,face:0.795,radius:800,activities:['photo','eat'],photo:{cx:9904,cz:-406,camH:2,lx:9882.8,lz:-426.8,lookH:110}}},
-      tokyo:{district:'assets/osm/tokyo_district.json',collision:'assets/osm/tokyo_collision.json',ox:5000,oz:0,core:false,spawn:{x:4870,z:0},bounds:{x0:3010,z0:-2032,x1:7034,z1:2011},landmark:{name:'Tokyo Station',x:4870,z:0,face:-1.571,radius:800,activities:['photo','eat'],photo:{cx:4870,cz:0,camH:2,lx:5000,lz:0,lookH:12}}}, /* Tokyo (built 2026-10-18, restored to this tree 2026-10-19 after the production-mirror reset): OSM extract radius 2 km on Tokyo Station (35.68124, 139.76714), 18,002 buildings; spawn = local (-130, 0), the Marunouchi plaza in front of the station, 15.5 m clear of every footprint */
-      newyork:{district:'assets/osm/newyork_district.json',collision:'assets/osm/newyork_collision.json',ox:-5000,oz:0,core:false,spawn:{x:-5000,z:0},bounds:{x0:-6906,z0:-2063,x1:-2972,z1:2058},landmark:{name:'Central Park South',x:-4701,z:-919,face:-1.700,radius:800,activities:['photo','eat'],photo:{cx:-4701,cz:-919,camH:2,lx:-4214,lz:-855,lookH:6}}}, /* New York (2026-10-19): OSM extract radius 2 km on Times Square (40.75800, -73.98554), 9,020 buildings; spawn = local (0, 0), the Times Square pedestrian plaza at the anchor itself, 17.8 m clear of every footprint (offline scan of the shipped district records) */
-      paris:{district:'assets/osm/paris_district.json',collision:'assets/osm/paris_collision.json',ox:-10000,oz:0,core:false,spawn:{x:-10000,z:0},bounds:{x0:-12016,z0:-2049,x1:-7946,z1:2042},landmark:{name:'Eiffel Tower',x:-9492,z:590,face:0,radius:800,activities:['photo','eat'],photo:{cx:-9492,cz:686,camH:2,lx:-9491.7,lz:496.4,lookH:130}}}, /* Paris (2026-10-19): OSM extract radius 2 km on the Trocadero (48.86272, 2.28756), 11,957 buildings; spawn = local (0, 0), the Trocadero parvis at the anchor itself, 42.8 m clear of every footprint (offline scan of the shipped district records); about half of Paris footprints carry no OSM height tag, so many fall back to the default height */
-      london:{district:'assets/osm/london_district.json',collision:'assets/osm/london_collision.json',ox:0,oz:-10000,core:false,spawn:{x:0,z:-10000},bounds:{x0:-1996,z0:-12051,x1:2074,z1:-7957},landmark:{name:'Big Ben',x:180,z:-9185,face:-1.587,radius:800,activities:['photo','eat','boat'],photo:{cx:180,cz:-9185,camH:2,lx:240,lz:-9184,lookH:40}}} /* London (2026-10-19): OSM extract radius 2 km on Trafalgar Square (51.50804, -0.12807), 13,911 buildings; spawn = local (0, 0), the square's centre between the fountains at the anchor itself, 22.5 m clear of every footprint (offline scan of the shipped district records); most London footprints carry no OSM height tag (86% in the default band), so the skyline reads flatter than the real city - height enrichment is future work */
+      vancouver:{district:'assets/osm/vancouver_district_sample.json',collision:'assets/osm/vancouver_collision.json',trees:'assets/osm/vancouver_trees.json',ox:0,oz:0,core:true,bounds:{x0:-1799,z0:-2028,x1:2027,z1:1956},spawn:{x:3,z:31},landmark:{name:'Canada Place',x:694,z:-560,face:0,radius:800,activities:['photo','eat','swim','boat','fish','arena'],landSummon:{x:746,z:-752},photo:{cx:694,cz:-560,camH:2,lx:694,lz:-649.8,lookH:16}}}, /* bounds = the district extent, added 2026-10-19 for the last-place resume rule (Han PC verdict #9): resume judges the full playable extent, not the smaller downtown boundary polygon. First-summon place (Han 2026-10-18): the Vancouver Art Gallery's Robson Square plaza - gallery record bbox x[-46.9..52.9] z[-57.6..16.8], the point sits 14.2 m south of its south face on its centre axis, inside no footprint */
+      auckland:{district:'assets/osm/auckland_district.json',collision:'assets/osm/auckland_collision.json',trees:'assets/osm/auckland_trees.json',ox:10000,oz:0,core:false,spawn:{x:10302.9,z:-1001.9},bounds:{x0:9243,z0:-1595,x1:11024,z1:1080},harbour:{w:3600,d:1750,dx:140,dz:-1865},landmark:{name:'Sky Tower',x:9904,z:-406,face:0.795,radius:800,activities:['photo','eat'],photo:{cx:9904,cz:-406,camH:2,lx:9882.8,lz:-426.8,lookH:110}}},
+      tokyo:{district:'assets/osm/tokyo_district.json',collision:'assets/osm/tokyo_collision.json',trees:'assets/osm/tokyo_trees.json',ox:5000,oz:0,core:false,spawn:{x:4870,z:0},bounds:{x0:3010,z0:-2032,x1:7034,z1:2011},landmark:{name:'Tokyo Station',x:4870,z:0,face:-1.571,radius:800,activities:['photo','eat'],photo:{cx:4870,cz:0,camH:2,lx:5000,lz:0,lookH:12}}}, /* Tokyo (built 2026-10-18, restored to this tree 2026-10-19 after the production-mirror reset): OSM extract radius 2 km on Tokyo Station (35.68124, 139.76714), 18,002 buildings; spawn = local (-130, 0), the Marunouchi plaza in front of the station, 15.5 m clear of every footprint */
+      newyork:{district:'assets/osm/newyork_district.json',collision:'assets/osm/newyork_collision.json',trees:'assets/osm/newyork_trees.json',ox:-5000,oz:0,core:false,spawn:{x:-5000,z:0},bounds:{x0:-6906,z0:-2063,x1:-2972,z1:2058},landmark:{name:'Central Park South',x:-4701,z:-919,face:-1.700,radius:800,activities:['photo','eat'],photo:{cx:-4701,cz:-919,camH:2,lx:-4214,lz:-855,lookH:6}}}, /* New York (2026-10-19): OSM extract radius 2 km on Times Square (40.75800, -73.98554), 9,020 buildings; spawn = local (0, 0), the Times Square pedestrian plaza at the anchor itself, 17.8 m clear of every footprint (offline scan of the shipped district records) */
+      paris:{district:'assets/osm/paris_district.json',collision:'assets/osm/paris_collision.json',trees:'assets/osm/paris_trees.json',ox:-10000,oz:0,core:false,spawn:{x:-10000,z:0},bounds:{x0:-12016,z0:-2049,x1:-7946,z1:2042},landmark:{name:'Eiffel Tower',x:-9492,z:590,face:0,radius:800,activities:['photo','eat'],photo:{cx:-9492,cz:686,camH:2,lx:-9491.7,lz:496.4,lookH:130}}}, /* Paris (2026-10-19): OSM extract radius 2 km on the Trocadero (48.86272, 2.28756), 11,957 buildings; spawn = local (0, 0), the Trocadero parvis at the anchor itself, 42.8 m clear of every footprint (offline scan of the shipped district records); about half of Paris footprints carry no OSM height tag, so many fall back to the default height */
+      london:{district:'assets/osm/london_district.json',collision:'assets/osm/london_collision.json',trees:'assets/osm/london_trees.json',ox:0,oz:-10000,core:false,spawn:{x:0,z:-10000},bounds:{x0:-1996,z0:-12051,x1:2074,z1:-7957},landmark:{name:'Big Ben',x:180,z:-9185,face:-1.587,radius:800,activities:['photo','eat','boat'],photo:{cx:180,cz:-9185,camH:2,lx:240,lz:-9184,lookH:40}}} /* London (2026-10-19): OSM extract radius 2 km on Trafalgar Square (51.50804, -0.12807), 13,911 buildings; spawn = local (0, 0), the square's centre between the fountains at the anchor itself, 22.5 m clear of every footprint (offline scan of the shipped district records); most London footprints carry no OSM height tag (86% in the default band), so the skyline reads flatter than the real city - height enrichment is future work */
     };
     function espilCityKeyFromPath(){
       /* LANDING PACKAGE (Han 2026-11-25, item 3): every playable
@@ -3058,6 +3128,7 @@
         }
         window.__espilStripCount=nStrips;
         espilPolyBuild();
+        espilRegisterTrees();
         espilBuildDistrictMeshes();
         if(!cfg.core)espilBuildCityGround(cfg);
         espilDistrictBuilt=true;
@@ -3319,7 +3390,7 @@
           var pb=espilPolyBucketAt(px,pz); if(!pb)return null;
           var bind=null, bindD=-1e18;
           for(var i=0;i<pb.length;i++){
-            var rec=pb[i]; if(!(rec.h>0))continue;
+            var rec=pb[i]; if(rec.tree||!(rec.h>0))continue;
             var pr=espilPolyProbe(rec,px,pz);
             if(pr.d<=PLAYER_R&&pr.d>bindD){ bindD=pr.d; bind={rec:rec, pr:pr}; }
           }
@@ -6059,7 +6130,7 @@
       if(ESPIL_P1){
         var spb=espilPolyBucketAt(x,z);
         if(spb)for(var spi=0;spi<spb.length;spi++){
-          var srec=spb[spi];
+          var srec=spb[spi]; if(srec.tree)continue;
           if(srec.h<=refY+.55&&srec.h>support){
             if(x>=srec.x0-PLAYER_R&&x<=srec.x1+PLAYER_R&&z>=srec.z0-PLAYER_R&&z<=srec.z1+PLAYER_R&&espilPolyProbe(srec,x,z).d<=PLAYER_R)support=srec.h;
           }
@@ -7512,7 +7583,7 @@
             var recs=espilCollectRecsNear(walkPlayer.pos.x,walkPlayer.pos.z,ESPIL_LABEL_RADIUS);
             var bestD=1e9;
             for(var i=0;i<recs.length;i++){
-              var rec=recs[i];
+              var rec=recs[i]; if(rec.tree)continue;
               espilLabelResolveName(rec);
               if(!rec._espilLblName)continue;
               if(espilVillageActive()){ espilMarkResolve(rec); if(!espilMarkMarked(rec))continue; } /* entrants: the glow follows the marked set; accounts unchanged */
@@ -9060,7 +9131,7 @@
       for(var gx=bcx-1;gx<=bcx+1;gx++)for(var gz=bcz-1;gz<=bcz+1;gz++){
         var arr=espilPolyBucketAt(gx*cell+cell/2, gz*cell+cell/2); if(!arr)continue;
         for(var i=0;i<arr.length;i++){
-          var rec=arr[i]; if(!rec||seen[rec.cx+','+rec.cz])continue; seen[rec.cx+','+rec.cz]=1;
+          var rec=arr[i]; if(!rec||rec.tree||seen[rec.cx+','+rec.cz])continue; seen[rec.cx+','+rec.cz]=1;
           var pr=espilPolyProbe(rec,pose.x,pose.z); if(!pr)continue;
           if(pr.d>6.5||pr.d<-0.5)continue;
           if(pr.d>0.35){
@@ -9118,7 +9189,7 @@
       var nx=Math.sin(entry.a||0), nz=Math.cos(entry.a||0);
       try{
         var arr=espilPolyBucketAt(entry.x,entry.z);
-        if(arr)for(var j=0;j<arr.length;j++){ var pr2=espilPolyProbe(arr[j],entry.x,entry.z); if(pr2&&pr2.d<2.5){ nx=pr2.nx; nz=pr2.nz; break; } }
+        if(arr)for(var j=0;j<arr.length;j++){ if(arr[j].tree)continue; var pr2=espilPolyProbe(arr[j],entry.x,entry.z); if(pr2&&pr2.d<2.5){ nx=pr2.nx; nz=pr2.nz; break; } }
       }catch(_){}
       m.position.set(entry.x+nx*0.22, 2.3, entry.z+nz*0.22);
       m.rotation.y=Math.atan2(nx,nz);
@@ -12427,7 +12498,7 @@
       if(ESPIL_P1){
         var spb=espilPolyBucketAt(p.pos.x,p.pos.z);
         if(spb)for(var spi=0;spi<spb.length;spi++){
-          var srec=spb[spi];
+          var srec=spb[spi]; if(srec.tree)continue;
           if(srec.h<=yBeforeFall+.55&&srec.h>support){
             if(p.pos.x>=srec.x0-PLAYER_R&&p.pos.x<=srec.x1+PLAYER_R&&p.pos.z>=srec.z0-PLAYER_R&&p.pos.z<=srec.z1+PLAYER_R&&espilPolyProbe(srec,p.pos.x,p.pos.z).d<=PLAYER_R){support=srec.h;supportCar=null;}
           }
@@ -12444,7 +12515,7 @@
            state is displaced by the lift. */
         if(support<=.05&&!p._espilClimb&&!p._espilArrive&&!window.__espilInside&&spb){
           for(var sri=0;sri<spb.length;sri++){
-            var rrec=spb[sri];
+            var rrec=spb[sri]; if(rrec.tree)continue;
             if(rrec.h>p.pos.y+.55&&espilPolyProbe(rrec,p.pos.x,p.pos.z).inside){
               /* COLLISION FIX (Han 2026-11-26, directive 7): the
                  rescue resolves to the street, not the roof -
