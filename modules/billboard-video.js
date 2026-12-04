@@ -328,14 +328,13 @@
     var zoom = 20;
     try { var m = window.__espilMapObj && window.__espilMapObj(); if (m && m.getZoom) zoom = m.getZoom(); } catch (e) {}
 
-    var k = 0.0006, cap = 260;
-    try { var gv = window.__espilGlobeView && window.__espilGlobeView.state(); if (gv) { k = gv.k; cap = gv.cap; } } catch (e) {}
     for (var pi = 0; pi < S.faces.length; pi++) {
       var pf = S.faces[pi];
       pf.dist = Math.hypot(pf.mx - px, pf.mz - pz);
       pf.ringDist = nearestRingDist(pf, px, pz);
-      /* rendered height at this face right now, by the shared law */
-      pf.hvNow = Math.max(0, pf.building.h - Math.min(k * pf.ringDist * pf.ringDist, cap));
+      /* rendered height at this face: the record height itself -
+         extrusion is flat since the Globe View removal (2026-12-03) */
+      pf.hvNow = pf.building.h;
     }
     var ranked = S.faces.slice().sort(function (a, b) { return a.dist - b.dist; });
     var playSlots = ESPIL_BILLBOARD_MAX_PLAYING;

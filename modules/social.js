@@ -270,9 +270,7 @@
     var cam = null;
     try { cam = window.__espilMapCameraObj ? window.__espilMapCameraObj() : null; } catch (_) {}
     if (!cam || typeof THREE === 'undefined') return null;
-    var drop = 0;
-    try { drop = window.__espilGlobeView ? window.__espilGlobeView.dropAt(x, z) : 0; } catch (_) {}
-    var v = new THREE.Vector3(x, y - drop, z);
+    var v = new THREE.Vector3(x, y, z);
     v.project(cam);
     if (v.z > 1 || v.z < -1) return null;
     return { sx: (v.x * 0.5 + 0.5) * window.innerWidth, sy: (-v.y * 0.5 + 0.5) * window.innerHeight };

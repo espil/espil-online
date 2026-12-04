@@ -114,9 +114,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
   <link rel="stylesheet" href="assets/leaflet/leaflet.css" />
   <style id="espil-mobile-fit">
     /* Mobile fit (Han 2026-10-29): action buttons are never off screen. */
-    .city-info{display:flex;flex-direction:column;overflow:hidden}
-    .city-info-img{flex:0 1 auto;min-height:0}
-    .city-info-name,.city-info-enter,.city-info-credit{flex:none}
     .modal{display:flex;flex-direction:column;overflow:hidden}
     .modal>*{flex:none}
     .modal #auth-box{flex:0 1 auto;overflow-y:auto;min-height:0}
@@ -127,10 +124,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     #espil-app-body{flex:0 1 auto;overflow-y:auto;min-height:0}
     .locpick-card{max-height:calc(100dvh - 20px)}
     @media (max-height:560px){
-      .city-info{padding:16px 18px 14px}
-      .city-info-img{height:92px;margin-bottom:10px}
-      .city-info-name{font-size:1.18rem;margin-bottom:9px}
-      .city-info-enter{padding:11px}
       .modal{padding:18px 20px 14px}
       .modal h2{font-size:1.02rem}
       .modal-sub{display:none}
@@ -236,8 +229,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     </div>
   </div>
   <main class="earth-frame" id="earth-frame">
-    <canvas id="globe-canvas" role="application" tabindex="0" aria-label="Interactive fixed Earth with selectable city landmarks. Drag to orbit the camera, scroll to zoom, or choose a city for a tilted navigation view."></canvas>
-    <div id="city-pins" aria-hidden="true"></div>
+    <canvas id="globe-canvas" role="application" tabindex="0" aria-label="Espil Online world view. In a city, drag to look around and scroll to zoom."></canvas>
     <header class="topbar">
       <div class="topbar-actions">
         <button class="pill-btn" id="notice-open" type="button" aria-label="Open notices" data-i18n="noticeBtn">Notice</button>
@@ -385,12 +377,10 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <p class="provider-note">Apple and Facebook sign-in are in preparation.</p>
         <button class="auth-back" id="auth-toback" type="button" hidden>Back</button>
       </div>
-      <time class="city-clock" id="city-clock" aria-label="Local time"></time>
       <div class="city-list" id="city-list" aria-label="City selector. Scroll the reel and choose the centered city."></div>
       <div class="city-phase" id="city-phase" aria-hidden="true">
         <h2 class="city-phase-name" id="city-phase-name"></h2>
         <p class="map-hint" id="map-hint"></p>
-        <button class="city-return" id="city-return" type="button" data-i18n="returnEarth">RETURN TO EARTH</button>
       </div>
       <p class="site-credit" style="margin:8px 0 0;text-align:center;font-size:11px;letter-spacing:.04em;color:rgba(235,248,244,.55)">Created by <a href="https://han.espil.online" target="_blank" rel="noopener" style="color:rgba(190,242,228,.85);text-decoration:none">han.espil.online</a></p>
       <p class="site-credit" style="margin:4px 0 0;text-align:center;font-size:11px;letter-spacing:.04em;color:rgba(235,248,244,.55)"><a href="/privacy" style="color:rgba(190,242,228,.85);text-decoration:none">Privacy Policy</a> · <a href="/terms" style="color:rgba(190,242,228,.85);text-decoration:none">Terms of Service</a></p>
@@ -425,28 +415,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       <div class="building-name hidden" id="building-name" aria-live="polite"><span class="loc-dot"></span><span id="building-name-text"></span></div>
       <div class="interact-prompt hidden" id="interact-prompt"><span class="key">SPACE</span><span data-i18n="interact">Interact</span></div>
 
-    <div class="city-info" id="city-info" aria-hidden="true" role="dialog" aria-label="City details">
-      <button class="city-info-back" id="city-info-back" type="button" aria-label="Back to globe">&#8592;</button>
-      <img class="city-info-img" id="city-info-img" alt="">
-      <h2 class="city-info-name" id="city-info-name"></h2>
-      <button class="city-info-enter" id="city-info-enter" type="button" data-i18n="dive">DIVE</button>
-      <p class="city-info-credit" id="city-info-credit" style="display:none"></p>
-    </div>
-    <div class="city-entry" id="city-entry" aria-hidden="true" role="button" tabindex="0" aria-label="Enter the city">
-      <p class="city-entry-name" aria-hidden="true"><span id="city-entry-typed"></span><span class="city-entry-caret" id="city-entry-caret"></span></p>
-      <div class="city-entry-sub" id="city-entry-sub" data-i18n="entryTap">TAP OR PRESS ANY KEY TO ENTER</div>
-      <div id="city-loading" aria-hidden="true">
-        <div class="load-label" data-i18n="loadingCity">LOADING CITY…</div>
-        <div class="load-bar-bg"><div class="load-bar-fill" id="city-load-fill"></div></div>
-        <div class="load-pct" id="city-load-pct">0%</div>
-      </div>
-    </div>
-    <div class="city-comingsoon" id="city-comingsoon" aria-hidden="true" role="dialog" aria-label="Coming soon">
-      <p class="city-comingsoon-kicker" data-i18n="csKicker">TESTING PHASE</p>
-      <h2 data-i18n="csTitle">COMING SOON</h2>
-      <p class="city-comingsoon-city" id="city-comingsoon-city"></p>
-      <button class="city-comingsoon-back" id="city-comingsoon-back" type="button" data-i18n="csBack">&#8592; BACK TO EARTH</button>
-    </div>
     <div id="dna-flash" aria-hidden="true"></div>
     <div class="joystick" id="joystick" aria-hidden="true">
       <div class="joy-knob" id="joy-knob"></div>
@@ -519,7 +487,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         </div>
         <label for="opt-city" data-i18n="citySelect">CITY SELECT</label>
         <select id="opt-city"></select>
-        <p class="set-note">Choosing a city returns you to the globe, on approach to that city. The current city is selected by default.</p>
+        <p class="set-note">Choosing a city reloads this page into that city. The current city is selected by default.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         </div>
         <label style="margin-top:16px;" data-i18n="buttonSettings">BUTTON SETTINGS</label>

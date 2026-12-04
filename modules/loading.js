@@ -1,14 +1,15 @@
 
   /* Loading screen driver (2026-10-14, Han): the han.espil.online water-glass
      sequence, driven by real load progress — document.images + readyState,
-     completed by the Earth-settled signal (espil-earth-ready). Min ~1s on
-     screen, 8s hard cap so it never traps the reader. */
+     completed by the landing-ready signal (espil-landing-ready; the
+     Earth-settled signal it replaces went with the globe, 2026-12-03).
+     Min ~1s on screen, 8s hard cap so it never traps the reader. */
   (function(){
     var loader=document.getElementById('loader'); if(!loader) return;
     document.body.classList.add('loading');
-    var shown=0, real=0, start=Date.now(), finished=false, earthReady=false, tick=null, mapMode=false, suspended=false;
-    window.addEventListener('espil-earth-ready',function(){earthReady=true;});
-    if(window.__espilEarthReady)earthReady=true;
+    var shown=0, real=0, start=Date.now(), finished=false, landingReady=false, tick=null, mapMode=false, suspended=false;
+    window.addEventListener('espil-landing-ready',function(){landingReady=true;});
+    if(window.__espilLandingReady)landingReady=true;
     function render(){
       loader.style.setProperty('--p', shown);
     }
@@ -27,15 +28,15 @@
       for(var i=0;i<imgs.length;i++){ if(imgs[i].complete) done++; }
       var imgPart=imgs.length? (done/imgs.length)*65 : 65;
       var docPart=(document.readyState==='complete')?15:(document.readyState==='interactive'?9:3);
-      var earthPart=earthReady?20:0;
-      real=Math.min(100, imgPart+docPart+earthPart);
+      var landingPart=landingReady?20:0;
+      real=Math.min(100, imgPart+docPart+landingPart);
     }
     function ready(){
       if(mapMode){
         var mp2=(typeof window.__espilMapProgress01==='number')?window.__espilMapProgress01:1;
         return !!window.__espilCitySettledFlag && mp2>=1;
       }
-      return earthReady && document.readyState==='complete';
+      return landingReady && document.readyState==='complete';
     }
     function tickFn(){
       measure();

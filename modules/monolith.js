@@ -50,50 +50,15 @@
       });
       status.textContent='';
     })();
-    var clock=document.getElementById('city-clock');
-    var cityList=document.getElementById('city-list');
     var cityPhasePanel=document.getElementById('city-phase');
     var cityPhaseName=document.getElementById('city-phase-name');
-    var cityReturn=document.getElementById('city-return');
     var frame=document.getElementById('earth-frame');
     var canvas=document.getElementById('globe-canvas');
-    /* IANA timezone per city for the reel clock. */
-    var cityTimezones={
-      'Vancouver':'America/Vancouver','San Francisco':'America/Los_Angeles','Los Angeles':'America/Los_Angeles',
-      'Chicago':'America/Chicago','Mexico City':'America/Mexico_City','New York':'America/New_York','Toronto':'America/Toronto',
-      'Rio de Janeiro':'America/Sao_Paulo','São Paulo':'America/Sao_Paulo','Buenos Aires':'America/Argentina/Buenos_Aires',
-      'London':'Europe/London','Paris':'Europe/Paris','Madrid':'Europe/Madrid','Rome':'Europe/Rome','Berlin':'Europe/Berlin',
-      'Moscow':'Europe/Moscow','Lagos':'Africa/Lagos','Nairobi':'Africa/Nairobi','Cairo':'Africa/Cairo',
-      'Cape Town':'Africa/Johannesburg','Istanbul':'Europe/Istanbul','Dubai':'Asia/Dubai','Mumbai':'Asia/Kolkata',
-      'Delhi':'Asia/Kolkata','Singapore':'Asia/Singapore','Bangkok':'Asia/Bangkok','Shanghai':'Asia/Shanghai',
-      'Hong Kong':'Asia/Hong_Kong','Beijing':'Asia/Shanghai','Seoul':'Asia/Seoul','Tokyo':'Asia/Tokyo','Manila':'Asia/Manila',
-      'Jakarta':'Asia/Jakarta','Sydney':'Australia/Sydney','Melbourne':'Australia/Melbourne','Auckland':'Pacific/Auckland'
-    };
-    function updateClock(){
-      var now=new Date();
-      /* Each city keeps its own timezone; the clock follows the centered city. */
-      var name=(typeof centeredMarker!=='undefined'&&centeredMarker)?centeredMarker.userData.name:null;
-      var tz=name?cityTimezones[name]:null;
-      var text,label='Local time';
-      try{
-        text=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:tz||undefined});
-        if(name&&tz)label=name+' time';
-      }catch(e){
-        text=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-      }
-      clock.dateTime=now.toISOString();
-      clock.textContent=text;
-      clock.setAttribute('aria-label',label+' '+text);
-    }
-    updateClock();
-    window.setInterval(updateClock,1000);
+
     if(!window.THREE||!frame||!canvas){status.textContent='Earth could not be rendered on this device';return;}
 
-    var scene=new THREE.Scene();
-    scene.fog=new THREE.FogExp2(0x010306,.0085);
-    var camera=new THREE.PerspectiveCamera(38,1,.01,100);
-    camera.position.set(0,0,6.6);
     var renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+    var textureFailed=false; /* set by the context-lost handler below; the Earth texture machinery that also wrote it is gone with the globe (2026-12-03) */
     renderer.setClearColor(0x010306,1);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     renderer.outputEncoding=THREE.sRGBEncoding;
@@ -103,198 +68,15 @@
       status.textContent='Earth rendering paused — Edge lost its graphics context; enable hardware acceleration, then refresh';
     },false);
 
-    function seeded(seed){return function(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
-    var random=seeded(8273641);
-    function gaussian(){return Math.sqrt(-2*Math.log(Math.max(.000001,random())))*Math.cos(2*Math.PI*random());}
-
-    /* Equatorial coordinates use Earth's north axis as +Y, so the sky stays fixed while the camera moves. */
-    var starSphere=new THREE.Group();
-    scene.add(starSphere);
-    var starPositions=[],starColors=[],starSizes=[],brightStars=[];
-    function addStar(raHours,decDegrees,radius,magnitude,temp,isCatalogued){
-      var ra=raHours*Math.PI/12,dec=decDegrees*Math.PI/180;
-      var cosD=Math.cos(dec),x=radius*cosD*Math.cos(ra),y=radius*Math.sin(dec),z=radius*cosD*Math.sin(ra);
-      starPositions.push(x,y,z);
-      var cool=Math.max(0,Math.min(1,(temp-3200)/7000));
-      starColors.push(.84+.16*cool,.72+.24*cool,1-.2*cool);
-      var size=Math.max(1.15,5.8-magnitude*1.13);
-      starSizes.push(size);
-      if(isCatalogued)brightStars.push({x:x,y:y,z:z,size:size});
-    }
-    /* Equatorial coordinates, apparent magnitudes and approximate temperatures for the brightest stars. */
-    var brightCatalog=[
-      [6.752,-16.716,-1.46,9940],[6.399,-52.696,-.74,7350],[14.261,19.182,-.05,4290],[18.615,38.784,.03,9600],
-      [5.279,45.998,.08,4970],[5.242,-8.202,.13,12100],[7.655,5.225,.34,6530],[1.628,-57.237,.46,15000],
-      [5.919,7.407,.50,3500],[14.063,-60.373,.61,25000],[12.443,-63.099,.76,28000],[19.846,8.868,.77,7550],
-      [4.599,16.509,.86,3900],[13.420,-11.161,.97,25300],[16.490,-26.432,.96,3660],[7.755,28.026,1.14,4660],
-      [22.961,-29.622,1.16,8590],[20.691,45.280,1.25,8520],[12.795,-59.689,1.25,27000],[10.139,11.967,1.35,12460],
-      [6.977,-28.972,1.50,22800],[7.577,31.888,1.58,8840],[12.519,-57.113,1.63,3620],[17.561,-37.104,1.62,25000],
-      [5.419,6.350,1.64,22000],[5.438,28.607,1.65,13800],[9.220,-69.717,1.67,15100],[5.604,-1.202,1.69,27500],
-      [22.137,-46.961,1.73,13800],[12.900,55.960,1.76,9400],[11.062,61.750,1.79,4660],[3.405,49.861,1.79,6350]
-    ];
-    var i;
-    brightCatalog.forEach(function(star){addStar(star[0],star[1],35+random()*5,star[2],star[3],true);});
-    /* A restrained faint-star bed supplies the unresolved background between catalogued guide stars. */
-    for(i=0;i<1200;i++){
-      addStar(random()*24,Math.asin(random()*2-1)*180/Math.PI,31+random()*14,2.1+Math.pow(random(),.4)*3.8,3400+random()*6500,false);
-    }
-    var milkyAxis=new THREE.Vector3(.33,.77,.54).normalize();
-    var helperA=new THREE.Vector3(0,1,0);
-    if(Math.abs(milkyAxis.dot(helperA))>.9)helperA.set(1,0,0);
-    var bandU=new THREE.Vector3().crossVectors(milkyAxis,helperA).normalize();
-    var bandV=new THREE.Vector3().crossVectors(milkyAxis,bandU).normalize();
-    for(i=0;i<2350;i++){
-      var angle=random()*Math.PI*2;
-      var latitude=gaussian()*.075;
-      var dir=bandU.clone().multiplyScalar(Math.cos(angle)*Math.cos(latitude)).add(bandV.clone().multiplyScalar(Math.sin(angle)*Math.cos(latitude))).add(milkyAxis.clone().multiplyScalar(Math.sin(latitude))).normalize();
-      var radius=33+random()*13;
-      var x=dir.x*radius,y=dir.y*radius,z=dir.z*radius;
-      starPositions.push(x,y,z);
-      var warmth=random();
-      starColors.push(.78+.22*warmth,.82+.15*warmth,1-.1*warmth);
-      starSizes.push(.65+Math.pow(random(),4)*2.4);
-    }
-    var starGeometry=new THREE.BufferGeometry();
-    starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
-    starGeometry.setAttribute('color',new THREE.Float32BufferAttribute(starColors,3));
-    starGeometry.setAttribute('aSize',new THREE.Float32BufferAttribute(starSizes,1));
-    var starMaterial=new THREE.ShaderMaterial({
-      vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-      vertexShader:'attribute float aSize;varying vec3 vColor;void main(){vColor=color;vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_PointSize=aSize*(230.0/-mvPosition.z);gl_Position=projectionMatrix*mvPosition;}',
-      fragmentShader:'varying vec3 vColor;void main(){float d=length(gl_PointCoord-vec2(.5));float core=smoothstep(.5,.02,d);float glow=smoothstep(.5,.12,d)*.55;gl_FragColor=vec4(vColor,core+glow);}'
-    });
-    starSphere.add(new THREE.Points(starGeometry,starMaterial));
-
-    var trailPositions=[];
-    brightStars.slice(0,120).forEach(function(star){
-      var radius=Math.sqrt(star.x*star.x+star.z*star.z),base=Math.atan2(star.z,star.x),span=.034;
-      for(var s=0;s<7;s++){
-        var a1=base-span/2+(span*s/7),a2=base-span/2+(span*(s+1)/7);
-        trailPositions.push(radius*Math.cos(a1),star.y,radius*Math.sin(a1),radius*Math.cos(a2),star.y,radius*Math.sin(a2));
-      }
-    });
-    var trailGeometry=new THREE.BufferGeometry();
-    trailGeometry.setAttribute('position',new THREE.Float32BufferAttribute(trailPositions,3));
-    starSphere.add(new THREE.LineSegments(trailGeometry,new THREE.LineBasicMaterial({color:0xaed5df,transparent:true,opacity:.11,blending:THREE.AdditiveBlending,depthWrite:false})));
-
-    /* The planet is fixed in the equatorial frame; only the camera orbits it. */
+    /* The landing globe's spin group, kept as a static frame:
+       the in-game map sky reads earthSpin.rotation.y and the
+       sun vector is computed in this frame (mapDaylight /
+       updateSunPosition). Since the globe removal (2026-12-03)
+       nothing rotates it - it stays at its boot orientation. */
     var earthSpin=new THREE.Group();
     earthSpin.rotation.y=-.55;
-    scene.add(earthSpin);
-    /*
-      The visible colour comes from the local Blue Marble image. The sphere itself is also carved
-      in the vertex shader from NASA GEBCO land-elevation data (0–6400 m), with restrained vertical
-      exaggeration so mountain systems remain legible at globe scale. Explicit ImageLoader paths
-      avoid Edge/mobile texture-decoder differences; PNG remains the colour-map fallback.
-    */
-    var earthMaterial=new THREE.MeshPhongMaterial({color:0x4b7180,shininess:7,specular:0x173945});
-    var earth=new THREE.Mesh(new THREE.SphereGeometry(2,256,128),earthMaterial);
-    earthSpin.add(earth);
-    var textureReady=false,textureFailed=false,reliefReady=false,reliefFailed=false;
-    function idleStatus(){
-      if(textureFailed)return 'Earth surface could not load — refresh Edge or enable hardware acceleration';
-      if(reliefFailed)return 'Earth terrain could not load — showing the surface without relief';
-      if(!textureReady)return 'Loading Earth surface…';
-      if(!reliefReady)return 'Carving Earth terrain…';
-      return '';
-    }
-    status.textContent=idleStatus();
-    function notifyEarthSettled(){
-      var settled=(textureReady||textureFailed)&&(reliefReady||reliefFailed);
-      if(settled&&!window.__espilEarthReady){
-        window.__espilEarthReady=true;
-        try{window.dispatchEvent(new Event('espil-earth-ready'));}catch(e){}
-      }
-    }
-    function makeDataTexture(image){
-      var texture=new THREE.Texture(image);
-      /* Mipmaps + high anisotropy keep the globe crisp while zooming in (2026-10-06 QA #3). */
-      texture.minFilter=THREE.LinearMipmapLinearFilter;
-      texture.magFilter=THREE.LinearFilter;
-      texture.generateMipmaps=true;
-      texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-      texture.needsUpdate=true;
-      return texture;
-    }
-    function applyEarthImage(image){
-      var texture=makeDataTexture(image);
-      texture.encoding=THREE.sRGBEncoding;
-      earthMaterial.color.setHex(0xffffff);
-      earthMaterial.map=texture;
-      earthMaterial.needsUpdate=true;
-      textureReady=true;
-      textureFailed=false;
-      status.textContent=idleStatus();
-      notifyEarthSettled();
-    }
-    function applyElevationImage(image){
-      /* Bake elevation into the mesh positions: the silhouette and lighting come from real geometry. */
-      var sampleCanvas=document.createElement('canvas');
-      sampleCanvas.width=image.naturalWidth||image.width;
-      sampleCanvas.height=image.naturalHeight||image.height;
-      var sampleContext=sampleCanvas.getContext('2d',{willReadFrequently:true});
-      sampleContext.drawImage(image,0,0);
-      var pixels=sampleContext.getImageData(0,0,sampleCanvas.width,sampleCanvas.height).data;
-      var positions=earth.geometry.attributes.position;
-      var uvs=earth.geometry.attributes.uv;
-      var normal=new THREE.Vector3();
-      for(var vertex=0;vertex<positions.count;vertex++){
-        var u=uvs.getX(vertex),v=uvs.getY(vertex);
-        var px=Math.max(0,Math.min(sampleCanvas.width-1,Math.round(u*(sampleCanvas.width-1))));
-        var py=Math.max(0,Math.min(sampleCanvas.height-1,Math.round((1-v)*(sampleCanvas.height-1))));
-        var elevationValue=pixels[(py*sampleCanvas.width+px)*4]/255;
-        normal.set(positions.getX(vertex),positions.getY(vertex),positions.getZ(vertex)).normalize().multiplyScalar(2+elevationValue*.064);
-        positions.setXYZ(vertex,normal.x,normal.y,normal.z);
-      }
-      positions.needsUpdate=true;
-      earth.geometry.computeVertexNormals();
-      earth.geometry.computeBoundingSphere();
-      /* The same NASA field adds fine slope detail between geometry vertices. */
-      var elevation=makeDataTexture(image);
-      earthMaterial.bumpMap=elevation;
-      earthMaterial.bumpScale=.018;
-      earthMaterial.needsUpdate=true;
-      reliefReady=true;
-      reliefFailed=false;
-      status.textContent=idleStatus();
-      notifyEarthSettled();
-    }
-    function loadEarthImage(url,onFailure){new THREE.ImageLoader().load(url,applyEarthImage,undefined,onFailure);}
-    /* The revision query defeats a stale Edge cache; PNG avoids a failing JPEG decoder/upload path.
-       2026-10-06: 4096x2048 texture (was 2048x1024) for the zoomed-in city views. */
-    loadEarthImage('assets/earth-blue-marble-2026.jpg?rev=edge-20261006-4k',function(){
-      loadEarthImage('assets/earth-blue-marble-fallback.png?rev=edge-20261006-4k',function(){
-        textureFailed=true;
-        status.textContent=idleStatus();
-        notifyEarthSettled();
-      });
-    });
-    new THREE.ImageLoader().load('assets/earth-elevation-nasa.jpg?rev=terrain-20261002-1',applyElevationImage,undefined,function(){
-      reliefFailed=true;
-      status.textContent=idleStatus();
-      notifyEarthSettled();
-    });
-    var atmosphere=new THREE.Mesh(new THREE.SphereGeometry(2.105,96,64),new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false,vertexShader:'varying vec3 vNormal;void main(){vNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec3 vNormal;void main(){float f=pow(0.74-dot(vNormal,vec3(0.0,0.0,1.0)),2.7);gl_FragColor=vec4(0.20,0.69,0.92,0.42)*f;}'}));
-    earthSpin.add(atmosphere);
-    scene.add(new THREE.HemisphereLight(0x7896a3,0x02090c,.3));
-    var sunlight=new THREE.DirectionalLight(0xfff7e8,2.05);
-    scene.add(sunlight);
-    var sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.18,28,28),new THREE.MeshBasicMaterial({color:0xfff4ce,fog:false}));
-    scene.add(sunDisc);
     var worldSunDirection=new THREE.Vector3(1,0,0);
-    /* Phase two uses the same astronomical sun vector to tint the city sky from daylight through twilight to night. */
-    var skyUniforms={
-      sunDirection:{value:worldSunDirection.clone()},
-      upDirection:{value:new THREE.Vector3(0,1,0)},
-      daylight:{value:1}
-    };
-    var citySky=new THREE.Mesh(new THREE.SphereGeometry(27,64,40),new THREE.ShaderMaterial({
-      side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyUniforms,
-      vertexShader:'varying vec3 vWorld;void main(){vec4 world=modelMatrix*vec4(position,1.0);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}',
-      fragmentShader:'uniform vec3 sunDirection;uniform vec3 upDirection;uniform float daylight;varying vec3 vWorld;void main(){vec3 ray=normalize(vWorld-cameraPosition);float h=clamp(dot(ray,normalize(upDirection)),0.0,1.0);vec3 nightH=vec3(.018,.045,.09);vec3 nightT=vec3(.004,.009,.025);vec3 dayH=vec3(.42,.68,.82);vec3 dayT=vec3(.035,.22,.48);vec3 base=mix(mix(nightH,nightT,pow(h,.55)),mix(dayH,dayT,pow(h,.48)),daylight);float sun=max(dot(ray,normalize(sunDirection)),0.0);base+=vec3(1.0,.56,.28)*pow(sun,56.0)*(1.0-daylight*.35);base+=vec3(1.0,.92,.7)*pow(sun,420.0);gl_FragColor=vec4(base,1.0);}'
-    }));
-    citySky.visible=false;
-    scene.add(citySky);
+
     /* Recompute the subsolar point from UTC, including Earth rotation, so the terminator tracks real time. */
     function updateSunPosition(){
       var now=new Date();
@@ -314,413 +96,19 @@
         Math.sin(declination),
         -Math.cos(declination)*Math.sin(subsolarLongitude)
       ).applyQuaternion(earthSpin.quaternion).normalize();
-      sunlight.position.copy(worldSunDirection).multiplyScalar(10);
-      sunDisc.position.copy(worldSunDirection).multiplyScalar(29);
-      skyUniforms.sunDirection.value.copy(worldSunDirection);
-      if(navigationReady){
-        var solarAltitude=worldSunDirection.dot(navigationNormal);
-        skyUniforms.daylight.value=Math.max(0,Math.min(1,(solarAltitude+.13)/.34));
-      }
     }
     updateSunPosition();
     window.setInterval(updateSunPosition,30000);
 
-    /* 36-city reel (restored 2026-10-06): the single-city cut was a regression. */
-    var cityData=[
-      ['Vancouver',49.2827,-123.1207,'sails','Canada Place sails'],['San Francisco',37.7749,-122.4194,'bridge','Golden Gate Bridge'],['Los Angeles',34.0522,-118.2437,'star','Hollywood star'],['Chicago',41.8781,-87.6298,'tower','Willis Tower'],['Mexico City',19.4326,-99.1332,'pyramid','Sun Pyramid'],['New York',40.7128,-74.006,'liberty','Statue of Liberty'],['Toronto',43.6532,-79.3832,'needle','CN Tower'],
-      ['Rio de Janeiro',-22.9068,-43.1729,'christ','Christ the Redeemer'],['São Paulo',-23.5505,-46.6333,'beam','MASP'],['Buenos Aires',-34.6037,-58.3816,'obelisk','Obelisk'],['London',51.5072,-.1276,'clock','Big Ben'],['Paris',48.8566,2.3522,'eiffel','Eiffel Tower'],['Madrid',40.4168,-3.7038,'tree','Bear and strawberry tree'],['Rome',41.9028,12.4964,'colosseum','Colosseum'],['Berlin',52.52,13.405,'gate','Brandenburg Gate'],['Moscow',55.7558,37.6173,'domes','Saint Basil domes'],
-      ['Lagos',6.5244,3.3792,'theatre','National Theatre'],['Nairobi',-1.2921,36.8219,'spire','KICC'],['Cairo',30.0444,31.2357,'pyramid','Great Pyramid'],['Cape Town',-33.9249,18.4241,'mountain','Table Mountain'],['Istanbul',41.0082,28.9784,'mosque','Blue Mosque'],['Dubai',25.2048,55.2708,'burj','Burj Khalifa'],['Mumbai',19.076,72.8777,'gateway','Gateway of India'],['Delhi',28.6139,77.209,'arch','India Gate'],
-      ['Singapore',1.3521,103.8198,'merlion','Merlion'],['Bangkok',13.7563,100.5018,'temple','Wat Arun'],['Shanghai',31.2304,121.4737,'pearl','Oriental Pearl Tower'],['Hong Kong',22.3193,114.1694,'junk','Harbour junk'],['Beijing',39.9042,116.4074,'hall','Temple of Heaven'],['Seoul',37.5665,126.978,'needle','N Seoul Tower'],['Tokyo',35.6762,139.6503,'torii','Torii gate'],['Manila',14.5995,120.9842,'sun','Philippine sun'],['Jakarta',-6.2088,106.8456,'obelisk','National Monument'],['Sydney',-33.8688,151.2093,'sails','Sydney Opera House'],['Melbourne',-37.8136,144.9631,'station','Flinders Street Station'],['Auckland',-36.8509,174.7645,'needle','Sky Tower']
-    ];
-    /* Landing city availability (Han 2026-10-18; production config
-       the same day): only these SIX cities are selectable in the
-       landing reel - Seoul is inactive in this configuration too.
-       Every other city is shown but inactive (grey, not selectable
-       by click, pin, Enter, arrows or by name). Selection behaviour
-       for the active six is unchanged. */
-    var ESPIL_SELECTABLE_CITIES={'Vancouver':true,'Auckland':true,'Tokyo':true,'New York':true,'Paris':true,'London':true};
-    var markers=[],markerGroup=new THREE.Group();
-    earthSpin.add(markerGroup);
+    /* latLon stays: the in-game map sky (mapDaylight) converts
+       the player's world position through it. */
     function latLon(lat,lon,r){var phi=(90-lat)*Math.PI/180,theta=(lon+180)*Math.PI/180;return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(theta),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(theta));}
-    var landmarkMats={
-      stone:new THREE.MeshPhongMaterial({color:0xc7d0cc,specular:0x445a61,shininess:36}),
-      pale:new THREE.MeshPhongMaterial({color:0xe8ddd0,specular:0x80949a,shininess:52}),
-      bronze:new THREE.MeshPhongMaterial({color:0x9e7650,specular:0xd8af73,shininess:70}),
-      steel:new THREE.MeshPhongMaterial({color:0x718c97,specular:0xd9ffff,shininess:92}),
-      glass:new THREE.MeshPhongMaterial({color:0x32808e,emissive:0x082f36,specular:0xc9ffff,shininess:110,transparent:true,opacity:.9}),
-      dark:new THREE.MeshPhongMaterial({color:0x17262b,specular:0x7feadd,shininess:76}),
-      gold:new THREE.MeshPhongMaterial({color:0xd3a83c,emissive:0x2d1900,specular:0xffe7a3,shininess:105}),
-      green:new THREE.MeshPhongMaterial({color:0x537f69,specular:0xa5d0bd,shininess:42}),
-      vermillion:new THREE.MeshPhongMaterial({color:0xb5432f,specular:0xff9a7a,shininess:60}),
-      marble:new THREE.MeshPhongMaterial({color:0xe9e4d8,specular:0xffffff,shininess:48}),
-      rust:new THREE.MeshPhongMaterial({color:0xa8503a,specular:0xd88a63,shininess:55}),
-      white:new THREE.MeshPhongMaterial({color:0xf2efe6,specular:0xffffff,shininess:60}),
-      terracotta:new THREE.MeshPhongMaterial({color:0xb5654a,specular:0xd89a7a,shininess:40}),
-      crimson:new THREE.MeshPhongMaterial({color:0xc0392b,specular:0xff8a70,shininess:55}),
-      deepTeal:new THREE.MeshPhongMaterial({color:0x1f6f6b,specular:0x7fd4d0,shininess:70}),
-      glow:new THREE.MeshBasicMaterial({color:0x8ff4e8,transparent:true,opacity:.82,depthWrite:false})
-    };
-    function landmarkModel(type){
-      var model=new THREE.Group();
-      function add(geometry,material,x,y,z,rx,ry,rz){
-        var mesh=new THREE.Mesh(geometry,material||landmarkMats.stone);
-        mesh.position.set(x||0,y||0,z||0);mesh.rotation.set(rx||0,ry||0,rz||0);model.add(mesh);return mesh;
-      }
-      function box(w,h,d,x,y,z,mat){return add(new THREE.BoxGeometry(w,h,d),mat,x,y,z);}
-      function cylinder(rt,rb,h,x,y,z,mat,segments){return add(new THREE.CylinderGeometry(rt,rb,h,segments||12),mat,x,y,z);}
-      function cone(r,h,x,y,z,mat,segments){return add(new THREE.ConeGeometry(r,h,segments||12),mat,x,y,z);}
-      function sphere(r,x,y,z,mat){return add(new THREE.SphereGeometry(r,12,8),mat,x,y,z);}
-      function rod(ax,ay,az,bx,by,bz,r,mat){
-        var a=new THREE.Vector3(ax,ay,az),b=new THREE.Vector3(bx,by,bz),mid=a.clone().add(b).multiplyScalar(.5),dir=b.clone().sub(a);
-        var mesh=add(new THREE.CylinderGeometry(r,r,dir.length(),7),mat,mid.x,mid.y,mid.z);
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());return mesh;
-      }
-      var base=cylinder(.46,.5,.12,0,.06,0,landmarkMats.dark,24);
-      /* The glowing base ring was removed (2026-10-06 QA #3). */
-      if(type==='pyramid'){
-        /* Stepped pyramid: five tiers in alternating stone tones + gold capstone */
-        var w=.72;
-        for(var pi=0;pi<5;pi++){box(w,.13,w,0,.19+pi*.13,0,pi%2?landmarkMats.marble:landmarkMats.pale);w-=.115;}
-        box(.09,.09,.09,0,.87,0,landmarkMats.gold);
-      }else if(type==='mountain'){
-        /* Table Mountain: flat-topped mesa, terracotta strata + tablecloth cloud */
-        cylinder(.42,.5,.3,0,.27,0,landmarkMats.stone,9);
-        cylinder(.36,.44,.09,0,.44,0,landmarkMats.terracotta,9);
-        cylinder(.34,.36,.08,0,.52,0,landmarkMats.stone,9);
-        add(new THREE.CylinderGeometry(.4,.44,.07,24),new THREE.MeshBasicMaterial({color:0xe6edef,transparent:true,opacity:.88}),0,.56,0);
-      }else if(type==='sails'){
-        /* Shell roofs in a rising row on a stepped podium */
-        box(.84,.09,.44,0,.165,0,landmarkMats.steel);box(.7,.08,.38,0,.25,0,landmarkMats.pale);
-        var sh=[[-.3,.42],[ -.1,.58],[.12,.74],[.32,.58]],si;
-        for(si=0;si<sh.length;si++){
-          var s=cone(.15,sh[si][1],sh[si][0],.29+sh[si][1]/2,0,si%2?landmarkMats.white:landmarkMats.pale,10);
-          s.scale.z=.38;s.rotation.z=-.12;
-        }
-      }else if(type==='bridge'){
-        /* Golden Gate: two art-deco towers, deck, cables + suspenders */
-        var bx;
-        for(bx=-1;bx<=1;bx+=2){
-          box(.07,.82,.1,bx*.27,.62,-.07,landmarkMats.rust);box(.07,.82,.1,bx*.27,.62,.07,landmarkMats.rust);
-          box(.09,.07,.24,bx*.27,.9,0,landmarkMats.rust);box(.09,.07,.24,bx*.27,.62,0,landmarkMats.rust);box(.09,.07,.24,bx*.27,.38,0,landmarkMats.rust);
-        }
-        box(1.02,.06,.24,0,.3,0,landmarkMats.steel);
-        rod(-.52,.52,0,-.27,1.02,0,.02,landmarkMats.pale);rod(-.27,1.02,0,.27,1.02,0,.02,landmarkMats.pale);rod(.27,1.02,0,.52,.52,0,.02,landmarkMats.pale);
-        var su;
-        for(su=-2;su<=2;su++){rod(su*.2,.98,0,su*.2,.33,0,.012,landmarkMats.pale);}
-      }else if(type==='star'){
-        /* Hollywood star: extruded five-point star */
-        var starShape=new THREE.Shape();
-        for(var sti=0;sti<10;sti++){
-          var ang=sti*Math.PI/5-Math.PI/2,rr=sti%2?.13:.3;
-          var px=Math.cos(ang)*rr,py=Math.sin(ang)*rr;
-          if(sti)starShape.lineTo(px,py);else starShape.moveTo(px,py);
-        }
-        starShape.closePath();
-        add(new THREE.ExtrudeGeometry(starShape,{depth:.1,bevelEnabled:false}),landmarkMats.gold,0,.5,-.05);
-        cylinder(.34,.38,.1,0,.16,0,landmarkMats.dark,5);
-      }else if(type==='tower'){
-        /* Willis Tower: bundled tubes of varying heights */
-        box(.3,.92,.3,-.08,.58,0,landmarkMats.glass);box(.24,.74,.24,.14,.49,.02,landmarkMats.deepTeal);
-        box(.2,.58,.2,-.02,.41,-.14,landmarkMats.glass);
-        rod(-.08,1.04,0,-.08,1.3,0,.02,landmarkMats.gold);rod(.14,.86,.02,.14,1.12,.02,.015,landmarkMats.steel);
-      }else if(type==='needle'||type==='spire'){
-        /* CN / N Seoul / Sky Tower: shaft, pod, mast */
-        cylinder(.3,.34,.1,0,.17,0,landmarkMats.dark,16);
-        cylinder(.055,.11,.8,0,.6,0,landmarkMats.steel,12);
-        cylinder(.2,.2,.13,0,.92,0,landmarkMats.pale,16);
-        cylinder(.2,.16,.06,0,1.0,0,landmarkMats.glass,16);
-        cylinder(.035,.05,.34,0,1.2,0,landmarkMats.steel,8);
-        sphere(.035,0,1.39,0,landmarkMats.gold);
-        if(type==='spire')cylinder(.15,.15,.03,0,1.06,0,landmarkMats.dark,12);
-      }else if(type==='burj'){
-        /* Burj Khalifa: tiered stepped spire */
-        var bw=.2,by=.22,bi;
-        for(bi=0;bi<6;bi++){cylinder(bw*.82,bw,.2,0,by,0,bi%2?landmarkMats.glass:landmarkMats.steel,10);by+=.2;bw*=.8;}
-        rod(0,by-.05,0,0,by+.28,0,.018,landmarkMats.gold);
-      }else if(type==='pearl'){
-        /* Oriental Pearl: three spheres on a shaft */
-        cylinder(.3,.34,.1,0,.17,0,landmarkMats.dark,14);
-        cylinder(.05,.08,.9,0,.62,0,landmarkMats.steel,10);
-        sphere(.19,0,.48,0,landmarkMats.glass);sphere(.13,0,.76,0,landmarkMats.glass);sphere(.09,0,.99,0,landmarkMats.glass);
-        rod(0,1.04,0,0,1.26,0,.015,landmarkMats.gold);
-      }else if(type==='obelisk'){
-        /* Tapered shaft on stepped base, gold orb */
-        box(.4,.09,.4,0,.165,0,landmarkMats.pale);box(.3,.09,.3,0,.25,0,landmarkMats.pale);
-        cylinder(.09,.14,.8,0,.7,0,landmarkMats.pale,4);
-        cone(.09,.12,0,1.16,0,landmarkMats.gold,4);
-        sphere(.05,0,1.26,0,landmarkMats.gold);
-      }else if(type==='clock'){
-        /* Big Ben: tower, clock face with hands, spire */
-        box(.3,.1,.3,0,.17,0,landmarkMats.stone);
-        box(.24,.8,.24,0,.57,0,landmarkMats.stone);
-        box(.3,.2,.3,0,1.02,0,landmarkMats.marble);
-        var face=cylinder(.085,.085,.03,0,1.02,.16,landmarkMats.white,20);face.rotation.x=Math.PI/2;
-        box(.012,.07,.012,0,1.03,.18,landmarkMats.dark);var hand=box(.012,.05,.012,.02,1.02,.18,landmarkMats.dark);hand.rotation.z=-1.1;
-        cone(.17,.3,0,1.27,0,landmarkMats.dark,4);
-      }else if(type==='eiffel'){
-        /* Eiffel Tower: four arched legs, two platforms, spire */
-        var ex,ez;
-        for(ex=-1;ex<=1;ex+=2)for(ez=-1;ez<=1;ez+=2)rod(ex*.28,.14,ez*.13,ex*.1,.56,ez*.05,.042,landmarkMats.bronze);
-        box(.42,.06,.3,0,.56,0,landmarkMats.dark);
-        for(ex=-1;ex<=1;ex+=2)for(ez=-1;ez<=1;ez+=2)rod(ex*.1,.56,ez*.05,ex*.03,.94,0,.03,landmarkMats.bronze);
-        box(.2,.05,.17,0,.94,0,landmarkMats.dark);
-        rod(0,.94,0,0,1.22,0,.022,landmarkMats.gold);
-      }else if(type==='liberty'){
-        /* Statue of Liberty: robe, crown spikes, raised torch */
-        cylinder(.2,.27,.28,0,.26,0,landmarkMats.stone,12);
-        cylinder(.12,.19,.5,0,.62,0,landmarkMats.green,10);
-        sphere(.11,0,.95,0,landmarkMats.green);
-        var ci;
-        for(ci=0;ci<7;ci++){var ca=ci*Math.PI*2/7;cone(.025,.12,Math.cos(ca)*.11,1.06,Math.sin(ca)*.11,landmarkMats.green,6);}
-        rod(.1,.78,0,.3,1.12,0,.04,landmarkMats.green);
-        cylinder(.045,.045,.12,.32,1.2,0,landmarkMats.gold,8);
-        cone(.05,.12,.32,1.32,0,landmarkMats.glow,8);
-      }else if(type==='christ'){
-        /* Christ the Redeemer on its peak, arms outstretched */
-        cone(.32,.3,0,.27,0,landmarkMats.stone,8);
-        box(.2,.22,.2,0,.5,0,landmarkMats.stone);
-        cylinder(.11,.19,.52,0,.85,0,landmarkMats.pale,10);
-        sphere(.1,0,1.16,0,landmarkMats.pale);
-        rod(-.36,1.02,0,.36,1.02,0,.055,landmarkMats.pale);
-      }else if(type==='mosque'){
-        /* Blue Mosque: grand dome, half domes, four minarets */
-        box(.62,.28,.46,0,.26,0,landmarkMats.marble);
-        var md=sphere(.27,0,.58,0,landmarkMats.marble);md.scale.y=.78;
-        cone(.04,.16,0,.82,0,landmarkMats.gold,8);
-        var hx,hz;
-        for(hx=-1;hx<=1;hx+=2)for(hz=-1;hz<=1;hz+=2){var hd=sphere(.13,hx*.2,.42,hz*.15,landmarkMats.marble);hd.scale.y=.7;}
-        var mx,mz;
-        for(mx=-1;mx<=1;mx+=2)for(mz=-1;mz<=1;mz+=2){
-          cylinder(.032,.042,.85,mx*.4,.6,mz*.3,landmarkMats.marble,8);
-          cylinder(.05,.05,.04,mx*.4,.82,mz*.3,landmarkMats.marble,8);
-          cone(.05,.14,mx*.4,1.1,mz*.3,landmarkMats.marble,8);
-        }
-      }else if(type==='domes'){
-        /* Saint Basil's: clustered onion domes */
-        box(.58,.3,.44,0,.27,0,landmarkMats.marble);
-        cylinder(.13,.15,.3,0,.55,0,landmarkMats.marble,12);
-        var od=sphere(.17,0,.82,0,landmarkMats.gold);od.scale.y=1.35;cone(.04,.14,0,1.1,0,landmarkMats.gold,8);
-        var dm=[[-.2,-.12,'green'],[.2,-.12,'bronze'],[-.2,.12,'bronze'],[.2,.12,'green']],di;
-        for(di=0;di<dm.length;di++){
-          cylinder(.08,.09,.2,dm[di][0],.5,dm[di][1],landmarkMats.marble,10);
-          var so=sphere(.11,dm[di][0],.68,dm[di][1],landmarkMats[dm[di][2]]);so.scale.y=1.3;
-          cone(.03,.1,dm[di][0],.86,dm[di][1],landmarkMats.gold,8);
-        }
-      }else if(type==='temple'){
-        /* Wat Arun: tall prang with satellite prangs */
-        var tw=.17,ty=.2,ti;
-        for(ti=0;ti<5;ti++){cylinder(tw*.8,tw,.16,0,ty,0,landmarkMats.pale,10);ty+=.16;tw*=.78;}
-        cone(.05,.16,0,ty+.06,0,landmarkMats.gold,8);
-        var sx,sz;
-        for(sx=-1;sx<=1;sx+=2)for(sz=-1;sz<=1;sz+=2){cylinder(.05,.07,.3,sx*.3,.3,sz*.2,landmarkMats.pale,8);cone(.05,.14,sx*.3,.52,sz*.2,landmarkMats.gold,8);}
-      }else if(type==='hall'){
-        /* Temple of Heaven: triple-eaved round hall */
-        cylinder(.42,.46,.09,0,.165,0,landmarkMats.marble,20);
-        cylinder(.36,.4,.08,0,.24,0,landmarkMats.marble,20);
-        var hi;
-        for(hi=0;hi<8;hi++){var ha=hi*Math.PI/4;cylinder(.03,.03,.22,Math.cos(ha)*.28,.4,Math.sin(ha)*.28,landmarkMats.bronze,6);}
-        cone(.4,.17,0,.55,0,landmarkMats.bronze,16);
-        cone(.28,.15,0,.7,0,landmarkMats.bronze,14);
-        cone(.16,.13,0,.83,0,landmarkMats.bronze,12);
-        sphere(.05,0,.93,0,landmarkMats.gold);
-      }else if(type==='colosseum'){
-        /* Elliptical tiers */
-        var c1=cylinder(.46,.48,.17,0,.2,0,landmarkMats.stone,28);c1.scale.z=.78;
-        var c2=cylinder(.4,.43,.17,0,.37,0,landmarkMats.terracotta,28);c2.scale.z=.78;
-        var c3=cylinder(.33,.37,.16,0,.53,0,landmarkMats.stone,28);c3.scale.z=.78;
-        add(new THREE.CylinderGeometry(.3,.3,.2,24),new THREE.MeshBasicMaterial({color:0x071013}),0,.5,0).scale.z=.78;
-      }else if(type==='theatre'){
-        cylinder(.46,.5,.4,0,.32,0,landmarkMats.pale,24);
-        var td=sphere(.3,0,.55,0,landmarkMats.gold);td.scale.y=.62;
-        box(.3,.22,.06,0,.3,.44,landmarkMats.dark);
-      }else if(type==='station'){
-        /* Flinders Street: long facade, central dome, arched entry */
-        box(.88,.36,.34,0,.34,0,landmarkMats.bronze);
-        box(.92,.08,.38,0,.55,0,landmarkMats.marble);
-        sphere(.16,0,.66,0,landmarkMats.gold);
-        box(.2,.26,.06,0,.28,.17,landmarkMats.dark);
-        var wf=cylinder(.06,.06,.02,-.28,.42,.18,landmarkMats.white,12);wf.rotation.x=Math.PI/2;
-      }else if(type==='gate'){
-        /* Brandenburg Gate: six columns, entablature, quadriga */
-        var gi;
-        for(gi=0;gi<6;gi++)cylinder(.05,.06,.58,-.29+gi*.116,.46,0,landmarkMats.stone,10);
-        box(.78,.11,.3,0,.8,0,landmarkMats.stone);
-        box(.5,.13,.24,0,.92,0,landmarkMats.bronze);
-        box(.14,.07,.1,0,1.02,0,landmarkMats.bronze);
-        box(.1,.09,.16,.12,1.06,0,landmarkMats.gold);
-      }else if(type==='gateway'){
-        /* Gateway of India: grand arch, corner turrets, central dome */
-        box(.7,.52,.3,0,.42,0,landmarkMats.pale);
-        box(.24,.38,.32,0,.36,0,new THREE.MeshBasicMaterial({color:0x061014}));
-        box(.76,.1,.34,0,.72,0,landmarkMats.bronze);
-        var gx,gz;
-        for(gx=-1;gx<=1;gx+=2)for(gz=-1;gz<=1;gz+=2){
-          cylinder(.06,.07,.22,gx*.3,.86,gz*.1,landmarkMats.pale,8);
-          sphere(.06,gx*.3,1.0,gz*.1,landmarkMats.bronze);
-        }
-        sphere(.13,0,.82,0,landmarkMats.bronze);
-      }else if(type==='arch'){
-        /* India Gate: piers, arch band, attic dome */
-        box(.15,.58,.3,-.2,.45,0,landmarkMats.pale);box(.15,.58,.3,.2,.45,0,landmarkMats.pale);
-        box(.62,.15,.34,0,.8,0,landmarkMats.pale);
-        box(.26,.4,.32,0,.5,0,new THREE.MeshBasicMaterial({color:0x061014}));
-        box(.4,.11,.3,0,.93,0,landmarkMats.bronze);
-        sphere(.09,0,1.03,0,landmarkMats.bronze);
-      }else if(type==='beam'){
-        /* MASP: concrete beam on four red pillars, glass hall beneath */
-        var px2,pz2;
-        for(px2=-1;px2<=1;px2+=2)for(pz2=-1;pz2<=1;pz2+=2)box(.08,.68,.08,px2*.3,.5,pz2*.12,landmarkMats.vermillion);
-        box(.76,.17,.36,0,.92,0,landmarkMats.pale);
-        box(.42,.3,.22,0,.55,0,landmarkMats.glass);
-      }else if(type==='junk'){
-        /* Harbour junk: hull, raised prow, masted sails */
-        var hull=box(.72,.15,.26,0,.22,0,landmarkMats.bronze);
-        var prow=box(.14,.24,.24,.4,.3,0,landmarkMats.bronze);prow.rotation.z=-.5;
-        cylinder(.035,.035,.8,-.12,.62,0,landmarkMats.bronze,8);
-        cylinder(.035,.035,.66,.22,.55,0,landmarkMats.bronze,8);
-        var js1=box(.34,.4,.02,-.12,.72,0,landmarkMats.terracotta);js1.rotation.y=.15;
-        var js2=box(.28,.32,.02,.22,.62,0,landmarkMats.terracotta);js2.rotation.y=.15;
-      }else if(type==='torii'){
-        box(.1,.88,.12,-.3,.57,0,landmarkMats.vermillion);box(.1,.88,.12,.3,.57,0,landmarkMats.vermillion);
-        box(.84,.1,.16,0,.91,0,landmarkMats.vermillion);box(1,.08,.14,0,1.05,0,landmarkMats.vermillion);
-        box(.12,.14,.14,0,.8,0,landmarkMats.dark);
-      }else if(type==='tree'){
-        /* Strawberry tree + bronze bear */
-        cylinder(.07,.11,.5,0,.37,0,landmarkMats.bronze,10);
-        sphere(.36,0,.78,0,landmarkMats.green);sphere(.19,-.24,.66,.05,landmarkMats.green);sphere(.19,.26,.68,-.04,landmarkMats.green);
-        sphere(.11,.3,.28,0,landmarkMats.bronze);sphere(.075,.3,.44,0,landmarkMats.bronze);
-        sphere(.032,.3,.44,.07,landmarkMats.dark);
-        sphere(.028,.26,.5,0,landmarkMats.bronze);sphere(.028,.34,.5,0,landmarkMats.bronze);
-      }else if(type==='sun'){
-        /* Philippine sun: faceted rays */
-        sphere(.3,0,.54,0,landmarkMats.gold);
-        for(var sr=0;sr<8;sr++){var sa=sr*Math.PI/4;cone(.05,.22,Math.cos(sa)*.44,.54+Math.sin(sa)*.44,0,landmarkMats.gold,6);}
-      }else if(type==='merlion'){
-        cylinder(.17,.27,.5,0,.39,0,landmarkMats.pale,12);
-        sphere(.23,0,.78,0,landmarkMats.pale);
-        cone(.15,.32,.2,.8,0,landmarkMats.pale,8);
-        var spout=cylinder(.028,.028,.45,.38,.78,0,landmarkMats.glow,6);spout.rotation.z=Math.PI/2;
-      }else {
-        box(.5,.64,.38,0,.47,0,landmarkMats.glass);cone(.34,.35,0,.95,0,landmarkMats.gold,8);
-      }
-      return model;
-    }
-    /* Free-to-use landmark GLB models (Poly Pizza, CC0/CC-BY — see assets/landmarks/CREDITS.json).
-       Loaded on demand when a city is selected so the intro stays fast; the procedural
-       miniature shows until the real model arrives, then stays cached on the marker. */
-    var LANDMARK_GLB={
-      arch:'assets/landmarks/arch.glb',bridge:'assets/landmarks/bridge.glb',
-      christ:'assets/landmarks/christ.glb',clock:'assets/landmarks/clock.glb',
-      colosseum:'assets/landmarks/colosseum.glb',eiffel:'assets/landmarks/eiffel.glb',
-      junk:'assets/landmarks/junk.glb',liberty:'assets/landmarks/liberty.glb',
-      needle:'assets/landmarks/needle.glb',obelisk:'assets/landmarks/obelisk.glb',
-      pearl:'assets/landmarks/pearl.glb',pyramid:'assets/landmarks/pyramid.glb',
-      star:'assets/landmarks/star.glb',sun:'assets/landmarks/sun.glb',
-      theatre:'assets/landmarks/theatre.glb',torii:'assets/landmarks/torii.glb'
-    };
-    /* One landmark type, two different real buildings: Cairo gets the Giza pyramid. */
-    var LANDMARK_GLB_CITY={Cairo:'assets/landmarks/pyramid_giza.glb'};
-    var LANDMARK_GLB_CREDIT={
-      'assets/landmarks/arch.glb':'"Archway" by Poly by Google · CC-BY 3.0',
-      'assets/landmarks/bridge.glb':'"Golden Gate Bridge" by Steren Giannini · CC-BY 3.0',
-      'assets/landmarks/christ.glb':'"Rio de Janeiro" by Alan Zimmerman · CC-BY 3.0',
-      'assets/landmarks/clock.glb':'"BigBen" by Daqian Dong · CC-BY 3.0',
-      'assets/landmarks/colosseum.glb':'"Colosseum" by CreativeTrio · CC0 1.0',
-      'assets/landmarks/eiffel.glb':'"Eiffel Tower" by Scott Marshall · CC-BY 3.0',
-      'assets/landmarks/junk.glb':'"Small Ship" by Quaternius · CC0 1.0',
-      'assets/landmarks/liberty.glb':'"Lady Liberty" by Anna M · CC-BY 3.0',
-      'assets/landmarks/needle.glb':'"Radio Tower" by Poly by Google · CC-BY 3.0',
-      'assets/landmarks/obelisk.glb':'"Fence Pillar" · CC0 1.0',
-      'assets/landmarks/pearl.glb':'"Oriental Pearl Tower" by sugamo · CC-BY 3.0',
-      'assets/landmarks/pyramid.glb':'"Mayan Temple" by Steve Atkins · CC-BY 3.0',
-      'assets/landmarks/pyramid_giza.glb':'"Pyramid" by Poly by Google · CC-BY 3.0',
-      'assets/landmarks/star.glb':'"Star" by Poly by Google · CC-BY 3.0',
-      'assets/landmarks/sun.glb':'"Sun" by Poly by Google · CC-BY 3.0',
-      'assets/landmarks/theatre.glb':'"Greek Temple" by Alexandre Thomas · CC-BY 3.0',
-      'assets/landmarks/torii.glb':'"Torii Gate" by Hattie Stroud · CC-BY 3.0'
-    };
-    var gltfLoader=null,glbCache={},glbPending={};
-    function landmarkGLBURL(cityName,type){return LANDMARK_GLB_CITY[cityName]||LANDMARK_GLB[type]||null;}
-    function fitLandmarkGLB(scene){
-      var box=new THREE.Box3().setFromObject(scene),size=new THREE.Vector3(),center=new THREE.Vector3();
-      box.getSize(size);box.getCenter(center);
-      var holder=new THREE.Group();
-      scene.position.set(-center.x,-box.min.y,-center.z);
-      holder.add(scene);
-      holder.scale.setScalar(1/Math.max(size.x,size.y,size.z));
-      return holder;
-    }
-    /* The diorama street view is retired; the walkable map builds its own landmark. Kept as no-ops for old call sites. */
-    function swapStageLandmark(fitted){}
-    function refreshStageLandmark(){}
-    function updateModelCredit(marker){
-      var el=document.getElementById('city-info-credit');
-      if(!el)return;
-      var url=marker.userData.glbURL;
-      if(url&&marker.userData.glbApplied&&LANDMARK_GLB_CREDIT[url]){
-        el.textContent='3D landmark model · '+LANDMARK_GLB_CREDIT[url]+' · via poly.pizza';
-        el.style.display='block';
-      }else{el.style.display='none';}
-    }
-    function ensureLandmarkGLB(marker){
-      var url=landmarkGLBURL(marker.userData.name,marker.userData.type);
-      marker.userData.glbURL=url;
-      if(!url||typeof THREE.GLTFLoader==='undefined')return;
-      if(marker.userData.glbApplied)return;
-      var apply=function(fitted){
-        if(marker.userData.glbApplied)return;
-        marker.userData.glbApplied=true;
-        /* The globe marker is an HTML pin now (2026-10-06, per Han): the real
-           model is only cached for the street-view stage. */
-        if(selected===marker)updateModelCredit(marker);
-        /* If the street view is already showing this city, swap its landmark too. */
-        if(cityPhaseActive&&selected===marker)swapStageLandmark(fitted);
-      };
-      if(glbCache[url]){apply(glbCache[url]);return;}
-      if(glbPending[url]){glbPending[url].push(apply);return;}
-      glbPending[url]=[apply];
-      var loadFailed=function(reason){
-        delete glbPending[url];
-        try{ if(window.__espilToast)window.__espilToast('3D landmark failed to load ('+reason+')'); }catch(e){}
-        try{
-          if(selected&&selected.userData.glbURL===url){
-            var el=document.getElementById('city-info-credit');
-            if(el){ el.textContent='3D landmark model unavailable ('+reason+') · showing miniature'; el.style.display='block'; }
-          }
-        }catch(e){}
-      };
-      try{
-        if(!gltfLoader)gltfLoader=new THREE.GLTFLoader();
-        gltfLoader.load(url,function(gltf){
-          var fitted;
-          try{ fitted=fitLandmarkGLB(gltf.scene); }
-          catch(e){ loadFailed('fit: '+e.message); return; }
-          glbCache[url]=fitted;
-          (glbPending[url]||[]).forEach(function(cb){ try{cb(fitted);}catch(e){ loadFailed('apply: '+e.message); } });
-          delete glbPending[url];
-        },undefined,function(err){ loadFailed((err&&(err.message||err.type))||'network'); });
-      }catch(e){ loadFailed(e.message); }
-    }
-    var cityPhaseActive=false,cityApproachStarted=0;
-    var approachSlow=false,infoShown=false;
-    /* Staged zoom timers (2026-10-06 QA #3): cleared whenever the selection changes. */
-    var zoomStageGen=0; /* smooth-zoom generation: bumping it cancels any running zoom tween */
-    function clearZoomStages(){zoomStageGen++;}
-    /* Smooth zoom tween (2026-10-06, per Han): ease targetDistance continuously
-       instead of jumping between staged distances ("따닥" stutter). */
-    function smoothZoomTo(toDist,durMs,labels){
-      var gen=++zoomStageGen;
-      var fromDist=orbitDistance,startT=performance.now();
-      var tick=function(){
-        if(gen!==zoomStageGen)return;
-        var t=Math.min(1,(performance.now()-startT)/durMs);
-        var e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2; /* easeInOutQuad */
-        targetDistance=fromDist+(toDist-fromDist)*e;
-        if(labels)status.textContent=labels[Math.min(labels.length-1,Math.floor(t*labels.length))];
-        if(t<1)requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }
+    var cityPhaseActive=false;
+    /* The selected city record. The globe's marker used to own
+       this; since the globe removal (2026-12-03) the game-page
+       boot seam sets it to a plain {userData:{name}} record -
+       every keep-side reader reads only selected.userData.name. */
+    var selected=null;
     /* ENTER CITY now drops into the walkable 3D downtown map (built on demand). */
     function activateCityPhase(){
       if(!selected||cityPhaseActive)return;
@@ -1261,7 +649,7 @@
         if(note)note.hidden=true;
         if(panel)panel.setAttribute('aria-hidden','true');
         gateActive=false;
-        if(selected)showCityInfo(selected);
+        openLoginGate(isProdHost()); /* GLOBE REMOVAL (2026-12-03): Back used to return to the city info panel; the panel is gone, so Back re-opens the login gate - the surface before this one in the chain. */
       });
     }());
     /* ================================================================
@@ -1703,8 +1091,7 @@
       if(!espilLabelV)espilLabelV=new THREE.Vector3();
       for(var i=0;i<espilLabelEntries.length;i++){
         var e=espilLabelEntries[i];
-        var drop=(typeof espilGlobeDrop==='function')?espilGlobeDrop(e.ax,e.az):0;
-        espilLabelV.set(e.ax,ESPIL_LABEL_HEAD_H-drop,e.az).project(mapCamera);
+        espilLabelV.set(e.ax,ESPIL_LABEL_HEAD_H,e.az).project(mapCamera);
         if(espilLabelV.z>1||espilLabelV.z<-1||Math.abs(espilLabelV.x)>1.05||Math.abs(espilLabelV.y)>1.05){e.el.style.display='none';continue;}
         e.el.style.left=((espilLabelV.x*.5+.5)*window.innerWidth)+'px';
         e.el.style.top=((-espilLabelV.y*.5+.5)*window.innerHeight)+'px';
@@ -1765,69 +1152,9 @@
     var chunkMap={}; /* "cx,cz" -> {group, colliders, buildings} */
     var chunkColliders={}; /* "cx,cz" -> collider array (spatial hash) */
     var walkAudioCtx=null;
-    /* Tiny-planet curvature (x=50, y=55 — the EverPlanet look): a visual-only vertex-shader
-       drop applied to static map geometry, evaluated relative to the player every frame.
-       The ground stays flat under the player and curves down toward the horizon.
-       Physics, collision and the character stay on the flat plane. */
-    /* EverPlanet-style Globe View (Han 2026-10-27, espil.online room):
-       the world stays flat for data, physics and collision; the GAME
-       VIEW bends at render time only, per the NDC2011 EverPlanet deck
-       Han designated - quadratic drop from the pole (the player):
-       drop = min(k * d^2, cap), evaluated PER VERTEX in the vertex
-       shader from the vertex's own world position, so a wide building
-       follows the curve across its whole footprint instead of being
-       sampled at its centre (the buried-building fault Han flagged
-       on the Zealandia v4.2 build). Avatar models are exempt from
-       the shader and are CPU-anchored to the bent ground instead
-       (see the remote-avatar tick), so body, nameplate and bubble
-       sink together. Sky (ShaderMaterial), sprites, points and
-       lines are never patched. k is tunable live through
-       window.__espilGlobeView.setK (rigs and Han's look verdict). */
-    var ESPIL_GLOBE_K=0.0006, ESPIL_GLOBE_CAP=260;
-    var espilGlobeU={pole:{value:new THREE.Vector3(0,0,0)},k:{value:ESPIL_GLOBE_K},cap:{value:ESPIL_GLOBE_CAP}};
-    var espilGlobePatched=new WeakSet(), espilGlobePatchedCount=0;
-    function espilGlobeDrop(x,z){
-      var dx=x-espilGlobeU.pole.value.x, dz=z-espilGlobeU.pole.value.z;
-      return Math.min(espilGlobeU.k.value*(dx*dx+dz*dz), espilGlobeU.cap.value);
-    }
-    function espilGlobePatchMat(m){
-      if(!m||espilGlobePatched.has(m))return;
-      if(m.isShaderMaterial||m.isSpriteMaterial||m.isPointsMaterial||m.isLineBasicMaterial||m.isShadowMaterial)return;
-      if(m.userData&&m.userData.espilAvatarMat)return;
-      espilGlobePatched.add(m); espilGlobePatchedCount++;
-      var prev=m.onBeforeCompile;
-      m.onBeforeCompile=function(shader){
-        if(prev)prev.call(this,shader);
-        shader.uniforms.uGlobePole=espilGlobeU.pole;
-        shader.uniforms.uGlobeK=espilGlobeU.k;
-        shader.uniforms.uGlobeCap=espilGlobeU.cap;
-        shader.vertexShader=('uniform vec3 uGlobePole;\nuniform float uGlobeK;\nuniform float uGlobeCap;\n')+shader.vertexShader.replace('#include <project_vertex>',
-          ['vec4 espilWp = vec4( transformed, 1.0 );',
-           '#ifdef USE_INSTANCING',
-           'espilWp = instanceMatrix * espilWp;',
-           '#endif',
-           'espilWp = modelMatrix * espilWp;',
-           'vec2 espilGd = espilWp.xz - uGlobePole.xz;',
-           'espilWp.y -= min( uGlobeK * dot( espilGd, espilGd ), uGlobeCap );',
-           'vec4 mvPosition = viewMatrix * espilWp;',
-           'gl_Position = projectionMatrix * mvPosition;'].join('\n'));
-      };
-      m.needsUpdate=true;
-    }
-    function espilGlobeSweep(){
-      if(typeof mapScene==='undefined'||!mapScene)return;
-      mapScene.traverse(function(o){
-        if(!o||!o.material)return;
-        if(Array.isArray(o.material))o.material.forEach(espilGlobePatchMat);
-        else espilGlobePatchMat(o.material);
-      });
-    }
-    setInterval(function(){ if(typeof mapBuilt!=='undefined'&&mapBuilt)espilGlobeSweep(); },800);
-    window.__espilGlobeView={
-      setK:function(k){ if(typeof k==='number'&&k>=0&&k<=0.01)espilGlobeU.k.value=k; return espilGlobeU.k.value; },
-      dropAt:function(x,z){ return espilGlobeDrop(x,z); },
-      state:function(){ return {k:espilGlobeU.k.value,cap:espilGlobeU.cap.value,pole:{x:espilGlobeU.pole.value.x,z:espilGlobeU.pole.value.z},patched:espilGlobePatchedCount}; }
-    };
+    /* Globe View curvature REMOVED (Han 2026-12-03, Set B): the
+       world renders flat - building extrusion is hv = h and no
+       render-time drop is applied anywhere. */
     /* Wall-occlusion CUTOUT (Han 2026-11-03): when a building wall
        between the camera and the LOCAL player hides the character,
        the wall's fragments inside a screen-space circle LARGER than
@@ -3962,53 +3289,15 @@
       espilP1PaintApply();
       return {type:'FeatureCollection',features:feats};
     }
-    /* Curve 1400 on the extrusion (Han 2026-10-19; nearest-point law
-       2026-10-19 PC verdict #5): each building's PAINT height (hv) is
-       its record height minus the curve drop at the footprint point
-       NEAREST the live anchor (the player) - a player standing inside
-       the footprint measures the drop at their own position (zero),
-       so hv == h exactly wherever the player can stand on or touch
-       the building, and distant buildings fall away by their nearest
-       edge. The first pass measured the drop at the ring centroid:
-       any footprint reaching ~15 m or more from its centroid then
-       rendered lower than its collision (k x d^2: 74% of Vancouver
-       records by 0.3 m or more at the far corner, dozens per city
-       vanishing entirely while their roofs still collided at h).
-       The record height (h) is never touched - qRF wall judgment,
-       the record sweep, rooftops and standing all keep reading it,
-       so with the paint law fixed visible == collision holds. */
+    /* Building extrusion is FLAT (Globe View curvature removed,
+       Han 2026-12-03, Set B): the paint height hv is the record
+       height h itself - exactly the 2026-10-20 flat cleanup's
+       form. The record height is never touched - qRF wall
+       judgment, the record sweep, rooftops and standing all
+       keep reading it, so visible == collision holds. */
     var espilPaintMeta=null, espilPaintMetaCache=null;
     var espilPaintAnchor=new THREE.Vector2(0,0); /* player anchor for the paint pass; the walker tick keeps it current */
-    /* Nearest-point Globe drop for one footprint ring (flat
-       [x,z,...] world coords): 0 when the anchor is inside the
-       ring, else espilGlobeDrop at the nearest ring-segment
-       point - the nearest-point law of the design comment above,
-       evaluated with the ONE shared Globe View law (Han
-       2026-10-27: k = 0.0006, cap 260) so the extrusions sink in
-       exact agreement with everything the THREE-material sweep
-       bends (Han 2026-10-15: one shared displacement keeps
-       tiles, buildings and characters aligned). */
-    function espilGlobeNearestDrop(ring,px,pz){
-      if(!ring||ring.length<4)return 0;
-      var n=ring.length/2, inside=false, bd=Infinity, bnx=px, bnz=pz;
-      for(var j=0;j<n;j++){
-        var ax=ring[2*j], az=ring[2*j+1];
-        var bx2=ring[2*((j+1)%n)], bz2=ring[2*((j+1)%n)+1];
-        if((az>pz)!==(bz2>pz)){
-          var xi=ax+(pz-az)*(bx2-ax)/(bz2-az);
-          if(px<xi)inside=!inside;
-        }
-        var ex=bx2-ax, ez=bz2-az;
-        var L2=ex*ex+ez*ez;
-        var t=L2>0?((px-ax)*ex+(pz-az)*ez)/L2:0;
-        if(t<0)t=0; else if(t>1)t=1;
-        var qx=ax+ex*t, qz=az+ez*t;
-        var dx=px-qx, dz=pz-qz, d2=dx*dx+dz*dz;
-        if(d2<bd){ bd=d2; bnx=qx; bnz=qz; }
-      }
-      if(inside)return 0;
-      return espilGlobeDrop(bnx,bnz);
-    }
+
     function espilPaintMetaFor(){
       var cache=espilP1BldCache; if(!cache)return null;
       if(espilPaintMetaCache===cache&&espilPaintMeta)return espilPaintMeta;
@@ -4037,7 +3326,7 @@
         if(bx*bx+bz*bz>820*820&&!m.lod)continue;
         scanned++;
         var h=prop.h;
-        var hv=h-espilGlobeNearestDrop(rings[i],px,pz); if(hv<0)hv=0; /* Globe View on the extrusion (restored 2026-11-17): the 2026-10-19 nearest-point law of the design comment above - removed by the 2026-10-20 flat cleanup before it ever shipped, and missed by the 2026-10-27 restoration, which only re-added the THREE-material sweep. Replaces the flat hv=h of the cleanup; the zoom LOD below may still flatten hv entirely. */
+        var hv=h;
         /* Zoom LOD (perf, Han 2026-10-20): at overview zooms,
            small distant buildings flatten to their footprint -
            at the widest view roughly half the prisms Mapbox
@@ -6733,7 +6022,6 @@
       if(walkPlayer)updateChunks(walkPlayer.pos.x,walkPlayer.pos.z);
       cityPhaseActive=true;
       espilEntryStart(); /* ESPIL TILES BRIDGE (self-city port, 2026-10-16): entries arrive by sky descent; since Han 2026-10-21 ALL entries dive, in-bounds resumes included */
-      targetDistance=1.34; /* continue the entry dive (2026-10-06 QA #3) */
       /* Han 2026-10-14: city name shows ONCE, big and front-center, on entry.
          PLACE SPACE (2026-11-16): not in a place-space child window -
          the visit is to one building, not a city arrival. */
@@ -6745,7 +6033,6 @@
         ci.classList.remove('show');void ci.offsetWidth;ci.classList.add('show');
         setTimeout(function(){ci.classList.remove('show');},2700);
       }
-      citySky.visible=false;
       cityPhaseName.textContent=selected?selected.userData.name:espilCityDisplayName();
       var hint=document.getElementById('map-hint');
       var coarse=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
@@ -6756,8 +6043,6 @@
       document.getElementById('city-status').classList.add('is-city');
       setCityStatusGateHidden(false); /* entry gates done: is-city + in-map CSS take over */
       document.body.classList.add('in-map');
-      /* Landing/game separation (2026-10-07): hide city markers in 3D scene when in-game. */
-      if(typeof markerGroup!=='undefined')markerGroup.visible=false;
       initSkillHud();
       status.textContent=(selected?selected.userData.name:espilCityDisplayName())+' \u2014 walk around';
       startDnaImprint(); /* the Cauldron sticks its DNA on the city: it evolves */
@@ -6804,8 +6089,6 @@
       cityPhaseActive=false;
       gateActive=false;
       document.body.classList.remove('in-map');
-      /* Landing/game separation (2026-10-07): restore city markers when leaving game. */
-      if(typeof markerGroup!=='undefined')markerGroup.visible=true;
       hideSkillHud();
       document.getElementById('city-status').classList.remove('is-city');
       cityPhasePanel.setAttribute('aria-hidden','true');
@@ -7324,14 +6607,14 @@
         espilPaintAuthRow();
         var sel=document.getElementById('opt-city');
         if(sel){
-          if(!sel.children.length&&typeof markers!=='undefined'){
-            markers.forEach(function(mk){
+          if(!sel.children.length){
+            Object.keys(ESPIL_CITY_KEYS).forEach(function(nm){
               var o=document.createElement('option');
-              o.value=mk.userData.name;o.textContent=mk.userData.name;
+              o.value=nm;o.textContent=nm;
               sel.appendChild(o);
             });
           }
-          var cur=(typeof selected!=='undefined'&&selected&&selected.userData)?selected.userData.name:null;
+          var cur=(selected&&selected.userData)?selected.userData.name:null;
           if(cur)sel.value=cur;
         }
       }
@@ -7399,15 +6682,20 @@
       if(sel)sel.addEventListener('change',function(){
         var name=sel.value;
         toggleSettingsPanel(false);
-        if(typeof markers==='undefined')return;
-        for(var i=0;i<markers.length;i++){
-          if(markers[i].userData.name===name){selectCity(markers[i]);break;}
-        }
+        /* GLOBE REMOVAL (2026-12-03): the city switch rides the
+           landing handoff's own seam - write the pending city
+           and reload this page; the boot seam resolves the new
+           city and re-opens the gate chain. Same-city and
+           non-bundle names are ignored. */
+        if(!name||!ESPIL_CITY_KEYS[name])return;
+        if(selected&&selected.userData&&selected.userData.name===name)return;
+        try{ sessionStorage.setItem('espil_pending_city',name); }catch(e){}
+        location.reload();
       });
       var gear=document.getElementById('city-settings');
       if(gear)gear.addEventListener('click',function(){ toggleSettingsPanel(); });
       var ret=document.getElementById('set-return');
-      if(ret)ret.addEventListener('click',function(){ if(window.__ESPIL_GAME_PAGE){ location.href='index.html'; return; } toggleSettingsPanel(false); if(window.__espilInside)espilLeaveBuilding(); clearSelection(true); });
+      if(ret)ret.addEventListener('click',function(){ if(window.__ESPIL_GAME_PAGE){ location.href='index.html'; return; } toggleSettingsPanel(false); if(window.__espilInside)espilLeaveBuilding(); });
       /* ESC OPTIONS (Han 2026-11-25, Package E): the auth row's
          guest half. This listener is registered at parse, before
          social.js (a lazy module) binds its own #set-logout
@@ -9297,11 +8585,11 @@
        to the visual root, which is scaled/rotated per frame; the
        owner chip above is the scene-level precedent. Positioned
        per frame in the walk tick beside the owner-chip tick:
-         y = pos.y + 2.05 * F - espilGlobeDrop(x, z),
+         y = pos.y + 2.05 * F,
          scale = (0.6 * F * 3.4, 0.6 * F, 1),
        which is the remote law restated for a scene-level object
-       (the remote plate is a group child at local y 2.05 * F over
-       a group whose y already carries -drop). Occlusion matches
+       (the remote plate is a group child at local y 2.05 * F).
+       Occlusion matches
        the factory's own material: depthTest default true,
        depthWrite false, renderOrder 50.
        Visibility follows ONE shared predicate, espilAvatarVisible():
@@ -9382,8 +8670,7 @@
       var p=(typeof walkPlayer!=='undefined')?walkPlayer:null;
       if(!p||!p.pos){ espilOwnPlate.visible=false; return; }
       var F=(typeof window.__espilAvatarScaleF==='number'&&window.__espilAvatarScaleF>0)?window.__espilAvatarScaleF:1;
-      var drop=(typeof espilGlobeDrop==='function')?espilGlobeDrop(p.pos.x,p.pos.z):0;
-      espilOwnPlate.position.set(p.pos.x,p.pos.y+2.05*F-drop,p.pos.z);
+      espilOwnPlate.position.set(p.pos.x,p.pos.y+2.05*F,p.pos.z);
       var ph=0.6*F; espilOwnPlate.scale.set(ph*3.4,ph,1);
       if(typeof mapCamera!=='undefined'&&mapCamera)espilOwnPlate.quaternion.copy(mapCamera.quaternion); /* BILLBOARD (Han 2026-11-26 item 10): face the rendering camera - the owner-chip idiom; mapCamera is posed by the same law on both render paths */
       espilOwnPlate.visible=espilAvatarVisible();
@@ -9718,8 +9005,7 @@
           var da=R.tgt.a-R.faceY;
           while(da>Math.PI)da-=Math.PI*2; while(da<-Math.PI)da+=Math.PI*2;
           R.faceY+=da*Math.min(1,dt*8);
-          var rDrop=espilGlobeDrop(R.cur.x,R.cur.z);
-          R.group.position.set(R.cur.x,R.cur.y-rDrop,R.cur.z);
+          R.group.position.set(R.cur.x,R.cur.y,R.cur.z);
           R.group.rotation.y=R.faceY;
           /* CHAR SHADOW (2026-11-20): same defect class as the local
              write - the remote body rides its reported height (tile
@@ -9727,7 +9013,7 @@
              datum. Resolve this column's support with the same
              query the body law uses and put the disc on it. */
           var rSup=espilSupportAt(R.cur.x,R.cur.z,R.cur.y);
-          R.shadow.position.set(R.cur.x,rSup+.03-rDrop,R.cur.z);
+          R.shadow.position.set(R.cur.x,rSup+.03,R.cur.z);
           var ss=Math.min(F,4); R.shadow.scale.set(ss,ss,1);
           R.shadow.material.opacity=Math.max(.08,.26-Math.max(0,R.cur.y-rSup)*.05);
           if(R.visual){ R.visual.scale.setScalar(1.5*F); R.visual.position.y=R.baseY*F; }
@@ -12764,192 +12050,6 @@
       /* Footstep SFX removed (Han PC QA round 2, 2026-10-18): no
          walking sounds. BGM themes are unaffected. */
     }
-    /* City pins (2026-10-06, per Han): small HTML buttons with the city name above —
-       the 3D landmark icons are gone. Positioned each frame by projection. */
-    var pinsLayer=document.getElementById('city-pins');
-    cityData.forEach(function(city,index){
-      var pos=latLon(city[1],city[2],2.035);
-      var marker=new THREE.Mesh(new THREE.SphereGeometry(.72,10,8),new THREE.MeshBasicMaterial({transparent:true,opacity:.001,depthWrite:false}));
-      marker.position.copy(pos);
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),pos.clone().normalize());
-      marker.scale.setScalar(.17);
-      marker.userData={name:city[0],normal:pos.clone().normalize(),landmark:city[4],type:city[3],baseScale:.11,index:index,glbApplied:false,glbURL:null};
-      markerGroup.add(marker);markers.push(marker);
-      var pin=document.createElement('button');
-      pin.type='button';pin.className='city-pin';pin.style.display='none';
-      pin.setAttribute('aria-label',city[0]+', '+city[4]);
-      /* W2 badge label: seeded from the saved language at build
-         time (the language module may run before or after the
-         pins exist); data-i18n keeps it in step on later language
-         switches. Strings mirror the comingSoon dictionary row. */
-      var soonTxt='COMING SOON';
-      /* English only (Han 2026-11-27): the badge seed is always the
-         English default; the stored espil_lang value is never read. */
-      /* Batch D1 (Han 2026-11-03): the COMING SOON badge belongs to
-         the ACTIVE cities only - an inactive city's pin keeps its
-         name and orb but is never badged. */
-      pin.innerHTML='<span class="nm">'+city[0]+'</span><span class="orb"><span class="halo"></span><span class="ball"></span></span>'+((espilPlayableCity(city[0])||!ESPIL_SELECTABLE_CITIES[city[0]])?'':'<span class="soon" data-i18n="comingSoon">'+soonTxt+'</span>');
-      pin.addEventListener('mouseenter',function(){hoverCity({object:marker});});
-      pin.addEventListener('mouseleave',function(){if(!selected)hoverCity(null);});
-      pin.addEventListener('focus',function(){hoverCity({object:marker});});
-      pin.addEventListener('blur',function(){if(!selected)hoverCity(null);});
-      pin.addEventListener('click',function(){centerReel(marker,true);selectCity(marker);});
-      if(!ESPIL_SELECTABLE_CITIES[city[0]]){ pin.classList.add('is-inactive'); pin.disabled=true; }
-      pinsLayer.appendChild(pin);marker.userData.pin=pin;
-      var cityButton=document.createElement('button');
-      cityButton.type='button';cityButton.className='city-name';cityButton.textContent=city[0];cityButton.title=city[0]+' — '+city[4];cityButton.setAttribute('aria-label',city[0]+', '+city[4]);
-      if(!ESPIL_SELECTABLE_CITIES[city[0]]){ cityButton.classList.add('is-inactive'); cityButton.disabled=true; }
-      cityButton.addEventListener('mouseenter',function(){hoverCity({object:marker});});
-      cityButton.addEventListener('mouseleave',function(){if(!selected)hoverCity(null);});
-      cityButton.addEventListener('focus',function(){hoverCity({object:marker});});
-      cityButton.addEventListener('blur',function(){if(!selected)hoverCity(null);});
-      cityButton.addEventListener('click',function(){centerReel(marker,true);selectCity(marker);});
-      /* Batch D1 (Han 2026-11-03): the city TEXT list shows the
-         active cities only - an inactive city gets no entry in the
-         list at all (its button is never appended, and the reel
-         code below skips markers whose button is null). */
-      if(ESPIL_SELECTABLE_CITIES[city[0]]){ cityList.appendChild(cityButton); marker.userData.button=cityButton; }
-      else marker.userData.button=null;
-    });
-    var pinV=new THREE.Vector3();
-    var pinC=new THREE.Vector3(), pinCam=new THREE.Vector3();
-    function updateCityPins(){
-      var rect=canvas.getBoundingClientRect();
-      earthSpin.getWorldPosition(pinC);
-      pinCam.copy(camera.position).sub(pinC).normalize();
-      for(var i=0;i<markers.length;i++){
-        var marker=markers[i],pin=marker.userData.pin;
-        if(!pin)continue;
-        if(!marker.visible||window.__espilIntroActive){pin.style.display='none';continue;}
-        marker.getWorldPosition(pinV);
-        /* Far-side occlusion (Han 2026-10-20): a pin whose city sits
-           on the back of the globe must be hidden BY the globe - the
-           projection alone happily draws it mirrored over the front.
-           Facing test: the marker's outward normal against the
-           camera direction from the globe centre; a small positive
-           threshold keeps pins from floating at the limb. */
-        var facing=pinV.clone().sub(pinC).normalize().dot(pinCam);
-        if(facing<0.03){pin.style.display='none';continue;}
-        pinV.project(camera);
-        if(pinV.z>1){pin.style.display='none';continue;}
-        var x=rect.left+(pinV.x*.5+.5)*rect.width;
-        var y=rect.top+(-pinV.y*.5+.5)*rect.height;
-        pin.style.display='flex';
-        pin.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)';
-        pin.classList.toggle('is-active',marker===selected);
-      }
-    }
-    var centeredMarker=null,reelFrame=0,reelQuietUntil=0;
-    function updateReelCenter(){
-      reelFrame=0;
-      var listRect=cityList.getBoundingClientRect(),center=listRect.top+listRect.height/2,closest=null,distance=Infinity;
-      markers.forEach(function(marker){
-        if(!marker.userData.button)return; /* Batch D1: inactive cities have no list entry */
-        var rect=marker.userData.button.getBoundingClientRect(),next=Math.abs(rect.top+rect.height/2-center);
-        if(next<distance){distance=next;closest=marker;}
-      });
-      var prev=centeredMarker;
-      centeredMarker=closest;
-      markers.forEach(function(marker){ if(marker.userData.button)marker.userData.button.classList.toggle('is-centered',marker===closest); });
-      /* The city-name text follows the centered city (2026-10-06, per Han):
-         every time the city changes, the readout shows the new city. */
-      if(closest&&closest!==prev&&!selected&&!entryActive&&!cityPhaseActive){
-        status.textContent=closest.userData.name+' — '+closest.userData.landmark;
-        /* The Earth model turns to center the city (2026-10-06, per Han):
-           rotating the reel brings that city to the front. */
-        var cityDir=closest.position.clone().normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-        targetYaw=Math.atan2(cityDir.x,cityDir.z);
-        targetPitch=Math.asin(Math.max(-1,Math.min(1,cityDir.y)));
-        /* Zoom toward the reel-selected city (2026-10-06, per Han). Skipped
-           while the intro is up so the entry glide is not disturbed. */
-        if(!window.__espilIntroActive)targetDistance=4.2;
-      }
-      /* Tick when the user swipes/scrolls the reel onto a new city — touch, wheel and drag alike. */
-      if(closest&&closest!==prev&&performance.now()>reelQuietUntil){
-        if(window.EspilAudio&&window.EspilAudio.tick)window.EspilAudio.tick();
-      }
-    }
-    function centerReel(marker,smooth){
-      if(!marker||!marker.userData.button)return;
-      centeredMarker=marker;
-      markers.forEach(function(item){ if(item.userData.button)item.userData.button.classList.toggle('is-centered',item===marker); });
-      reelQuietUntil=performance.now()+450; /* programmatic scrolls stay silent; the caller ticks */
-      var button=marker.userData.button;
-      cityList.scrollTo({top:button.offsetTop-cityList.clientHeight/2+button.offsetHeight/2,behavior:smooth&&!reduced?'smooth':'auto'});
-    }
-    cityList.addEventListener('scroll',function(){if(!reelFrame)reelFrame=requestAnimationFrame(updateReelCenter);},{passive:true});
-    cityList.addEventListener('wheel',function(event){event.stopPropagation();},{passive:true});
-    /* Landing arrows = reel scroll (Han 2026-11-25, item 2a,
-       monolith half): an arrow press scrolls the city reel by
-       one row - exactly what a wheel tick does - and the reel's
-       own scroll listener runs updateReelCenter, so the centre,
-       the facing and the readout follow precisely as they do
-       for scrolling. stepCity's discrete step (clearSelection +
-       instant facing snap onto the next selectable city) is no
-       longer what the arrow keys drive. stepCity stays defined
-       (nothing calls it after this change) so the seam is a
-       one-line revert if Han ever wants the step back. */
-    function scrollReelStep(dir){
-      if(window.__espilNoticeOpen)return; /* notice panel open: no reel motion either */
-      if(window.__espilIntroActive||cityPhaseActive||entryActive)return;
-      var rowH=44;
-      var b=cityList?cityList.querySelector('button'):null;
-      if(b&&b.offsetHeight)rowH=b.offsetHeight;
-      cityList.scrollTop+=dir*rowH;
-    }
-    /* Arrow / joystick city navigation: recenter on the city at the CURRENT zoom, no zoom change. */
-    var navIndex=0;
-    function stepCity(dir){
-      if(window.__espilNoticeOpen)return; /* notice panel open (Han 2026-10-19): no city stepping either */
-      if(window.__espilIntroActive||cityPhaseActive||entryActive)return;
-      /* Stepping away from a zoomed-in city eases back out to orbit first. */
-      if(selected||infoShown)clearSelection(true);
-      var cur=markers.indexOf(centeredMarker);
-      if(cur<0)cur=navIndex;
-      /* Arrow navigation lands only on selectable cities (Han 2026-10-18). */
-      for(var _step=0;_step<markers.length;_step++){
-        cur=(cur+dir+markers.length)%markers.length;
-        if(ESPIL_SELECTABLE_CITIES[markers[cur].userData.name])break;
-      }
-      navIndex=cur;
-      var marker=markers[navIndex];
-      centerReel(marker,true);
-      var cityDirection=marker.position.clone().normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-      targetYaw=Math.atan2(cityDirection.x,cityDirection.z);
-      targetPitch=Math.asin(Math.max(-1,Math.min(1,cityDirection.y)));
-      status.textContent=marker.userData.name+' — '+marker.userData.landmark;
-      if(window.EspilAudio&&window.EspilAudio.tick)window.EspilAudio.tick();
-    }
-    function modalOpen(){
-      var m=document.getElementById('signin-modal');
-      return m&&m.getAttribute('aria-hidden')==='false';
-    }
-    document.addEventListener('keydown',function(e){
-      if(window.__espilIntroActive||modalOpen())return;
-      /* Han 2026-10-14 #1 (ESC bug): while in the map, this landing handler must
-         never run — its ESC branch (clearSelection) exited the map to the globe.
-         In-map keys (incl. ESC = close panels only) live in the map key handler.
-         (Re-applied 2026-10-14 after the working-copy overwrite.) */
-      if(document.body.classList.contains('in-map')||cityPhaseActive)return;
-      /* City entry gate (2026-10-06 QA #4): any key enters, ESC goes back to the info panel. */
-      if(entryActive){
-        if(e.key==='Escape'){ if(!e.__espilEscBacked){e.preventDefault();cancelCityEntry();} }
-        else{e.preventDefault();finishCityEntry();}
-        return;
-      }
-      /* This scene takes Up/Down + Enter only (Han 2026-10-29):
-         Left/Right do nothing here. */
-      if(e.key==='ArrowDown'){e.preventDefault();scrollReelStep(1);}
-      else if(e.key==='ArrowUp'){e.preventDefault();scrollReelStep(-1);}
-      else if(e.key==='Enter'){
-        if(infoShown||cityPhaseActive)return;
-        var m=centeredMarker||markers[navIndex];
-        if(m)selectCity(m);
-      }
-      else if(e.key==='Escape'){ if(e.__espilEscBacked)return; if(selected){clearSelection(true);} }
-    });
-    /* Virtual joystick (touch devices): analog movement stick for the walkable map.
-       Only live while the map is open; exposes a normalized -1..1 vector. */
     window.__joyVec={x:0,y:0};
     (function(){
       var joy=document.getElementById('joystick'),knob=document.getElementById('joy-knob');
@@ -12986,265 +12086,18 @@
       joy.addEventListener('pointerup',joyEnd);
       joy.addEventListener('pointercancel',joyEnd);
     }());
-    /* The selection ring around the city was removed (2026-10-06, per Han). */
-    /* The aurora shimmer rings and halo glow sprites were removed (2026-10-06 QA #3):
-       landmarks are plain 2D cutout billboards now — no rings, no blinking. */
-
-    /* (The Cauldron station was removed 2026-10-06, per Han — see note above.) */
-
-    var raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),hovered=null,selected=null;
-    var orbitDistance=6.6,targetDistance=6.6,minDistance=2.1,maxDistance=12.2; /* minDistance keeps the camera outside the globe: max zoom-in is the city zoom level */
-    var yaw=0,pitch=0,targetYaw=0,targetPitch=0;
-    /* Han 2026-10-16: on first visit the globe starts oriented to
-       Vancouver (same direction math as selectCity). */
-    (function(){
-      var d=latLon(49.2827,-123.1207,2.035).normalize();
-      targetYaw=Math.atan2(d.x,d.z);
-      targetPitch=Math.asin(Math.max(-1,Math.min(1,d.y)));
-      yaw=targetYaw; pitch=targetPitch;
-    })();
-    var dragging=false,moved=false,lastX=0,lastY=0,hasInteracted=false;
-    var cameraLook=new THREE.Vector3(),desiredCameraPosition=new THREE.Vector3(),desiredCameraLook=new THREE.Vector3();
-    var navigationNormal=new THREE.Vector3(),navigationHeading=new THREE.Vector3(),navigationReady=false,navigationViewScale=1;
-    function placeCamera(){
-      var cosPitch=Math.cos(pitch);
-      camera.position.set(orbitDistance*Math.sin(yaw)*cosPitch,orbitDistance*Math.sin(pitch),orbitDistance*Math.cos(yaw)*cosPitch);
-      cameraLook.set(0,0,0);
-      camera.lookAt(cameraLook);
-    }
-    function prepareNavigationView(marker){
-      navigationNormal.copy(marker.position).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-      navigationHeading.set(0,1,0).addScaledVector(navigationNormal,-navigationNormal.y);
-      if(navigationHeading.lengthSq()<.0001){
-        navigationHeading.set(0,0,-1).addScaledVector(navigationNormal,navigationNormal.z);
-      }
-      navigationHeading.normalize();
-      skyUniforms.upDirection.value.copy(navigationNormal);
-      navigationReady=true;
-    }
-    function updateCameraView(){
-      var ease=.075; /* Han 2026-10-16 (PC feedback #1): the entry camera NEVER snaps - prefers-reduced-motion no longer turns the globe zoom/pan into a teleport; the flag still governs decorative motion elsewhere. */
-      if(selected&&navigationReady){
-        /* iPhone-Maps-flyover framing: camera near the land, low horizon, long view
-           toward the skyline. Every offset scales together from city to street level. */
-        var zoomProgress=Math.max(0,Math.min(1,(targetDistance-minDistance)/(3.38-minDistance)));
-        navigationViewScale=.16+.84*zoomProgress;
-        desiredCameraPosition.copy(navigationNormal).multiplyScalar(2.04+1.4*navigationViewScale).addScaledVector(navigationHeading,-1.8*navigationViewScale);
-        desiredCameraLook.copy(navigationNormal).multiplyScalar(2.04).addScaledVector(navigationHeading,.80*navigationViewScale);
-      }else{
-        navigationViewScale=1;
-        var cosPitch=Math.cos(pitch);
-        desiredCameraPosition.set(orbitDistance*Math.sin(yaw)*cosPitch,orbitDistance*Math.sin(pitch),orbitDistance*Math.cos(yaw)*cosPitch);
-        desiredCameraLook.set(0,0,0);
-      }
-      camera.position.lerp(desiredCameraPosition,ease);
-      cameraLook.lerp(desiredCameraLook,ease);
-      if(selected&&navigationReady)camera.up.lerp(navigationNormal,ease).normalize();
-      else camera.up.lerp(new THREE.Vector3(0,1,0),ease).normalize();
-      camera.lookAt(cameraLook);
-    }
-    function resize(){
-      var w=frame.clientWidth,h=frame.clientHeight,oldDefault=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
-      renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    /* GLOBE REMOVAL (2026-12-03): the shared renderer still needs
+       its sizing path - its canvas is the game's input pane.
+       This handler is what the globe's resize() reduced to once
+       the landing camera went: size the renderer to the frame
+       and keep the map camera's aspect honest. */
+    function espilResizeCanvas(){
+      var w=frame.clientWidth,h=frame.clientHeight;
+      renderer.setSize(w,h,false);
       if(typeof mapCamera!=='undefined'&&mapCamera){mapCamera.aspect=w/h;mapCamera.updateProjectionMatrix();}
-      var nextDefault=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
-      maxDistance=Math.max(12.2,nextDefault*1.5);
-      if(!hasInteracted||Math.abs(targetDistance-oldDefault)<.08){targetDistance=nextDefault;orbitDistance=nextDefault;placeCamera();}
     }
-    resize();
-    /* A privacy-preserving regional default: browser timezone needs no location permission or network lookup. */
-    function centerFromTimezone(){
-      var timezone='';
-      try{timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(error){}
-      var rules=[
-        [/Vancouver|Tijuana|Los_Angeles|Whitehorse/,'Vancouver']
-      ];
-      var cityName='';
-      for(var r=0;r<rules.length;r++){if(rules[r][0].test(timezone)){cityName=rules[r][1];break;}}
-      if(!cityName)return;
-      var marker=markers.filter(function(item){return item.userData.name===cityName;})[0];
-      if(!marker)return;
-      var direction=marker.position.clone().normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-      yaw=targetYaw=Math.atan2(direction.x,direction.z);
-      pitch=targetPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
-      if(marker.userData.button){ marker.userData.button.classList.add('is-local');
-      marker.userData.button.title+=' · centered from browser timezone'; }
-      centerReel(marker,false);
-      placeCamera();
-    }
-    centerFromTimezone();
-    requestAnimationFrame(function(){if(!centeredMarker)centerReel(markers[0],false);updateReelCenter();});
-    window.addEventListener('resize',function(){resize();centerReel(centeredMarker||markers[0],false);});
-    function setPointer(event){var rect=canvas.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;}
-    function pick(event){setPointer(event);raycaster.setFromCamera(pointer,camera);return raycaster.intersectObjects(markers.filter(function(marker){return marker.visible;}),false)[0];}
-    function setActiveButton(marker){
-      markers.forEach(function(item){ if(item.userData.button)item.userData.button.classList.toggle('is-active',item===marker); }); /* Batch D1: inactive cities have no list button */
-    }
-    function hoverCity(hit){
-      hovered=hit?hit.object:null;
-      if(hovered){
-        if(textureReady&&reliefReady)status.textContent=hovered.userData.name+' — '+hovered.userData.landmark;
-        else status.textContent=idleStatus();
-        canvas.style.cursor='pointer';
-      }
-      else if(!selected){
-        status.textContent=idleStatus();
-        canvas.style.cursor=dragging?'grabbing':'grab';
-      }
-    }
-    function selectCity(marker){
-      if(window.__espilNoticeOpen)return; /* notice panel open (Han 2026-10-19): city selection is blocked while it is up */
-      if(!marker||!ESPIL_SELECTABLE_CITIES[marker.userData.name])return; /* inactive city (Han 2026-10-18): displayed, never selectable */
-      selected=marker; if(status)status.textContent=status.textContent; /* landing line: city name only */setActiveButton(marker);centerReel(marker,true);
-      ensureLandmarkGLB(marker); /* start fetching the real 3D model; swaps in when ready */
-      navIndex=markers.indexOf(marker);
-      approachSlow=true;infoShown=false;hideCityInfo();
-      cancelCityEntry();
-      if(window.EspilAudio){window.EspilAudio.onCitySelect();window.EspilAudio.pop();}
-      exitWalkMap(true); /* silent: leaving any previous map visit */
-      cityPhaseActive=false;cityApproachStarted=performance.now();
-      citySky.visible=false;
-      cityPhasePanel.setAttribute('aria-hidden','true');
-      document.getElementById('city-status').classList.remove('is-city');
-      /* Smooth cinematic zoom (2026-10-06 QA #3, smoothed per Han): one continuous
-         dive instead of three stepped drops. Labels still mark the thirds. */
-      clearZoomStages();
-      var cityName=marker.userData.name,cityLandmark=marker.userData.landmark;
-      smoothZoomTo(1.9,4200,[
-        '1/3 \u00B7 Locating '+cityName,
-        '2/3 \u00B7 Approaching '+cityName,
-        '3/3 \u00B7 Final approach \u2014 '+cityLandmark
-      ]);
-      var cityDirection=marker.position.clone().normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-      targetYaw=Math.atan2(cityDirection.x,cityDirection.z);
-      targetPitch=Math.asin(Math.max(-1,Math.min(1,cityDirection.y)));
-      prepareNavigationView(marker);
-      if(window.__espilZoomEnterArmed)espilLandingWarmCity(ESPIL_CITY_KEYS[marker.userData.name]); /* item 1: the loading starts WITH the zoom, not after it (the arm is set before the delegated click, so a confirmed zoom is exactly the armed case) */
-    }
-    function nearestFacingMarker(){
-      var dir=camera.position.clone().normalize(),best=null,bestDot=-2;
-      var w=new THREE.Vector3();
-      markers.forEach(function(m){
-        m.getWorldPosition(w);w.normalize();
-        var d=w.dot(dir);
-        if(d>bestDot){bestDot=d;best=m;}
-      });
-      return best;
-    }
-    function clearSelection(returnToOrbit){
-      window.__espilZoomEnterArmed=false; /* ENTRY CONFIRMATION (Han 2026-11-26): any native clear cancels a pending zoom-entry */
-      var direction=camera.position.clone().normalize();
-      yaw=targetYaw=Math.atan2(direction.x,direction.z);
-      pitch=targetPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
-      orbitDistance=camera.position.length();
-      if(returnToOrbit)targetDistance=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
-      selected=null;navigationReady=false;setActiveButton(null);
-      clearZoomStages();cancelCityEntry();
-      exitWalkMap(true); /* silent: back to the globe */
-      cityPhaseActive=false;
-      citySky.visible=false;
-      starMaterial.opacity=1;
-      cityPhasePanel.setAttribute('aria-hidden','true');
-      if(typeof hideCityInfo==='function')hideCityInfo();
-      document.getElementById('city-status').classList.remove('is-city');
-      var charPanel=document.getElementById('char-custom');
-      if(charPanel)charPanel.setAttribute('aria-hidden','true');
-      gateActive=false;
-      /* Keep the text div honest: highlight the city the camera is facing. */
-      var facing=nearestFacingMarker();
-      if(facing){centerReel(facing,false);navIndex=markers.indexOf(facing);}
-      status.textContent=idleStatus();
-      if(returnToOrbit&&window.EspilAudio)window.EspilAudio.onReturnToOrbit();
-    }
-    cityReturn.addEventListener('click',function(){clearSelection(true);});
-    /* In-city EXIT button (Han 2026-10-18): same return-to-globe path
-       as RETURN TO EARTH, from the top-right beside the music toggle. */
-    /* The EXIT button is removed (Han batch 5 #3): the settings
-       gear (wired in the settings module) opens the menu whose
-       Return to Earth calls clearSelection(true). */
-    /* City info panel: image, metro population, popular brands. ENTER dives into the street view. */
-    var cityFacts={
-      'Vancouver':{pop:'2.6M',brands:['Lululemon','Aritzia',"Arc'teryx"],img:'assets/cities/vancouver.webp'},
-      'San Francisco':{pop:'4.7M',brands:["Levi's",'Gap','Salesforce'],img:'assets/cities/san-francisco.webp'},
-      'Los Angeles':{pop:'12.5M',brands:['Disney','Warner Bros.','In-N-Out'],img:'assets/cities/los-angeles.webp'},
-      'Chicago':{pop:'9.5M',brands:["McDonald's",'Boeing','Kraft Heinz'],img:'assets/cities/chicago.webp'},
-      'Mexico City':{pop:'22M',brands:['Corona','Bimbo','Telcel'],img:'assets/cities/mexico-city.webp'},
-      'New York':{pop:'20M',brands:["Macy's",'Estée Lauder','HBO'],img:'assets/cities/new-york.webp'},
-      'Toronto':{pop:'6.4M',brands:['Tim Hortons','Canadian Tire','Loblaw'],img:'assets/cities/toronto.webp'},
-      'Rio de Janeiro':{pop:'13.5M',brands:['Havaianas','Petrobras','Brahma'],img:'assets/cities/rio-de-janeiro.webp'},
-      'São Paulo':{pop:'22M',brands:['Itaú','Natura','Embraer'],img:'assets/cities/sao-paulo.webp'},
-      'Buenos Aires':{pop:'15M',brands:['Mercado Libre','Globant','Quilmes'],img:'assets/cities/buenos-aires.webp'},
-      'London':{pop:'14.3M',brands:['Burberry','Harrods','BBC'],img:'assets/cities/london.webp'},
-      'Paris':{pop:'11.1M',brands:['Chanel','Louis Vuitton',"L'Oréal"],img:'assets/cities/paris.webp'},
-      'Madrid':{pop:'6.6M',brands:['El Corte Inglés','Real Madrid','Mahou'],img:'assets/cities/madrid.webp'},
-      'Rome':{pop:'4.3M',brands:['Fendi','Bulgari','Enel'],img:'assets/cities/rome.webp'},
-      'Berlin':{pop:'6M',brands:['Zalando','HelloFresh','N26'],img:'assets/cities/berlin.webp'},
-      'Moscow':{pop:'13M',brands:['Aeroflot','GUM','Kaspersky'],img:'assets/cities/moscow.webp'},
-      'Lagos':{pop:'16M',brands:['Dangote','Jumia','GTBank'],img:'assets/cities/lagos.webp'},
-      'Nairobi':{pop:'5.1M',brands:['M-Pesa','Safaricom','Kenya Airways'],img:'assets/cities/nairobi.webp'},
-      'Cairo':{pop:'21M',brands:['EgyptAir','Orascom','Juhayna'],img:'assets/cities/cairo.webp'},
-      'Cape Town':{pop:'4.9M',brands:['Woolworths','Pick n Pay','Castle Lager'],img:'assets/cities/cape-town.webp'},
-      'Istanbul':{pop:'16M',brands:['Turkish Airlines','Arçelik','Mavi'],img:'assets/cities/istanbul.webp'},
-      'Dubai':{pop:'3.6M',brands:['Emirates','Emaar','Jumeirah'],img:'assets/cities/dubai.webp'},
-      'Mumbai':{pop:'21M',brands:['Tata','Reliance','Bollywood'],img:'assets/cities/mumbai.webp'},
-      'Delhi':{pop:'33M',brands:['Air India',"Haldiram's",'DLF'],img:'assets/cities/delhi.webp'},
-      'Singapore':{pop:'6M',brands:['Singapore Airlines','DBS','Tiger Beer'],img:'assets/cities/singapore.webp'},
-      'Bangkok':{pop:'10.7M',brands:['Thai Airways','CP Group','Red Bull'],img:'assets/cities/bangkok.webp'},
-      'Shanghai':{pop:'29M',brands:['NIO','SAIC','Yum China'],img:'assets/cities/shanghai.webp'},
-      'Hong Kong':{pop:'7.5M',brands:['HSBC','Cathay Pacific','Giordano'],img:'assets/cities/hong-kong.webp'},
-      'Beijing':{pop:'22M',brands:['Lenovo','Baidu','Air China'],img:'assets/cities/beijing.webp'},
-      'Seoul':{pop:'25M',brands:['Samsung','Hyundai','Kakao'],img:'assets/cities/seoul.webp'},
-      'Tokyo':{pop:'37M',brands:['Sony','Uniqlo','Muji'],img:'assets/cities/tokyo.webp'},
-      'Manila':{pop:'14.5M',brands:['Jollibee','SM','San Miguel'],img:'assets/cities/manila.webp'},
-      'Jakarta':{pop:'33M',brands:['Garuda Indonesia','Tokopedia','Indomie'],img:'assets/cities/jakarta.webp'},
-      'Sydney':{pop:'5.3M',brands:['Qantas','Atlassian','Bonds'],img:'assets/cities/sydney.webp'},
-      'Melbourne':{pop:'5.2M',brands:['BHP','ANZ','Vegemite'],img:'assets/cities/melbourne.webp'},
-      'Auckland':{pop:'1.7M',brands:['Air New Zealand','Fonterra',"Whittaker's"],img:'assets/cities/auckland.webp'}
-    };
-    var infoPanel=document.getElementById('city-info'),infoImg=document.getElementById('city-info-img'),
-        infoName=document.getElementById('city-info-name'),infoPop=document.getElementById('city-info-pop'),
-        infoBrands=document.getElementById('city-info-brands');
-    /* TESTING BUILD (2026-10-06, per Han): only Vancouver entry works.
-       2026-10-16 (Han): Auckland Queen Street corridor joins as the
-       second playable city - entry opens for playable cities only. */
-    var VANCOUVER_ONLY=true;
-    /* Production config (Han 2026-10-18): Vancouver is the only city
-       that dives; the other five selectable cities show COMING SOON
-       with the button disabled. */
-    function espilPlayableCity(name){return !!ESPIL_CITY_KEYS[name];} /* Wave 0 (Han 2026-11-18, all cities open): the six bundle cities dive; the 30 bundle-less cities stay unselectable (ESPIL_SELECTABLE_CITIES above) and keep the preparation panel. Supersedes the 2026-11-02 Vancouver-only deployment config. */
-    function showCityInfo(marker){
-      infoShown=true;approachSlow=false;
-      var facts=cityFacts[marker.userData.name]||{pop:'—',brands:[],img:''};
-      var canEnter=espilPlayableCity(marker.userData.name);
-      if(infoEnter){
-        infoEnter.disabled=!canEnter;
-        infoEnter.classList.toggle('is-disabled',!canEnter);
-        /* W2 (Han 2026-11-03 round 3 #1): the coming-soon label
-           follows the site language via the language module's
-           dictionary (data-i18n re-renders it on a language
-           switch while the panel is open). */
-        if(canEnter){ infoEnter.removeAttribute('data-i18n'); infoEnter.innerHTML='DIVE'; }
-        else{ infoEnter.setAttribute('data-i18n','comingSoon'); infoEnter.innerHTML=(window.__espilT?window.__espilT('comingSoon'):'COMING SOON'); }
-      }
-      if(infoImg){infoImg.src=facts.img;infoImg.alt=marker.userData.landmark;}
-      if(infoName)infoName.textContent=marker.userData.name;
-      if(infoPop)infoPop.textContent='Metro population · approx '+facts.pop;
-      if(infoBrands)infoBrands.innerHTML=facts.brands.map(function(b){return '<li>'+b+'</li>';}).join('');
-      if(infoPanel)infoPanel.setAttribute('aria-hidden','false');
-      var csEl=document.getElementById('city-status'); if(csEl)csEl.classList.add('gate-hidden'); /* Han 2026-10-16 #3: text div off while a city is selected */
-      try{ if(!(history.state&&history.state.espilCityInfo))history.pushState({espilCityInfo:1},''); }catch(e){}
-      updateModelCredit(marker);
-      status.textContent=marker.userData.name+' — '+marker.userData.landmark;
-      if(infoEnter)try{infoEnter.focus({preventScroll:true});}catch(e){}
-    }
-    function hideCityInfo(){ infoShown=false; if(infoPanel)infoPanel.setAttribute('aria-hidden','true'); var csEl=document.getElementById('city-status'); if(csEl)csEl.classList.remove('gate-hidden'); /* text div back on */ }
-    var infoEnter=document.getElementById('city-info-enter'),infoBack=document.getElementById('city-info-back');
-    /* City entry sequence (2026-10-06 QA #4): ENTER CITY starts a slow zoom toward the
-       city while its name types out like the intro logo, then "press any key to enter". */
-    var entryEl=document.getElementById('city-entry'),entryTyped=document.getElementById('city-entry-typed'),
-        entryCaret=document.getElementById('city-entry-caret'),entrySub=document.getElementById('city-entry-sub');
-    var entryActive=false,entryTypedDone=false,entrySubShown=false,entryTimers=[];
-    function clearEntryTimers(){entryTimers.forEach(function(t){clearTimeout(t);});entryTimers=[];}
+    espilResizeCanvas();
+    window.addEventListener('resize',espilResizeCanvas);
     var loginGateNext=null;
     function openLoginGate(prod){
       /* The login screen is an interaction, not a loading segment:
@@ -13253,10 +12106,7 @@
       var ldB=document.getElementById('loader');
       if(ldB&&ldB.classList.contains('seg-a')){ ldB.classList.remove('show'); ldB.classList.remove('seg-a'); ldB.classList.add('done'); }
       if(window.__espilSuspendMapLoader)window.__espilSuspendMapLoader();
-      loginGateNext=function(){ entrySubShown=true; finishCityEntry(); }; /* Han 2026-10-28: no mid-flow loading bar on any host - gender follows sign-in directly; the single glass loading sequence runs at the end, after the location pick */
-      /* The entry overlay (z 26) sits above the modal (z 20) and would
-         swallow every click - hide it while the login gate is up. */
-      if(entryEl)entryEl.setAttribute('aria-hidden','true');
+      loginGateNext=function(){ activateCityPhase(); }; /* Han 2026-10-28: no mid-flow loading bar on any host - gender follows sign-in directly; the single glass loading sequence runs at the end, after the location pick */
       var m=document.getElementById('signin-modal');
       if(m)m.setAttribute('aria-hidden','false');
       var cs=document.getElementById('city-status'); if(cs)cs.classList.add('gate-hidden');
@@ -13270,142 +12120,30 @@
     };
     window.__espilLoginBypass=function(){
       /* Han 2026-10-17: no backend yet - login is a pass-through. If the
-         gate is armed, pass it. If an entry is in progress but the gate
-         never armed (e.g. the typing chain wedged before
-         maybeShowEntrySub), arm and pass in one step so the login page
-         can never trap the entry. Outside an entry this is a no-op and
-         the caller falls back to the informational toast. */
+         gate is armed, pass it. Outside an armed gate this is a no-op and
+         the caller falls back to the informational toast. (The globe
+         removal, 2026-12-03, retired the second branch: it armed the
+         gate mid-entry-theatre, and the theatre is gone.) */
       if(loginGateNext){ window.__espilLoginGateDone(); return true; }
-      if(entryActive){ openLoginGate(isProdHost()); window.__espilLoginGateDone(); return true; }
       return false;
     };
     window.__espilLoginGateCancel=function(){
-      if(!loginGateNext)return; loginGateNext=null;
-      setTimeout(function(){ cancelCityEntry(); },0);
+      /* GLOBE REMOVAL (2026-12-03): cancelling the gate used to
+         return to the city info panel; the panel is gone. The
+         armed gate STAYS armed, so a later sign-in (the modal
+         re-opens from the sign-in button) still enters. */
     };
-    function maybeShowEntrySub(){
-      if(entryActive&&entryTypedDone&&!entrySubShown&&
-         (Math.abs(orbitDistance-targetDistance)<.12||performance.now()-entryStartedAt>12000)){
-        entrySubShown=true;
-        /* #3 (Han 2nd QA): preload with progress bar, auto-enter (no keypress).
-           On prod host, still show COMING SOON (no preload needed). */
-        /* Han 2026-10-16 #6: no press-any-key stage - Dive goes straight to
-           the login page; the entry continues once a provider is chosen. */
-        openLoginGate(isProdHost());
-      }
-    }
-    /* #3: Preload city assets with progress bar, then auto-enter. */
-    function startCityPreload(){
-      var loadingEl=document.getElementById('city-loading');
-      var fillEl=document.getElementById('city-load-fill');
-      var pctEl=document.getElementById('city-load-pct');
-      if(loadingEl){loadingEl.classList.add('show');loadingEl.setAttribute('aria-hidden','false');}
-      status.textContent='Loading '+(selected?selected.userData.name:'city')+'…';
-      function setProgress(pct,label){
-        if(fillEl)fillEl.style.width=pct+'%';
-        if(pctEl)pctEl.textContent=Math.round(pct)+'%'+(label?' — '+label:'');
-      }
-      setProgress(5,'Initializing…');
-      /* Stage 1: build map geometry (synchronous, but chunked to update UI) */
-      setTimeout(function(){
-        setProgress(20,'Building city…');
-        try{
-          if(typeof buildWalkMapOnce==='function')buildWalkMapOnce();
-        }catch(e){console.warn('Preload map build failed:',e);}
-        setProgress(50,'City built');
-        /* Stage 1b: satellite imagery (async, with progress) */
-        window.__satelliteProgress=function(pct){
-          if(pct<0){
-            /* Failed — continue without satellite */
-            setProgress(55,'Satellite unavailable');
-            startAvatarCheck();
-          }else if(pct>=100){
-            setProgress(60,'Satellite ready');
-            startAvatarCheck();
-          }else{
-            /* Map satellite 0-100 to progress 50-60 */
-            setProgress(50+pct*0.1,'Loading satellite… '+pct+'%');
-          }
-        };
-        /* If satellite already loaded or failed, proceed */
-        if(window.__satelliteReady){
-          setProgress(60,'Satellite ready');
-          startAvatarCheck();
-        }
-        var satTimeout=setTimeout(function(){
-          /* Don't wait forever for satellite */
-          if(!window.__satelliteReady)startAvatarCheck();
-        },15000);
-        var avatarStarted=false;
-        function startAvatarCheck(){
-          if(avatarStarted)return;avatarStarted=true;
-          clearTimeout(satTimeout);
-          setProgress(60,'Loading character…');
-          /* Stage 2: wait for character avatar (async GLB loads) */
-          var tries=0;
-          function checkAvatar(){
-            tries++;
-            var ready=false;
-            try{
-              ready=!!(walkPlayer&&walkPlayer.av&&walkPlayer.av.ready);
-            }catch(e){}
-            var pct=Math.min(95,60+tries*1.5);
-            setProgress(pct,ready?'Character ready':'Loading character…');
-            if(ready||tries>60){
-              setProgress(100,'Ready');
-              setTimeout(function(){
-                if(loadingEl)loadingEl.classList.remove('show');
-                if(typeof finishCityEntry==='function')finishCityEntry();
-              },400);
-            }else{
-              setTimeout(checkAvatar,250);
-            }
-          }
-          setTimeout(checkAvatar,300);
-        }
-      },100);
-    }
-    var entryStartedAt=0;
-    function typeEntryName(name){
-      if(!entryTyped)return;
-      entryTyped.innerHTML='';entryTypedDone=false;
-      var spans=[],i;
-      for(i=0;i<name.length;i++){
-        var sp=document.createElement('span');sp.className='ch';sp.textContent=name[i];
-        entryTyped.appendChild(sp);spans.push(sp);
-      }
-      entryTyped.appendChild(entryCaret);
-      entryTyped.insertBefore(entryCaret,spans[0]||null); /* caret starts at the first letter */
-      var idx=0;
-      function step(){
-        if(!entryActive)return;
-        if(idx>=spans.length){entryTypedDone=true;maybeShowEntrySub();return;}
-        spans[idx].classList.add('on');
-        entryTyped.insertBefore(entryCaret,spans[idx+1]||null);
-        idx++;
-        entryTimers.push(setTimeout(step,95+Math.random()*95));
-      }
-      entryTimers.push(setTimeout(step,600));
-    }
-    /* ENTRY LOADING OVERLAP (Han 2026-12-01, item 1): the
-       confirmed entry used to run SERIALLY - the 4.2 s approach
-       zoom (smoothZoomTo in selectCity), then the 2.6 s globe
-       dive, and only at the dive's bottom the navigation - so
-       the game page's whole load (its document, the district +
-       collision payloads, ~6.7 MB) started after ~6.8 s of
-       theatre with zero loading progress. The warm-up below
-       starts the SAME loads at confirm time, in parallel with
-       the zoom: a document prefetch for the city's own path
-       and plain fetches of the district + collision URLs (the
-       exact URLs espilDistrictFetchAll will request on the
-       game page), fully consumed so the HTTP cache holds them
-       and the game page's own fetches answer from cache
-       instead of the network. Nothing here navigates and
-       nothing is awaited: the dive still ends the zoom exactly
-       as before, and the game page still gates on its own
-       data - both halves of the entry now share one window.
-       A cancelled zoom leaves only warm cache behind, which
-       is harmless. */
+    /* ENTRY LOADING OVERLAP (Han 2026-12-01, item 1): the warm-up
+       below starts the city's loads at confirm time - a document
+       prefetch for the city's own path and plain fetches of the
+       district + collision URLs (the exact URLs
+       espilDistrictFetchAll will request on the game page), fully
+       consumed so the HTTP cache holds them and the game page's
+       own fetches answer from cache. Since the globe removal
+       (2026-12-03) the landing confirm (window.__espilEnterCity)
+       calls it directly: loading runs from the confirm, with no
+       dead time - the item's substance unchanged, the zoom/dive
+       theatre it used to overlap gone. */
     var espilWarmedCityKey=null;
     function espilLandingWarmCity(cityKey){
       if(window.__ESPIL_GAME_PAGE)return;
@@ -13423,202 +12161,33 @@
       try{ fetch(cfg.district).then(function(r){ return r.arrayBuffer(); }).catch(function(){}); }catch(e){}
       try{ fetch(cfg.collision).then(function(r){ return r.arrayBuffer(); }).catch(function(){}); }catch(e){}
     }
-    function startCityEntry(){
-      window.__espilZoomEnterArmed=false; /* ENTRY CONFIRMATION (Han 2026-11-26): an entry begun by any path spends the arm */
-      if(!selected||entryActive||cityPhaseActive)return;
-      if(!espilPlayableCity(selected.userData.name))return;
-      var newCityKey=ESPIL_CITY_KEYS[selected.userData.name]||'vancouver';
-      if(!window.__ESPIL_GAME_PAGE){
-        /* Page split (Han 2026-10-20 #9): the landing page hands
-           entry to the game page (served at the chosen city's
-           own path - LANDING PACKAGE, Han 2026-11-25 item 3) - a real
-           navigation, so the browser Back key returns to the
-           landing as a page instead of stacking it over the game.
-           The game page's boot poller re-selects this city and
-           clicks through its ENTER button. */
-        try{sessionStorage.setItem('espil_pending_city',selected.userData.name);}catch(e){}
-        espilLandingWarmCity(newCityKey); /* item 1: the dive's 2.6 s is loading time too (entry is certain at this point, armed or not) */
-        /* Globe dive (guide step 5, Han 2026-10-21): the Earth camera
-           dives to the selected city over 2.6 s (accelerating) while
-           the UI layer closes its clouds on espil-dive-start;
-           navigation fires at the bottom of the dive, inside the
-           cover. The game page starts covered and the character
-           drops the last 25 m there (espilBeginDiveArrival). */
-        try{ window.dispatchEvent(new CustomEvent('espil-dive-start',{detail:{city:newCityKey,ms:2600}})); }catch(e){}
-        entryActive=true;
-        hideCityInfo();
-        (function(){
-          var gen=++zoomStageGen;
-          var fromD=targetDistance, startT=performance.now();
-          (function diveTick(){
-            if(gen!==zoomStageGen)return;
-            var t=Math.min(1,(performance.now()-startT)/2600);
-            targetDistance=fromD+(1.15-fromD)*t*t;
-            if(t<1){ requestAnimationFrame(diveTick); return; }
-            location.href='/'+(ESPIL_CITY_PATHS[newCityKey]||'Vancouver'); /* LANDING PACKAGE item 3: the chosen city's own path (was the hardcoded 'vancouver.html' for every city) */
-          })();
-        })();
-        return;
-      }
-      if(window.__espilLoadedCityKey&&window.__espilLoadedCityKey!==newCityKey){
-        /* One district per page load: switching cities reloads and
-           re-selects the target city on boot (phase 1, 2026-10-16). */
-        try{sessionStorage.setItem('espil_pending_city',selected.userData.name);}catch(e){}
-        location.reload(); return;
-      }
-      window.__espilCityKey=newCityKey;
-      if(window.__espilPreloadCityEntry)window.__espilPreloadCityEntry(); /* Han PC verdict 2026-10-19 #2: all city loading starts NOW, at the Dive click, in parallel with the entry gate - no dead time after the last gate step */
-      /* Han 2026-10-28 (entry order ruling): NO glass over the Dive
-         segment - the order is Dive, sign in/up, gender, location,
-         and only then the glass loading sequence. The preload above
-         still starts here and runs silently in parallel. */
-      entryActive=true;entryTypedDone=false;entrySubShown=false;entryStartedAt=performance.now();
-      clearZoomStages();
-      if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop();
-      hideCityInfo();
-      if(window.__espilHandoffEntry){
-        /* Handoff fast path (Han live-bug fix, 2026-10-21): this
-           load continues a Dive (or a city switch) - the entry
-           theatre already played on the previous page, so skip the
-           glide and the typing, converge the orbit at once, and
-           open the login gate immediately. With the cover rules
-           above, the landing never repaints on this load. */
-        window.__espilHandoffEntry=false;
-        targetDistance=1.34; orbitDistance=1.34;
-        entryTypedDone=true;
-        status.textContent='Entering '+selected.userData.name+'…';
-        maybeShowEntrySub();
-        return;
-      }
-      /* Han 2026-10-30 #1: DIVE asks for login at once - no glide or
-         typing theatre in front of the sign-in modal. The preload
-         that started at the Dive click keeps running in parallel,
-         and the single glass loading sequence still runs at the end
-         of the gate chain (after the location pick). */
-      targetDistance=1.34; orbitDistance=1.34;
-      entryTypedDone=true;
-      status.textContent='Entering '+selected.userData.name+'…';
-      maybeShowEntrySub();
-    }
-    function finishCityEntry(){
-      if(!entryActive||!entrySubShown)return;
-      entryActive=false;entrySubShown=false;clearEntryTimers();
-      if(entryEl)entryEl.setAttribute('aria-hidden','true');
-      /* Han 2026-10-10: Vancouver goes to Mapbox version */
-      /* Han 2026-10-11: COMING SOON gate removed - Vancouver accessible */
-      
-      activateCityPhase();
-    }
-    /* Production gate: espil.online / www.espil.online serve the testing-phase
-       coming-soon; every other host (localhost, LAN, file) gets the full map. */
     function isProdHost(){try{return /^(www\.)?espil\.online$/.test(location.hostname);}catch(e){return false;}}
-    function showComingSoon(){
-      var city=document.getElementById('city-comingsoon-city');
-      if(city)city.textContent=selected?selected.userData.name:'';
-      var el=document.getElementById('city-comingsoon');
-      if(el)el.setAttribute('aria-hidden','false');
-    }
-    function hideComingSoon(){
-      var el=document.getElementById('city-comingsoon');
-      if(el)el.setAttribute('aria-hidden','true');
-    }
-    function cancelCityEntry(){
-      if(!entryActive)return;
-      entryActive=false;entrySubShown=false;clearEntryTimers();
-      if(entryEl)entryEl.setAttribute('aria-hidden','true');
-      if(selected&&!cityPhaseActive){targetDistance=1.9;showCityInfo(selected);}
-    }
-    if(entryEl){
-      entryEl.addEventListener('click',function(){finishCityEntry();});
-      entryEl.addEventListener('touchend',function(e){e.preventDefault();finishCityEntry();},{passive:false});
-      entryEl.addEventListener('keydown',function(e){
-        if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelCityEntry();}
-        /* stopPropagation: the document-level entry gate would otherwise see the same
-           keypress with entryActive already false and fall through to its Enter branch. */
-        else{e.preventDefault();e.stopPropagation();finishCityEntry();}
-      });
-    }
-    if(infoEnter)infoEnter.addEventListener('click',function(){startCityEntry();});
-    if(infoBack)infoBack.addEventListener('click',function(){if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop();clearSelection(true);});
-    /* Han 2026-10-16 #3: the browser back button also restores the text div. */
-    window.addEventListener('popstate',function(){ if(infoShown){ if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop(); clearSelection(true); } });
-    /* Coming-soon back button (2026-10-06): returns to the city info panel. */
-    var csBack=document.getElementById('city-comingsoon-back');
-    if(csBack)csBack.addEventListener('click',function(){
-      if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop();
-      hideComingSoon();
-      if(selected&&!cityPhaseActive){targetDistance=1.9;showCityInfo(selected);}
-    });
-    function zoomBy(delta){
-      hasInteracted=true;
-      /* During city zoom, all manual zoom is locked: arrows switch city, Enter confirms, ESC exits. */
-      if(selected&&!cityPhaseActive){
-        if(window.__espilToast)window.__espilToast('Zoom locked \u2014 Enter confirms, ESC exits');
-        return;
-      }
-      targetDistance=Math.max(minDistance,Math.min(maxDistance,targetDistance+delta));
-      if(selected&&targetDistance>5.7)clearSelection();
-    }
-    canvas.addEventListener('wheel',function(event){event.preventDefault();if(cityPhaseActive){mapZoom(event.deltaY*.01);return;}zoomBy(event.deltaY*.006);},{passive:false});
-    canvas.addEventListener('keydown',function(event){
-      if(event.key==='+'||event.key==='='){event.preventDefault();zoomBy(-.7);}
-      if(event.key==='-'||event.key==='_'){event.preventDefault();zoomBy(.7);}
-    });
+    canvas.addEventListener('wheel',function(event){if(!cityPhaseActive)return;event.preventDefault();mapZoom(event.deltaY*.01);},{passive:false});
     canvas.addEventListener('pointerdown',function(event){
-      if(cityPhaseActive){mapPointerDown(event);return;}
-      if(event.cancelable)event.preventDefault();
-      hasInteracted=true;dragging=true;moved=false;lastX=event.clientX;lastY=event.clientY;
-      canvas.setPointerCapture(event.pointerId);canvas.classList.add('is-dragging');
+      if(cityPhaseActive)mapPointerDown(event);
     });
     canvas.addEventListener('pointermove',function(event){
-      if(cityPhaseActive){mapPointerMove(event);return;}
-      if(dragging){
-        if(event.cancelable)event.preventDefault();
-        var dx=event.clientX-lastX,dy=event.clientY-lastY;
-        if(Math.abs(dx)+Math.abs(dy)>2){
-          moved=true;
-          if(selected&&cityPhaseActive){
-            navigationHeading.applyAxisAngle(navigationNormal,-dx*.0045).normalize();
-            targetDistance=Math.max(minDistance,Math.min(3.38,targetDistance+dy*.004));
-          }else if(selected){
-            /* City zoom is locked: swipes don't change the view. Enter confirms, ESC exits. */
-          }else{
-            targetYaw-=dx*.006;
-            targetPitch=Math.max(-1.28,Math.min(1.28,targetPitch+dy*.0045));
-          }
-        }
-        lastX=event.clientX;lastY=event.clientY;
-      }else hoverCity(pick(event));
+      if(cityPhaseActive)mapPointerMove(event);
     });
     canvas.addEventListener('pointerup',function(event){
-      if(cityPhaseActive){mapPointerUp(event);return;}
-      dragging=false;canvas.classList.remove('is-dragging');canvas.releasePointerCapture(event.pointerId);
-      if(!moved){if(window.__espilIntroActive)return;var hit=pick(event);if(hit)selectCity(hit.object);}
-      else if(!window.__espilIntroActive&&!cityPhaseActive&&!selected){
-        /* The text div always matches the map: after a manual rotate, re-sync the reel. */
-        var facing=nearestFacingMarker();
-        if(facing&&facing!==centeredMarker){centerReel(facing,false);navIndex=markers.indexOf(facing);}
-      }
-      canvas.style.cursor='grab';
+      if(cityPhaseActive)mapPointerUp(event);
     });
-    canvas.addEventListener('pointercancel',function(){dragging=false;canvas.classList.remove('is-dragging');});
-    canvas.addEventListener('pointerleave',function(){if(!dragging)hoverCity(null);});
 
-    /* Own every touch that begins on the globe. This non-passive document guard is the
-       WebKit fallback when CSS overscroll-behavior alone does not stop pull-to-refresh. */
-    var globeTouchActive=false;
-    canvas.addEventListener('touchstart',function(){globeTouchActive=true;},{passive:true});
-    document.addEventListener('touchmove',function(event){if(globeTouchActive&&event.cancelable)event.preventDefault();},{passive:false});
-    document.addEventListener('touchend',function(){globeTouchActive=false;},{passive:true});
-    document.addEventListener('touchcancel',function(){globeTouchActive=false;},{passive:true});
+    /* Own every touch that begins on the canvas. This non-passive document guard is the
+       WebKit fallback when CSS overscroll-behavior alone does not stop pull-to-refresh.
+       (Kept from the globe era on purpose, globe removal 2026-12-03: the guard protects
+       the game page, not the globe - only its name changed.) */
+    var canvasTouchActive=false;
+    canvas.addEventListener('touchstart',function(){canvasTouchActive=true;},{passive:true});
+    document.addEventListener('touchmove',function(event){if(canvasTouchActive&&event.cancelable)event.preventDefault();},{passive:false});
+    document.addEventListener('touchend',function(){canvasTouchActive=false;},{passive:true});
+    document.addEventListener('touchcancel',function(){canvasTouchActive=false;},{passive:true});
 
     var pinchDistance=0;
     frame.addEventListener('touchstart',function(event){if(event.touches.length===2){var dx=event.touches[0].clientX-event.touches[1].clientX,dy=event.touches[0].clientY-event.touches[1].clientY;pinchDistance=Math.sqrt(dx*dx+dy*dy);}}, {passive:true});
-    frame.addEventListener('touchmove',function(event){if(event.touches.length===2&&pinchDistance){event.preventDefault();hasInteracted=true;var dx=event.touches[0].clientX-event.touches[1].clientX,dy=event.touches[0].clientY-event.touches[1].clientY,next=Math.sqrt(dx*dx+dy*dy);if(cityPhaseActive){mapZoom(-(next-pinchDistance)*.05);}else{zoomBy(-(next-pinchDistance)*.012);}pinchDistance=next;}}, {passive:false});
+    frame.addEventListener('touchmove',function(event){if(event.touches.length===2&&pinchDistance){event.preventDefault();var dx=event.touches[0].clientX-event.touches[1].clientX,dy=event.touches[0].clientY-event.touches[1].clientY,next=Math.sqrt(dx*dx+dy*dy);if(cityPhaseActive){mapZoom(-(next-pinchDistance)*.05);}pinchDistance=next;}}, {passive:false});
     frame.addEventListener('touchend',function(){pinchDistance=0;},{passive:true});
 
-    var worldPoint=new THREE.Vector3(),cameraDirection=new THREE.Vector3();
-    function shortestAngle(from,to){return Math.atan2(Math.sin(to-from),Math.cos(to-from));}
     /* QA #7 (2026-10-09): minimap draw — player-centered, buildings from mapBuildings. */
     /* QA #7 (2026-10-09, Han): 3-stage Leaflet map — minimap → district → fullscreen.
        OSM tiles, +/- zoom, M key cycles stages. Game units = meters, center 49.2827,-123.1207. */
@@ -13855,7 +12424,6 @@
         if(walkPlayer)espilPaintAnchor.set(walkPlayer.pos.x,walkPlayer.pos.z);
         if(typeof ESPIL_P1!=='undefined'&&ESPIL_P1)espilP1PaintUpdate(); /* extrusion paint pass (zoom LOD) gate */
         espilP1Tick(); /* MAPBOX PHASE 1 tick */
-        espilGlobeU.pole.value.copy(walkPlayer.pos);
         if(typeof EspilFader!=='undefined')EspilFader.tick(dt,mapCamera,walkPlayer);
         updateMapSky();
         updateProps();
@@ -13866,105 +12434,78 @@
         else renderer.render(mapScene,mapCamera);
         return;
       }
-      /* Camera: plain orbit framing (the station reveal was removed 2026-10-06, per Han). */
-      {
-        yaw+=shortestAngle(yaw,targetYaw)*.075;
-        pitch+=(targetPitch-pitch)*.075;
-        orbitDistance+=(targetDistance-orbitDistance)*(selected&&approachSlow&&!cityPhaseActive?.03:.075);
-        updateCameraView();
-        cameraDirection.copy(camera.position).normalize();
-      }
-      markers.forEach(function(marker,index){
-        marker.getWorldPosition(worldPoint);
-        var facing=worldPoint.clone().normalize().dot(cameraDirection)>.08;
-        marker.visible=!cityPhaseActive&&facing;
-        /* Constant landmark size regardless of zoom; half size while its city is zoomed. No hover scaling. */
-        marker.scale.setScalar(marker.userData.baseScale*(marker===selected?.5:1));
-      });
-      updateCityPins(); /* HTML pins follow the markers (2026-10-06, per Han) */
-      if(entryActive)maybeShowEntrySub();
-      if(selected&&!cityPhaseActive&&!infoShown&&!gateActive&&!entryActive&&performance.now()-cityApproachStarted>1200&&(Math.abs(orbitDistance-targetDistance)<.09||performance.now()-cityApproachStarted>9000)){
-        /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): when the
-           entry flow has armed a confirmed zoom-in, the approach's
-           arrival IS the entry - spend the arm on startCityEntry
-           instead of painting the info panel. Unarmed arrivals keep
-           the panel exactly as before (native reel picks, the
-           direct-entry and handoff paths). */
-        if(window.__espilZoomEnterArmed){ window.__espilZoomEnterArmed=false; startCityEntry(); }
-        else showCityInfo(selected);
-      }
-      renderer.render(scene,camera);
+      /* GLOBE REMOVAL (2026-12-03): off the game page the frame
+         loop idles - the landing renders no canvas scene any
+         more; the canvas is the game's pane only. */
     }
-    /* Hooks for the intro + city info panel scripts. */
-    window.__espilGlobe={
-      beginEarthReveal:function(){
-        /* Seamless entry (2026-10-06, per Han): the camera starts high and far,
-           then descends — Earth rises into view as the intro fades.
-           (2026-10-09, Han 2차 QA #1): the descent was hidden behind the intro
-           fade, so Earth "suddenly appeared". Now staged: jump to far/high
-           while the intro is still opaque, then visibly pan down AFTER the
-           0.8s fade completes. */
-        var defaultD=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
-        /* Phase 1 — hidden behind the opaque intro: park far and high. */
-        orbitDistance=defaultD*1.6;targetDistance=defaultD*1.6;
-        pitch=.9;targetPitch=.9;targetYaw=yaw;
-        placeCamera();
-        /* Phase 2 — after the intro fade: visible pan down to Earth. */
-        setTimeout(function(){
-          targetDistance=defaultD;
-          targetPitch=0;
-        },900);
-      },
-      skipStationReveal:function(){/* no-op: the station reveal no longer exists */}
+
+    /* GLOBE REMOVAL (2026-12-03): the landing-ready signal. The
+       landing has no Earth left to settle - this script having
+       run IS the ready state. loading.js and intro-earth.js gate
+       on this instead of espil-earth-ready; the flag is the
+       primary channel (both are deferred modules that run after
+       this classic script), the event covers any later
+       registrant. */
+    window.__espilLandingReady=true;
+    try{ window.dispatchEvent(new Event('espil-landing-ready')); }catch(e){}
+    /* GLOBE REMOVAL (2026-12-03): the direct city-entry seam.
+       The landing flow's confirm calls exactly this: the pending
+       city is written (the game page's boot seam and the early
+       district fetch read it), the city's assets start loading
+       NOW through the warm seam - revision item 1's substance:
+       loading runs from the confirm, with no dead time - and the
+       browser navigates to the city's game page. */
+    window.__espilEnterCity=function(name){
+      var key=ESPIL_CITY_KEYS[name];
+      if(!key)return false;
+      try{ sessionStorage.setItem('espil_pending_city',name); }catch(e){}
+      espilLandingWarmCity(key);
+      location.href='/'+(ESPIL_CITY_PATHS[key]||'Vancouver');
+      return true;
     };
-    /* Cross-script city selection (2026-10-16): markers and
-       selectCity live inside THIS IIFE, but the intro script (a
-       separate <script>) drives both automatic entries - the
-       /vancouver direct entry and the pending-city switch after a
-       reload. Its typeof markers checks were 'undefined' forever,
-       so neither automatic entry EVER fired and only manual reel
-       clicks entered a city (found via the Auckland switch QA).
-       This window function is the sanctioned crossing. */
-    window.__espilSelectCityByName=function(name){
-      if(typeof markers==='undefined'||!markers.length)return false;
-      for(var i=0;i<markers.length;i++){
-        if(markers[i].userData&&markers[i].userData.name===name){ selectCity(markers[i]); return true; }
-      }
-      return false;
-    };
-    /* Fix batch 8 item 5 (Han 2026-11-14) - MINIMAL DELTA, this
-       hook only. The landing flow's city layer (entry-flow.js)
-       lists its own buttons and hides this reel's, so
-       updateReelCenter() above - the driver that turned the Earth
-       to face the centred city (2026-10-06) - never sees the
-       flow's centred city and the globe stopped following the
-       swipe. This hook re-exposes exactly that facing step for
-       the flow's centre tracker: same marker-direction math, same
-       targets, same guards (no facing while a city is selected /
-       entering), same intro-safe zoom. It selects nothing. */
-    /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): the entry
-       flow's zoom-phase cancel. Disarms the pending zoom-entry and
-       returns the globe to orbit through the native clear - the
-       same path the info panel's Back row takes. Inert when no
-       selection stands or an entry / city phase is already live. */
-    window.__espilGlobeCancelZoomEnter=function(){
-      window.__espilZoomEnterArmed=false;
-      if(selected&&!cityPhaseActive&&!entryActive)clearSelection(true);
-    };
-    window.__espilGlobeFaceCity=function(name){
-      if(typeof markers==='undefined'||!markers.length)return false;
-      if(selected||entryActive||cityPhaseActive)return false;
-      for(var i=0;i<markers.length;i++){
-        if(markers[i].userData&&markers[i].userData.name===name){
-          var cityDir=markers[i].position.clone().normalize().applyAxisAngle(new THREE.Vector3(0,1,0),earthSpin.rotation.y);
-          targetYaw=Math.atan2(cityDir.x,cityDir.z);
-          targetPitch=Math.asin(Math.max(-1,Math.min(1,cityDir.y)));
-          if(!window.__espilIntroActive)targetDistance=4.2;
-          return true;
+    /* GLOBE REMOVAL (2026-12-03): the game-page boot seam. It
+       replaces the whole globe-mediated handoff (intro-earth's
+       pending-city poller, the shell boot script, the info
+       panel's ENTER click): the city resolves from (1) the
+       landing handoff's pending city - consumed here exactly as
+       the old poller consumed it, so a later landing load in
+       this tab starts clean - else (2) this page's own path,
+       else (3) Vancouver, the old shell script's default. The
+       gate chain then opens directly. The seam polls briefly
+       before firing: the gate's later modules (custmerge.js,
+       the auth surfaces) are deferred scripts that land after
+       this one, and the old pollers waited for the same reason. */
+    if(window.__ESPIL_GAME_PAGE){
+      var espilBootDone=false;
+      function espilBootGameCity(){
+        if(espilBootDone)return;
+        var name=null,key=null,nm;
+        try{
+          var pending=sessionStorage.getItem('espil_pending_city');
+          if(pending){ name=pending; sessionStorage.removeItem('espil_pending_city'); }
+        }catch(e){}
+        if(name&&ESPIL_CITY_KEYS[name])key=ESPIL_CITY_KEYS[name];
+        if(!key){
+          key=espilCityKeyFromPath();
+          if(key)for(nm in ESPIL_CITY_KEYS){ if(ESPIL_CITY_KEYS[nm]===key){ name=nm; break; } }
         }
+        if(!key){ key='vancouver'; name='Vancouver'; }
+        if(!name)return;
+        espilBootDone=true;
+        selected={userData:{name:name}};
+        window.__espilCityKey=key;
+        if(window.__espilPreloadCityEntry)window.__espilPreloadCityEntry();
+        openLoginGate(isProdHost());
       }
-      return false;
-    };
+      var espilBootTries=0;
+      (function espilBootPoll(){
+        espilBootTries++;
+        var modal=document.getElementById('signin-modal');
+        if(modal&&(typeof window.__espilCustMergeGate==='function'||espilBootTries>40)){ espilBootGameCity(); return; }
+        if(espilBootTries>480)return;
+        setTimeout(espilBootPoll,250);
+      })();
+    }
     animate();
   }());
   

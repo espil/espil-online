@@ -26,8 +26,7 @@
       touch-action:none;
       overscroll-behavior:none;
     }
-    #globe-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; outline:none; cursor:grab; touch-action:none; overscroll-behavior:none; }
-    #globe-canvas.is-dragging { cursor:grabbing; }
+    #globe-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; outline:none; touch-action:none; overscroll-behavior:none; }
     #globe-canvas:focus-visible { outline:1px solid var(--signal); outline-offset:-6px; }
     .city-readout {
       position:absolute;
@@ -124,12 +123,7 @@
     .city-name.is-inactive { opacity:.55; cursor:default; color:#9aa0a3; }
     .city-name.is-inactive.is-centered { color:#9aa0a3; text-shadow:none; font-size:.76rem; font-weight:600; letter-spacing:.12em; }
     .city-name.is-inactive.is-centered::before,.city-name.is-inactive.is-centered::after { content:none; }
-    .city-pin.is-inactive { opacity:.45; cursor:default; }
-    /* W2 (Han 2026-11-03 round 3 #1): coming-soon badge under the
-       pin orb for every city that is not open yet. */
-    .city-pin .soon{font:700 8px/1 "Manrope",sans-serif;letter-spacing:.12em;color:#ffd97a;
-      background:rgba(10,16,10,.55);border:1px solid rgba(255,217,122,.5);border-radius:999px;
-      padding:3px 6px;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8);}
+
     .city-name.is-local { color:rgba(181,255,248,.62); }
     .city-name.is-local:not(.is-centered)::before { content:"•"; margin-right:7px; color:var(--signal); }
     .city-message {
@@ -144,26 +138,13 @@
        landing readout - no clock text; and NO loading-progress
        display anywhere on the landing (the preload still runs,
        it just shows no bar or percentage). */
-    #city-clock { display:none; }
-    #city-loading { display:none !important; }
     #loader .pct { display:none; }
     /* Fallback bubbles stay hidden until real fill (Han re-check #9). */
     #loader .bubble { opacity:clamp(0, calc((var(--p, 0) - 30) / 6), 1); }
     /* 2026-10-11 (Han QA): the landing city-selection readout must not cover the
        sign-in modal (z-20) once a city is selected. Hidden during the entry gates. */
     #city-status.gate-hidden { display:none !important; }
-    .city-clock {
-      position:absolute;
-      z-index:4;
-      top:10px;
-      right:14px;
-      color:rgba(211,255,251,.76);
-      font:700 .66rem/1 "Manrope",sans-serif;
-      font-variant-numeric:tabular-nums;
-      letter-spacing:.14em;
-      text-shadow:0 0 10px rgba(80,232,220,.66);
-      pointer-events:none;
-    }
+
     .city-phase {
       display:none;
       min-height:96px;
@@ -176,31 +157,7 @@
     .city-readout.is-city::before,.city-readout.is-city::after { display:none; }
     .city-readout.is-city .city-list { display:none; }
     .city-readout.is-city .city-phase { display:flex; }
-    /* City pins (2026-10-06, per Han): small 3D-look buttons with the city name above.
-       Keep them small — they sit on the globe, not in a panel. */
-    #city-pins{position:fixed;inset:0;pointer-events:none;z-index:21;overflow:hidden;}
-    .city-pin{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:8px;
-      cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;}
-    .city-pin .nm{font:600 10px/1 "Manrope",sans-serif;letter-spacing:.14em;text-indent:.14em;color:#eafffd;
-      text-shadow:0 0 6px rgba(120,255,228,.9),0 1px 3px rgba(0,0,0,.85);white-space:nowrap;}
-    .city-pin .orb{position:relative;width:14px;height:14px;}
-    .city-pin .ball{position:absolute;inset:0;border-radius:50%;
-      background:radial-gradient(circle at 32% 28%,#ffffff 0%,#d8fff6 22%,#7fe8cf 48%,#2f9d83 78%,#16614f 100%);
-      box-shadow:0 2px 5px rgba(0,0,0,.55),0 0 9px rgba(120,255,228,.75),inset -2px -3px 4px rgba(0,40,32,.45);}
-    .city-pin .halo{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);
-      border-radius:50%;border:1px solid rgba(160,255,238,.4);box-shadow:0 0 6px rgba(120,255,228,.25) inset;}
-    .city-pin:hover .orb,.city-pin:focus-visible .orb{transform:scale(1.25);}
-    .city-pin:focus-visible{outline:none;}
-    /* Blinking yellow on the button itself in hover state (2026-10-06, per Han). */
-    @keyframes pinYellowBlink{
-      0%,100%{box-shadow:0 2px 5px rgba(0,0,0,.55),0 0 16px rgba(255,217,77,.95),inset -2px -3px 4px rgba(0,40,32,.45);}
-      50%{box-shadow:0 2px 5px rgba(0,0,0,.55),0 0 3px rgba(255,217,77,.2),inset -2px -3px 4px rgba(0,40,32,.45);}
-    }
-    .city-pin:hover .ball,.city-pin:focus-visible .ball{animation:pinYellowBlink 1s ease-in-out infinite;}
-    .city-pin:hover .nm,.city-pin:focus-visible .nm{color:#ffe9a8;}
-    .city-pin.is-active .ball{background:radial-gradient(circle at 32% 28%,#ffffff 0%,#ffedd2 25%,#ffcf90 52%,#d8913f 80%,#8a4d16 100%);
-      box-shadow:0 2px 5px rgba(0,0,0,.55),0 0 12px rgba(255,200,140,.9),inset -2px -3px 4px rgba(80,35,0,.45);}
-    .city-pin.is-active .nm{color:#ffe9c9;}
+
     .city-phase-name {
       margin:0;
       color:#eafffd;
@@ -208,19 +165,7 @@
       letter-spacing:.12em;
       text-shadow:0 0 8px rgba(181,255,248,.92),0 0 25px rgba(80,232,220,.54);
     }
-    .city-return {
-      appearance:none;
-      border:1px solid rgba(134,238,228,.46);
-      border-radius:999px;
-      padding:9px 13px;
-      color:#ddfffc;
-      background:rgba(10,34,38,.72);
-      font:700 .65rem/1 "Manrope",sans-serif;
-      letter-spacing:.1em;
-      cursor:pointer;
-      box-shadow:0 0 15px rgba(80,232,220,.12);
-    }
-    .city-return:hover,.city-return:focus-visible { border-color:var(--signal); background:rgba(22,65,68,.78); outline:none; }
+
     .city-readout::before,.city-readout::after {
       content:"";
       position:absolute;
@@ -410,10 +355,7 @@
        NOTE (2026-10-08): #earth-frame and #globe-canvas are NOT hidden — the map
        reuses the same WebGL canvas as the landing globe. Hiding it breaks map rendering.
        Only the landing UI overlays are hidden. */
-    body.in-map #city-info,
-    body.in-map #city-return,
     body.in-map #city-phase,
-    body.in-map #city-pins,
     body.in-map .city-markers { display:none !important; }
     /* Exit city button (Han 2026-10-18): shown only inside a city,
        top-right beside the music button. */
@@ -426,7 +368,6 @@
     body.in-map #city-settings { display:inline-flex; }
     /* #6: Direct entry (/vancouver) — hide landing immediately */
     body.direct-entry #intro,
-    body.direct-entry #city-info,
     body.direct-entry .city-markers { display:none !important; }
     .map-status {
       position:fixed; z-index:30; top:calc(14px + env(safe-area-inset-top)); left:14px;
@@ -991,10 +932,8 @@
       .city-name { height:40px; }
       .city-readout::before { top:60px; }
       .city-readout::after { top:99px; }
-      .city-clock { top:8px; right:10px; font-size:.61rem; }
       .city-phase { min-height:92px; padding-top:25px; gap:10px; flex-wrap:wrap; }
       .city-phase-name { width:100%; }
-      .city-return { padding:8px 12px; }
     }
     @media (prefers-reduced-motion:reduce) {
       #globe-canvas { scroll-behavior:auto; }
@@ -1321,134 +1260,10 @@
        itself either; the overlay stays display:none everywhere. */
     #rotate-overlay { display:none; }
     @keyframes rotateHint { 0%,20% { transform:rotate(0deg); } 60%,100% { transform:rotate(90deg); } }
-    /* City info panel: details before entering. Centered on screen (2026-10-06 QA). */
-    .city-info {
-      /* Han 2026-10-16 #5: the info window uses the text div (.city-readout)
-         design code - dark glass, signal border, Manrope. */
-      position:absolute; z-index:28; top:50%; left:50%; right:auto; transform:translate(-50%,-50%);
-      width:min(360px,calc(100vw - 52px)); max-height:calc(100% - 120px); overflow:auto;
-      border-radius:18px; border:1px solid rgba(134,238,228,.26);
-      background:linear-gradient(180deg,rgba(1,9,13,.94),rgba(1,5,8,.88));
-      box-shadow:0 0 0 1px rgba(0,0,0,.8) inset,0 24px 80px rgba(0,0,0,.6),0 0 28px rgba(81,217,208,.1);
-      padding:26px 24px 24px; color:var(--ink); text-align:center; text-shadow:0 2px 16px #000;
-      transition:opacity .45s ease, transform .45s ease, visibility .45s ease;
-    }
-    .city-info[aria-hidden="true"] { opacity:0; visibility:hidden; pointer-events:none; transform:translate(-50%,-50%) scale(.94); }
-    .city-info-back {
-      position:absolute; top:10px; left:10px; width:34px; height:34px; border-radius:8px;
-      border:1px solid rgba(134,238,228,.35); background:rgba(3,16,20,.8); color:var(--ink);
-      font:700 1rem/1 "Manrope",sans-serif; cursor:pointer;
-      box-shadow:0 2px 8px rgba(0,0,0,.45);
-      transition:border-color .18s,box-shadow .18s,transform .12s;
-    }
-    .city-info-back:hover { border-color:rgba(134,238,228,.7); box-shadow:0 0 14px rgba(81,217,208,.35); transform:translateY(-1px); }
-    .city-info-img {
-      display:block; width:100%; height:168px; object-fit:cover; border-radius:12px;
-      border:1px solid rgba(134,238,228,.3); background:#02141a; margin-bottom:16px;
-      box-shadow:0 4px 14px rgba(0,0,0,.45);
-    }
-    .city-info-name { margin:0 0 14px; font:800 1.5rem/1.2 "Manrope",sans-serif; letter-spacing:.06em; color:#fff8e1; text-shadow:0 0 18px rgba(255,200,80,.35); text-align:center; }
-    .city-info-pop { margin:0 0 14px; font:600 .78rem/1.5 Georgia,serif; letter-spacing:.04em; color:#6f5b40; text-align:center; }
-    .city-info-brands-label { margin:0 0 8px; font:700 .62rem/1 Georgia,serif; letter-spacing:.32em; text-indent:.32em; color:#8a6a3f; text-align:center; }
-    .city-info-brands { margin:0 0 20px; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-    .city-info-brands li {
-      font:700 .74rem/1 Georgia,serif; letter-spacing:.03em; color:#4a3a2a;
-      border:1px solid #a8854f; border-radius:999px; padding:8px 14px;
-      background:linear-gradient(180deg,#fffaf0,#f1e6cd);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 2px 6px rgba(59,47,40,.18);
-    }
-    .city-info-enter {
-      display:block; width:100%; padding:14px; border-radius:12px; cursor:pointer;
-      border:1px solid rgba(134,238,228,.45); background:linear-gradient(180deg,rgba(10,36,42,.9),rgba(3,16,20,.9));
-      color:#eafffd; font:800 .9rem/1 "Manrope",sans-serif; letter-spacing:.3em; text-indent:.3em;
-      box-shadow:0 3px 12px rgba(0,0,0,.45),0 0 18px rgba(81,217,208,.12);
-      transition:border-color .18s,box-shadow .18s,transform .12s,background .18s;
-    }
-    .city-info-enter:hover { border-color:rgba(134,238,228,.8); background:linear-gradient(180deg,rgba(14,48,56,.95),rgba(4,20,26,.95)); box-shadow:0 3px 14px rgba(0,0,0,.5),0 0 26px rgba(81,217,208,.35); transform:translateY(-1px); }
-    .city-info-enter:active { transform:none; }
-    .city-info-enter.is-disabled { opacity:.35; cursor:not-allowed; filter:grayscale(.6); }
-    .city-info-enter.is-disabled:hover { transform:none; box-shadow:none; }
-    .city-info-credit { margin:12px 0 0; font:500 .6rem/1.6 "Manrope",sans-serif; letter-spacing:.03em; color:rgba(199,225,225,.5); text-align:center; }
-    @media (max-width:640px) {
-      .city-info {
-        top:auto; bottom:14px; left:50%; right:auto; transform:translateX(-50%);
-        width:calc(100vw - 28px); max-height:52%;
-      }
-      .city-info[aria-hidden="true"] { transform:translateX(-50%) translateY(26px); }
-      .city-info-img { height:120px; }
+
       .intro-continue { font-size:.68rem; }
     }
-    /* City entry sequence: slow zoom toward the city while its name types out,
-       then "press any key to enter" (2026-10-06 QA #4). */
-    .city-entry {
-      position:absolute; inset:0; z-index:26; display:flex; flex-direction:column;
-      align-items:center; justify-content:center; gap:34px; cursor:pointer;
-      background:radial-gradient(ellipse at center,rgba(1,10,12,.42),rgba(1,4,6,.86));
-      opacity:1; visibility:visible; transition:opacity .7s ease,visibility .7s ease;
-      user-select:none; -webkit-user-select:none;
-    }
-    .city-entry[aria-hidden="true"] { opacity:0; visibility:hidden; pointer-events:none; }
-    /* Coming soon (2026-10-06): live site is in testing phase — the walkable map
-       is local-testing only, so city entry on espil.online ends here. */
-    .city-comingsoon {
-      position:absolute; inset:0; z-index:27; display:flex; flex-direction:column;
-      align-items:center; justify-content:center; gap:14px;
-      background:radial-gradient(ellipse at center,rgba(1,10,12,.55),rgba(1,4,6,.92));
-      opacity:1; visibility:visible; transition:opacity .7s ease,visibility .7s ease;
-      text-align:center; padding:0 20px;
-    }
-    .city-comingsoon[aria-hidden="true"] { opacity:0; visibility:hidden; pointer-events:none; }
-    .city-comingsoon-kicker {
-      font:700 .72rem/1.6 "Manrope",sans-serif; letter-spacing:.4em; text-indent:.4em;
-      color:#8ffce9; margin:0;
-    }
-    .city-comingsoon h2 {
-      font:900 clamp(2.2rem,8vw,4.4rem)/1 "Arial Black","Arial",sans-serif;
-      letter-spacing:.12em; color:#eafffb; margin:0;
-      text-shadow:0 0 24px rgba(64,255,205,.8),0 0 74px rgba(64,255,205,.32);
-    }
-    .city-comingsoon-city {
-      font:700 .95rem/1.6 "Manrope",sans-serif; letter-spacing:.28em; text-indent:.28em;
-      color:#bfe9ff; margin:0;
-    }
-    .city-comingsoon-back {
-      margin-top:18px; font:700 .8rem/1 "Manrope",sans-serif; letter-spacing:.22em; text-indent:.22em;
-      color:#062a26; background:linear-gradient(180deg,#f7e9c4,#e8cf96);
-      border:1px solid #8a6d3b; border-radius:999px; padding:14px 30px; cursor:pointer;
-      box-shadow:0 2px 12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6);
-    }
-    .city-entry-name {
-      font-family:"Monoton","Arial Black",sans-serif; font-weight:400;
-      font-size:clamp(2.2rem,8.5vw,4.6rem); line-height:1.25;
-      letter-spacing:.05em; color:#fff; text-align:center; white-space:nowrap; margin:0 16px;
-      text-shadow:
-        0 0 4px #fff,
-        0 0 10px #b8ffd2,
-        0 0 24px #46ff7d,
-        0 0 55px #46ff7d,
-        0 0 95px rgba(70,255,125,.55);
-    }
-    .city-entry-name .ch { visibility:hidden; display:inline-block; }
-    .city-entry-name .ch.on { visibility:visible; animation:type-punch .22s ease-out; }
-    .city-entry-caret {
-      display:inline-block; width:.09em; height:1em; margin-left:.12em; vertical-align:-.06em;
-      background:#d9ffe6; box-shadow:0 0 18px rgba(70,255,125,.95),0 0 40px rgba(70,255,125,.5);
-      animation:caret-blink .8s steps(1) infinite;
-    }
-    .city-entry-sub {
-      font:700 .8rem/1.6 "Manrope",sans-serif; letter-spacing:.34em; text-indent:.34em;
-      color:#eafffb; text-shadow:0 0 16px rgba(64,255,205,.8); text-align:center; padding:0 16px;
-      opacity:0; visibility:hidden; transition:opacity .6s ease,visibility .6s ease;
-      animation:intro-pulse 1.8s ease-in-out infinite;
-    }
-    .city-entry-sub.show { opacity:1; visibility:visible; }
-    /* #3 (Han 2nd QA): loading progress bar — preloads city, auto-enters */
-    #city-loading { display:none; text-align:center; padding:20px; max-width:400px; margin:0 auto; }
-    #city-loading.show { display:block; }
-    #city-loading .load-label { font:700 .75rem/1.6 "Manrope",sans-serif; letter-spacing:.28em; color:#eafffb; margin-bottom:12px; }
-    #city-loading .load-bar-bg { width:100%; height:8px; background:rgba(255,255,255,.15); border-radius:4px; overflow:hidden; }
-    #city-loading .load-bar-fill { height:100%; width:0%; background:linear-gradient(90deg,#40ffcd,#7ed957); border-radius:4px; transition:width .3s ease; }
-    #city-loading .load-pct { font:600 .7rem/1.6 "Manrope",sans-serif; color:#9fb3c8; margin-top:8px; }
+
     /* DNA imprint flash (2026-10-06): the Cauldron sticks its DNA on the city. */
     #dna-flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:60;
       background:radial-gradient(ellipse at 50% 62%,rgba(255,224,242,.9),rgba(255,178,218,.28) 46%,rgba(255,178,218,0) 72%);
@@ -1666,11 +1481,10 @@
        character panel live inside the frame too and are NOT in
        this list, so they keep working. */
     html.espil-handoff #intro, html.espil-handoff #globe-canvas,
-    html.espil-handoff #city-pins, html.espil-handoff .topbar,
+    html.espil-handoff .topbar,
     html.espil-handoff #bgm-card, html.espil-handoff #city-status,
     html.espil-handoff #city-list,
     html.espil-handoff #dev-credit, html.espil-handoff #wip-banner { display:none !important; }
-    html.espil-handoff #city-info { visibility:hidden !important; } /* visibility, not display: the boot poller gates its ENTER click on the panel's computed display */
     /* Time-of-day dark screen (Han's direct specification, 2026-10-21):
        a plain black overlay at the top of the stack that darkens
        with the local time of day. This is the simple overlay Han
@@ -1794,7 +1608,6 @@
     #city-status.auth-open #signin-div { display:flex; }
     #city-status.gate-hidden.auth-open { display:block !important; }
     #city-status.auth-open::before, #city-status.auth-open::after { display:none; }
-    #city-status.auth-open .city-clock,
     #city-status.auth-open .city-list,
     #city-status.auth-open .city-phase,
     #city-status.auth-open .site-credit,
@@ -1900,7 +1713,6 @@
     #city-status.flow-open #espil-flow-ui { display:block; }
     #city-status.gate-hidden.flow-open { display:block !important; }
     #city-status.flow-open::before, #city-status.flow-open::after { display:none; }
-    #city-status.flow-open .city-clock,
     #city-status.flow-open .city-list,
     #city-status.flow-open .city-phase,
     #city-status.flow-open .site-credit,
