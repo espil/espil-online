@@ -12,8 +12,8 @@
    small stage, game builders for chibi / KayKit, own loaders for
    master / Lunaris, saved-character selection, RAF only while
    open); the stat box shows only numbers the combat code really
-   consumes. Both windows wear the logwood concept
-   (assets/tex/logwood.jpg, the same texture as the HUD tray).
+   consumes. Both windows wear the brown-gradient concept
+   (logwood image removed 2026-12-05 on Han's order).
    Spec: ~/workspace/ui-room/gear/SPEC.md.
    __espilGearWindow END */
 (function () {
@@ -295,9 +295,8 @@
 
 
   /* ---------------- styles ---------------- */
-  var LOGWOOD_URL = (typeof window.__espilLogwoodUrl === 'string' && window.__espilLogwoodUrl) || 'assets/tex/logwood.jpg';
-  var WOOD_BG = 'background-image:linear-gradient(rgba(26,17,9,.86),rgba(26,17,9,.90)),url("' + LOGWOOD_URL + '");background-size:cover,340px;';
-  var WOOD_PANEL = 'background-image:linear-gradient(rgba(30,20,11,.90),rgba(30,20,11,.93)),url("' + LOGWOOD_URL + '");background-size:cover,300px;';
+  var WOOD_BG = 'background-image:linear-gradient(rgba(26,17,9,.86),rgba(26,17,9,.90));background-size:cover;';
+  var WOOD_PANEL = 'background-image:linear-gradient(rgba(30,20,11,.90),rgba(30,20,11,.93));background-size:cover;';
   var CSS = [
     '.espil-gear{grid-column:1/-1;color:#f5e6c8;font:12px Manrope,system-ui,sans-serif;padding:10px;border:2px solid #6b4a2f;border-radius:15px}',
     '.espil-gear *{box-sizing:border-box}',
@@ -407,14 +406,14 @@
     '.espil-bag{padding:10px;border:2px solid #6b4a2f;border-radius:15px}',
     '.eg-slot{background:radial-gradient(circle at 50% 40%,rgba(146,102,56,.5),rgba(43,29,17,.94) 70%);box-shadow:inset 0 0 0 2px #54381f,inset 0 0 0 4px rgba(170,124,70,.45),inset 0 0 16px rgba(0,0,0,.55)}',
     '.eg-slot.filled{background:radial-gradient(circle at 50% 40%,rgba(178,128,70,.62),rgba(56,38,20,.95) 72%);box-shadow:inset 0 0 0 2px #6e4c2a,inset 0 0 0 4px rgba(190,142,84,.5),inset 0 0 16px rgba(0,0,0,.5)}',
-    '.eg-tab,.bag-tab{background-image:linear-gradient(rgba(96,64,34,.88),rgba(70,47,24,.92)),url("' + LOGWOOD_URL + '");background-size:cover,200px}',
-    '.eg-tab.on,.bag-tab.on{background-image:linear-gradient(rgba(122,44,32,.9),rgba(94,32,22,.93)),url("' + LOGWOOD_URL + '");background-size:cover,200px}',
+    '.eg-tab,.bag-tab{background-image:linear-gradient(rgba(96,64,34,.88),rgba(70,47,24,.92));background-size:cover}',
+    '.eg-tab.on,.bag-tab.on{background-image:linear-gradient(rgba(122,44,32,.9),rgba(94,32,22,.93));background-size:cover}',
     '.eg-statbox,.bag-detail,.bag-dicon{' + WOOD_PANEL + '}',
-    '.bag-cell{background-image:linear-gradient(rgba(38,26,14,.9),rgba(38,26,14,.93)),url("' + LOGWOOD_URL + '");background-size:cover,170px}',
-    '.bag-cell.empty{background-image:linear-gradient(rgba(24,16,9,.94),rgba(24,16,9,.96)),url("' + LOGWOOD_URL + '");background-size:cover,170px}',
+    '.bag-cell{background-image:linear-gradient(rgba(38,26,14,.9),rgba(38,26,14,.93));background-size:cover}',
+    '.bag-cell.empty{background-image:linear-gradient(rgba(24,16,9,.94),rgba(24,16,9,.96));background-size:cover}',
     '.eg-stage{border:3px solid #6b4a2f;box-shadow:inset 0 0 0 2px #38260f,inset 0 0 34px rgba(0,0,0,.65)}',
-    '.eg-titlebtn,.bag-dbtn{background-image:linear-gradient(rgba(122,79,40,.94),rgba(92,58,27,.96)),url("' + LOGWOOD_URL + '");background-size:cover,180px}',
-    '.bag-dbtn.sub{background-image:linear-gradient(rgba(56,38,20,.94),rgba(43,29,17,.96)),url("' + LOGWOOD_URL + '");background-size:cover,180px}'
+    '.eg-titlebtn,.bag-dbtn{background-image:linear-gradient(rgba(122,79,40,.94),rgba(92,58,27,.96));background-size:cover}',
+    '.bag-dbtn.sub{background-image:linear-gradient(rgba(56,38,20,.94),rgba(43,29,17,.96));background-size:cover}'
   ].join('\n');
   function ensureStyle() {
     if (!document.getElementById('espil-gear-style')) {

@@ -1705,8 +1705,8 @@
        prefix outranks its injected sheet) */
     body .skill-tree { background:linear-gradient(180deg, rgba(16,10,4,.86) 0%, rgba(24,15,7,.9) 100%); }
     body .skill-tree .st-card {
-      background-image:linear-gradient(180deg,rgba(46,29,15,.96),rgba(28,18,9,.97)),url("assets/tex/logwood.jpg");
-      background-size:cover,420px; border-color:#54381f; color:#f5e6c8;
+      background-image:linear-gradient(180deg,rgba(46,29,15,.96),rgba(28,18,9,.97));
+      background-size:cover; border-color:#54381f; color:#f5e6c8;
       box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,224,170,.2), inset 0 0 34px rgba(0,0,0,.5);
     }
     body .skill-tree .st-close { background:radial-gradient(circle at 35% 30%,#8a5f36,#54381f 72%); border-color:#3a2817; color:#ffe9b0; }

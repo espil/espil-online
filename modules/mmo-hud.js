@@ -8,8 +8,8 @@
    - the tray is a LOG: an inline SVG under the centre panel whose
      outline follows each flask's margin circle (orb radius + 26)
      and joins the tray edges where the circle crosses them, filled
-     with the client's own log texture (assets/tex/logwood.jpg,
-     copied from the client) over a #6d4c2c under-path, stroke
+     over a #6d4c2c under-path (log texture removed 2026-12-05
+     on Han's order; solid underlay kept), stroke
      #3a2817; the centre panel itself is transparent and only casts
      a drop-shadow in the tray's silhouette;
    - left: the shortcut rows as the keys column (5px pitch);
@@ -94,8 +94,8 @@
       /* the gauge: city pill + green track (client #z-expbar form) */
       '#espil-mmo-status{position:fixed;left:14px;bottom:86px;z-index:46;display:flex;align-items:center;' +
         'gap:10px;padding:8px 15px;border-radius:999px;' +
-        'background-image:linear-gradient(180deg,rgba(84,56,31,.93),rgba(52,35,19,.95)),url("assets/tex/logwood.jpg");' +
-        'background-size:cover,260px;' +
+        'background-image:linear-gradient(180deg,rgba(84,56,31,.93),rgba(52,35,19,.95));' +
+        'background-size:cover;' +
         'border:2px solid #3a2817;box-shadow:inset 0 1px 0 rgba(255,224,170,.38),inset 0 -4px 7px rgba(0,0,0,.5),0 10px 24px rgba(40,25,8,.38);' +
         'font-family:"Baloo 2","Manrope",sans-serif;color:#f5e6c8;max-width:min(78vw,340px)}' +
       '#espil-mmo-status .mmo-who{min-width:0}' +
@@ -123,8 +123,8 @@
     '#quickbar #hp-flask-wrap,#quickbar #mp-flask-wrap{display:none!important}' +
     /* ---- quickbar on touch screens: first-pass wooden tray --------- */
     '@media (pointer:coarse){' +
-      '#quickbar{background-image:linear-gradient(180deg,rgba(124,90,54,.93),rgba(94,64,35,.95)),url("assets/tex/logwood.jpg");' +
-        'background-size:cover,300px;' +
+      '#quickbar{background-image:linear-gradient(180deg,rgba(124,90,54,.93),rgba(94,64,35,.95));' +
+        'background-size:cover;' +
         'border:3px solid #3a2817;box-shadow:0 12px 28px rgba(40,25,8,.4)}' +
       '#quickbar .flask .pct{display:block;font-size:8.5px}' +
       '#espil-mmo-status{bottom:calc(118px + var(--kb-shift,0px))}' +
@@ -132,8 +132,8 @@
       '#espil-tray{display:none}' +
     '}' +
     /* ---- slots: cream storybook ------------------------------------ */
-    '#quickbar .move-slot{background-image:linear-gradient(180deg,rgba(232,207,159,.96),rgba(202,160,106,.96)),url("assets/tex/logwood.jpg");' +
-      'background-size:cover,120px;' +
+    '#quickbar .move-slot{background-image:linear-gradient(180deg,rgba(232,207,159,.96),rgba(202,160,106,.96));' +
+      'background-size:cover;' +
       'border:2px solid #6b4a2f;border-radius:12px;color:#3a2817;' +
       'box-shadow:inset 0 1px 0 rgba(255,244,214,.75),inset 0 -3px 0 rgba(84,56,31,.4),0 2px 4px rgba(40,25,8,.3);text-shadow:none}' +
     '#quickbar .mmo-keys .move-slot .key{color:#7a5a30;text-shadow:none}' +
@@ -148,8 +148,8 @@
     /* ---- location pill above the minimap (client #z-loc form) ------- */
     '#espil-loc{position:fixed;top:calc(30px + env(safe-area-inset-top));right:14px;width:148px;z-index:31;' +
       'pointer-events:none;text-align:center;font-family:"Manrope",sans-serif;font-size:13.5px;font-weight:700;' +
-      'letter-spacing:.02em;color:#fff6e0;background-image:linear-gradient(180deg,rgba(84,56,31,.9),rgba(52,35,19,.92)),url("assets/tex/logwood.jpg");' +
-      'background-size:cover,200px;' +
+      'letter-spacing:.02em;color:#fff6e0;background-image:linear-gradient(180deg,rgba(84,56,31,.9),rgba(52,35,19,.92));' +
+      'background-size:cover;' +
       'border:1.5px solid #a97e46;border-radius:999px;padding:5px 4px;' +
       'text-shadow:0 1px 2px rgba(0,0,0,.5)}' +
     'body:not(.in-map) #espil-loc{display:none}' +
@@ -176,8 +176,8 @@
     /* the top-left EXP readout stays gone - the bar carries the gauge */
     '#map-status{display:none}' +
     /* ---- tutorial objective chip: cream card ------------------------- */
-    '#espil-tut{background-image:linear-gradient(180deg,rgba(84,56,31,.94),rgba(52,35,19,.96)),url("assets/tex/logwood.jpg");' +
-      'background-size:cover,240px;color:#f5e6c8;border:2px solid #54381f;' +
+    '#espil-tut{background-image:linear-gradient(180deg,rgba(84,56,31,.94),rgba(52,35,19,.96));' +
+      'background-size:cover;color:#f5e6c8;border:2px solid #54381f;' +
       'border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,224,170,.3),0 8px 18px rgba(40,25,8,.35);text-shadow:none}' +
     '#espil-tut .kb{background:linear-gradient(180deg,#e8cf9f,#caa06a);border:1.5px solid #54381f;color:#3a2817;box-shadow:none}' +
     /* Mobile revert (Han 2026-11-04): the Batch M (M2 status-box
@@ -238,12 +238,6 @@
        not a flat sticker. */
     var edge = document.getElementById('espil-tray-edge');
     if (edge) edge.setAttribute('transform', 'translate(0 6)');
-    var pat = document.getElementById('espilwood');
-    if (pat) {
-      pat.setAttribute('width', W); pat.setAttribute('height', H);
-      var img = pat.querySelector('image');
-      if (img) { img.setAttribute('width', W); img.setAttribute('height', H); }
-    }
   }
   window.addEventListener('resize', paintEspilTray);
 
@@ -330,17 +324,9 @@
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.id = 'espil-tray';
       svg.setAttribute('aria-hidden', 'true');
-      /* Batch D5 hardening (Han 2026-11-03: the logwood tray vanished
-         on his PC in the W build): the pattern image carries BOTH the
-         SVG2 href and the legacy xlink:href (with the xlink namespace
-         declared on the svg), so WebKit/Safari builds that ignore a
-         bare href on SVG <image> still load the log texture. */
-      svg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
-      svg.innerHTML = '<defs><pattern id="espilwood" patternUnits="userSpaceOnUse" width="440" height="140">' +
-        '<image href="assets/tex/logwood.jpg" xlink:href="assets/tex/logwood.jpg" width="440" height="140" preserveAspectRatio="none"></image></pattern></defs>' +
-        '<path id="espil-tray-edge" fill="#1d1106"></path>' +
+      svg.innerHTML = '<path id="espil-tray-edge" fill="#1d1106"></path>' +
         '<path id="espil-tray-fill" fill="#6d4c2c"></path>' +
-        '<path id="espil-tray-wood" fill="url(#espilwood)" stroke="#2c1c0d" stroke-width="3.5"></path>';
+        '<path id="espil-tray-wood" fill="none" stroke="#2c1c0d" stroke-width="3.5"></path>';
       kbMain.insertBefore(svg, kbMain.firstChild);
     }
     /* keys column wrapping the two shortcut rows */
