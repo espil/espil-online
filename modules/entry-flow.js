@@ -901,12 +901,32 @@
 
 
   /* Cities with a data bundle in the shipped config (monolith's
-     ESPIL_CITIES keys) - the six enterable cities. Since the
-     globe removal (2026-12-03) these are the only cities the
-     landing presents at all: the bundle-less cities' surface
-     (pins, preparation panel, path preselect, rewrites) is
-     removed with the globe. */
+     ESPIL_CITIES keys). Every other city on the globe is
+     bundle-less and gets the preparation panel. Of the bundle
+     cities only Vancouver's entry gate is open in the current
+     monolith build (espilPlayableCity / ESPIL_SELECTABLE_CITIES
+     live in monolith.js) - see landing/MONOLITH-SEAM.md; until
+     that seam lands, a bundle city other than Vancouver also
+     lands on the preparation panel. */
   var BUNDLE_CITIES = { 'Vancouver': 1, 'Auckland': 1, 'Tokyo': 1, 'New York': 1, 'Paris': 1, 'London': 1 };
+
+  /* LANDING PACKAGE (Han 2026-11-25, item 3): a bundle-less city
+     path (/Seoul, /SanFrancisco, ...) serves THIS landing by
+     Vercel rewrite, and the path's city is preselected: when the
+     city step's layer completes, its preparation panel opens at
+     its own address (see activateCityLayer). The slug is the
+     city name normalised - lowercase, diacritics stripped,
+     spaces and punctuation removed - matched against the
+     harvested city names the same way. A playable city's path
+     never serves the landing (its rewrite serves the game
+     page), and a bundle-city match here is ignored regardless. */
+  var pathCitySlug = '';
+  try {
+    pathCitySlug = (location.pathname.split('/')[1] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  } catch (e) {}
+  function citySlug(name) {
+    try { return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); } catch (e) { return ''; }
+  }
 
   /* ---------------- styling (own style element) ---------------- */
   var css = document.createElement('style');
@@ -1062,12 +1082,24 @@
       '</div>';
     ui.appendChild(about);
 
+    var prep = el('div', 'espil-cityprep-panel', 'espil-flow-view');
+    prep.setAttribute('role', 'dialog');
+    prep.setAttribute('aria-label', 'City in preparation');
+    prep.innerHTML =
+      '<div class="espil-flow-title" id="espil-cityprep-name">City</div>' +
+      '<p class="espil-flow-copy">This city\'s data pack is in preparation. When it is ready, the city opens here exactly as it stands in the real world.</p>' +
+      '<div class="espil-flow-reel">' +
+      flowItem('espil-cityprep-back', 'Back to city selection') +
+      '</div>';
+    ui.appendChild(prep);
+
     cs.appendChild(ui);
 
     $('espil-menu-play').addEventListener('click', function () { chooseMode('play'); });
     $('espil-menu-about').addEventListener('click', function () { presentFlowView($('espil-about-panel')); });
     $('espil-menu-back').addEventListener('click', function () { backToLogin(); });
     $('espil-about-back').addEventListener('click', function () { presentFlowView($('espil-mainmenu')); });
+    $('espil-cityprep-back').addEventListener('click', function () { closePrep(); });
     /* ESPIL-FLOW REEL (Han 2026-11-26, item 1) - supersedes the
        MOBILE ENTRY FIXES correction-3 note that stood here.
        Correction 3 removed the batch-8 centre tracker because
@@ -1141,7 +1173,7 @@
      readout's city children to the flow list and shows
      #espil-flow-ui). Presenting none returns the readout to its
      city face. */
-  var FLOW_VIEW_IDS = ['espil-mainmenu', 'espil-about-panel'];
+  var FLOW_VIEW_IDS = ['espil-mainmenu', 'espil-about-panel', 'espil-cityprep-panel'];
   function presentFlowView(view) {
     buildUI();
     FLOW_VIEW_IDS.forEach(function (id) { var n = $(id); if (n && n !== view) hide(n); });
@@ -1168,6 +1200,11 @@
       cs.classList.toggle('flow-open', !!view);
       if (view) cs.classList.remove('gate-hidden');
     }
+  }
+  function closePrep() {
+    hide($('espil-cityprep-panel'));
+    var cs = $('city-status');
+    if (cs) cs.classList.remove('flow-open');
   }
 
   /* ---------------- ESPIL-FLOW REEL (Han 2026-11-26, item 1):
@@ -1321,6 +1358,7 @@
   }
   function backToMenu() {
     if (step !== 'city') return;
+    cancelZoom(); /* ENTRY CONFIRMATION: leaving the city step spends any running zoom-in */
     clearCitySelection();
     step = 'menu';
     var cs = $('city-status'); if (cs) cs.classList.remove('city-step');
@@ -1328,22 +1366,27 @@
   }
 
   /* ---------------- ENTRY CONFIRMATION (Han 2026-11-26,
-     directive 1) -------------------------------------------
+     directive 1; the COO's canonical broadcast reverses BOTH
+     2026-11-25 landing-package changes) -----------------------
      Selecting a bundled city only MARKS it. (The Press Enter
      button that stood under the list was removed again by
      Han's display follow-up the same day - the mark is the
      centred row's big text alone.) Entry needs a CONFIRM: the
-     Enter key, or a second click on the already-marked row.
-     Since the globe removal (2026-12-03) a confirm fires
-     monolith's direct seam (window.__espilEnterCity): the
-     pending city is written, the city's loading starts at the
-     confirm through the warm seam (revision item 1, 2026-12-01:
-     no dead time), and the browser navigates to the city's
-     game page. The approach zoom, the arm and the dive that
-     used to sit between the confirm and the navigation are
-     gone with the globe. */
+     Enter key, or a second click on the already-marked
+     row/pin. A confirm starts monolith's own approach ZOOM-IN
+     (selectCity, delegated through its reel button as before);
+     the flow arms window.__espilZoomEnterArmed first, so the
+     approach's arrival spends itself on startCityEntry - the
+     info panel never paints and no second confirm exists.
+     MOVING THE SELECTION during the zoom (arrows, scroll, a
+     click on another city, Escape, Back) CANCELS it: the arm
+     is spent, monolith returns to orbit, and the new city is
+     merely marked. dive() below survives for the paths that
+     still delegate a whole entry in one turn (the direct-entry
+     and handoff machinery does not come through here). */
   var selectedBundleCity = null;
-  var entryStarted = false; /* a confirm has fired: the navigation is in flight */
+  var zoomPhase = null; /* { name: <city> } while a confirmed zoom-in runs */
+  var flowOrigCityBtns = null; /* monolith's own reel buttons, harvested by the city layer below */
   function flowAudio(name) {
     try { if (window.EspilAudio && typeof window.EspilAudio[name] === 'function') window.EspilAudio[name](); } catch (e) {}
   }
@@ -1354,38 +1397,65 @@
   function clearCitySelection() {
     selectedBundleCity = null;
   }
-  /* The confirm: fire monolith's direct seam. The seam
-     writes the pending city, starts the city's loading
-     through the warm seam and navigates - the confirm IS
-     the entry now, with no theatre in between. */
+  /* The confirm: arm monolith, then delegate its reel button -
+     selectCity runs the approach zoom (with its stage labels
+     and its own select audio) and the armed arrival branch
+     enters. A missing button (build race) falls back to the
+     preparation panel - the behaviour for an undelegatable
+     pick, with the arm and the phase spent first. */
   function confirmZoom(name) {
-    if (step !== 'city' || !name || entryStarted) return;
+    if (step !== 'city' || !name || zoomPhase) return;
     if (!BUNDLE_CITIES[name]) return;
-    entryStarted = true;
+    zoomPhase = { name: name };
     selectBundleCity(name);
-    step = 'done';
-    if (typeof window.__espilEnterCity === 'function') window.__espilEnterCity(name);
+    window.__espilZoomEnterArmed = true;
+    var delegated = false;
+    if (flowOrigCityBtns) {
+      for (var k = 0; k < flowOrigCityBtns.length; k++) {
+        if ((flowOrigCityBtns[k].textContent || '').trim() === name) { flowOrigCityBtns[k].click(); delegated = true; break; }
+      }
+    }
+    if (!delegated) {
+      zoomPhase = null;
+      window.__espilZoomEnterArmed = false;
+      openPrep(name);
+    }
   }
-
-
+  /* The cancel (Han 2026-11-26: moving to another city during
+     the zoom-in cancels it): spend the arm, return the globe to
+     orbit through monolith's hook, pop() - the surface's
+     back-out sound (infoBack's idiom). The standing selection
+     is untouched: whoever moved it owns the mark now. */
+  function cancelZoom() {
+    if (!zoomPhase) return;
+    zoomPhase = null;
+    window.__espilZoomEnterArmed = false;
+    if (typeof window.__espilGlobeCancelZoomEnter === 'function') {
+      try { window.__espilGlobeCancelZoomEnter(); } catch (e) {}
+    }
+    flowAudio('pop');
+  }
+  /* Monolith's entry actually beginning (its landing path
+     dispatches espil-dive-start from startCityEntry) ends the
+     flow's part: the step is done, the phase is spent. */
+  window.addEventListener('espil-dive-start', function () {
+    if (step === 'city') { zoomPhase = null; step = 'done'; }
+  });
   /* Cross-IIFE seam: the Amendment B keyboard IIFE below drives
-     the city list's arrows from outside this scope - it ticks
-     through this hook (the same window crossing
-     __espilLandingFlow already makes for step/mode).
-     state() doubles as the rig seam (read-only). The zoom/armed
-     fields keep their shape for reader compatibility and read
-     null/false since the globe removal (2026-12-03): a confirm
-     navigates at once, so there is no zoom phase to cancel and
-     the hook carries no cancel. */
+     the city list's arrows from outside this scope - it cancels
+     a running zoom and ticks through this hook (the same window
+     crossing __espilLandingFlow already makes for step/mode).
+     state() doubles as the rig seam (read-only). */
   window.__espilEntryConfirm = {
     state: function () {
       return {
         step: step,
         selected: selectedBundleCity,
-        zoom: null,
-        armed: false
+        zoom: zoomPhase ? zoomPhase.name : null,
+        armed: !!window.__espilZoomEnterArmed
       };
     },
+    cancel: function () { cancelZoom(); },
     tick: function () { flowAudio('tick'); },
     /* MOBILE ENTRY FIXES (correction 1): the keyboard pass
        stamps its scrolls as the player's own, so the centre
@@ -1394,7 +1464,22 @@
     userScroll: function () { flowNoteUserScroll(); }
   };
   window.__espilEntryConfirmState = window.__espilEntryConfirm.state;
-
+  function dive(name) {
+    if (step !== 'city' || !name) return;
+    var delegated = false;
+    if (flowOrigCityBtns) {
+      for (var k = 0; k < flowOrigCityBtns.length; k++) {
+        if ((flowOrigCityBtns[k].textContent || '').trim() === name) { flowOrigCityBtns[k].click(); delegated = true; break; }
+      }
+    }
+    var enter = $('city-info-enter');
+    if (delegated && enter) {
+      enter.click();
+      step = 'done';
+      return;
+    }
+    openPrep(name);
+  }
   /* loginHold: the flow stays at the login/guest step until that
      step's own controls complete the gate. It is set by the
      menu's Back (backToLogin) and by social.js through
@@ -1477,64 +1562,127 @@
   }
 
   /* ---------------- city selection layer ----------------
-     GLOBE REMOVAL (2026-12-03): the list is the flow's own
-     now. The six enterable cities are the static FLOW_CITIES
-     rows below; monolith builds no reel buttons and no pins
-     for this layer to harvest or hide. The list shows the
-     enterable cities only (Han 2026-11-26, correction 2 -
-     the rule survives; its globe half is gone). */
+     Monolith's reel lists only the cities its selectable set
+     opens, and its pins sit disabled for the rest. While the
+     flow is at the city step this layer routes the pin picks
+     that can arrive - a bundle city through the entry-
+     confirmation law below. A bundle-less pin keeps the
+     inactive form monolith built it with, stays disabled
+     and is inert: its click opens nothing (GLOBE PIN FORM,
+     Han 2026-11-27; the preparation panel is reached from
+     the city's own address, not from its pin). The LIST
+     itself shows the enterable
+     cities only (Han 2026-11-26, correction 2: bundle-less
+     cities are hidden from the list; their inactive form
+     lives on the globe's pins, monolith's surface). */
   var cityLayerActive = false;
+  /* Fix batch 8 item 5 (Han 2026-11-14): the centred city faces
+     the globe's centre again. The original reel coupled the two:
+     monolith's updateReelCenter() read its centred marker and set
+     the globe's target yaw/pitch from the marker's direction.
+     That driver only ever sees monolith's own buttons - the ones
+     this layer hides - so with the flow's buttons in place the
+     globe never turned (measured: Tokyo centred, its pin stuck
+     342px from the canvas centre, unmoving). The flow layer now
+     reports every centre change through monolith's restored
+     facing hook (__espilGlobeFaceCity, which carries the
+     original math), and remembers the last faced city so a
+     re-presentation does not re-drive an unchanged facing. */
   var flowCenterCity = null;
+  var flowFacedCity = null;
   /* MOBILE ENTRY FIXES (Han 2026-11-26, correction 1) - scroll
-     intent bookkeeping for the centre tracker's defence below:
-     the tracker tells the player's own scrolls (a wheel, a
-     touch, a press on the list, the keyboard pass - each stamps
-     flowScrollIntentUntil) from foreign programmatic scrolls;
-     a foreign scroll that would move the centre off the standing
-     selection is answered by restoring the selected row to the
-     centre, so the chosen window carries through as-is. While a
-     touch is down the gesture owns the list and the defence
-     stands aside. (The measured foreign-scroll source was
-     monolith's centerReel; it is gone with the globe,
-     2026-12-03 - the defence stays as scroll hygiene.) */
+     intent bookkeeping for the centre tracker's defence below.
+     MEASURED CAUSE (production bytes, mobile viewport, probe
+     attribution): monolith scrolls the SHARED #city-list back
+     to the top whenever its centerReel runs - on every window
+     resize (monolith.js's resize handler; mobile browsers fire
+     resize as their chrome shows/hides during a scroll) and
+     inside the confirm delegation (its reel-button click and
+     selectCity both centerReel). Its reel buttons are hidden
+     by this layer (display:none, offsetTop 0), so every such
+     scroll lands at scrollTop 0 - the top, Vancouver's end -
+     and this layer's centre tracker then dutifully moved the
+     centred treatment, the focus and (outside a zoom) the
+     selection itself onto Vancouver. Han, who had selected
+     Paris, watched the list climb back to Vancouver. The
+     defence: the tracker tells the player's own scrolls (a
+     wheel, a touch, a press on the list, the keyboard pass -
+     each stamps flowScrollIntentUntil) from foreign
+     programmatic scrolls; a foreign scroll that would move
+     the centre off the standing selection is answered by
+     restoring the selected row to the centre, so the chosen
+     window carries through as-is. While a touch is down the
+     gesture owns the list and the defence stands aside. */
   var flowScrollIntentUntil = 0;
   var flowTouchDown = false;
   function flowNoteUserScroll() { flowScrollIntentUntil = Date.now() + 1600; }
-
-  /* GLOBE REMOVAL (2026-12-03): the city list is STATIC now.
-     The rows used to be harvested from the globe's pins (the
-     pin's aria-label was the row's label); the pins are gone,
-     so the six enterable cities are listed here directly, in
-     the order the harvest presented them (monolith's city
-     order filtered to the bundle six), with the pins' own
-     label strings kept as the rows' aria-labels. */
-  var FLOW_CITIES = [
-    { name: 'Vancouver', label: 'Vancouver, Canada Place' },
-    { name: 'New York', label: 'New York, Statue of Liberty' },
-    { name: 'London', label: 'London, Big Ben' },
-    { name: 'Paris', label: 'Paris, Eiffel Tower' },
-    { name: 'Tokyo', label: 'Tokyo, Torii gate' },
-    { name: 'Auckland', label: 'Auckland, Sky Tower' }
-  ];
-
+  function faceFlowCity(name) {
+    if (!name || name === flowFacedCity) return;
+    flowFacedCity = name;
+    if (typeof window.__espilGlobeFaceCity === 'function') {
+      try { window.__espilGlobeFaceCity(name); } catch (e) {}
+    }
+  }
+  function harvestCities() {
+    var out = [];
+    var pins = document.querySelectorAll('#city-pins .city-pin');
+    for (var i = 0; i < pins.length; i++) {
+      var label = pins[i].getAttribute('aria-label') || '';
+      var name = label.split(',')[0].trim();
+      if (name) out.push({ name: name, pin: pins[i] });
+    }
+    return out;
+  }
+  function openPrep(name) {
+    buildUI();
+    clearCitySelection(); /* ENTRY CONFIRMATION: a bundle-less pick offers no entry - the enter button leaves with the mark */
+    var n = $('espil-cityprep-name'); if (n) n.textContent = name;
+    presentFlowView($('espil-cityprep-panel'));
+  }
   function activateCityLayer() {
     if (cityLayerActive) return;
     cityLayerActive = true;
     var tries = 0;
     var timer = setInterval(function () {
       tries++;
+      var cities = harvestCities();
       var list = $('city-list');
-      if (!list && tries < 200) return;
+      if ((!cities.length || !list) && tries < 200) return;
       clearInterval(timer);
       if (!list) return;
-      /* GLOBE REMOVAL (2026-12-03): no pins to harvest and no
-         monolith reel buttons to hide - monolith builds neither
-         any more. The rows come from the static FLOW_CITIES list
-         above. The centre tracker below is the reel's own
-         presentation law, unchanged apart from the globe
-         couplings that left with it (the facing calls, the zoom
-         phase, the preparation panel). */
-      FLOW_CITIES.forEach(function (c) {
+      /* pins: the bundle cities are enabled (monolith never
+         locks them; this remains as the belt for that set).
+         Bundle-less pins KEEP the inactive form monolith
+         built them with and stay disabled - inert (GLOBE PIN
+         FORM, Han 2026-11-27): a bundle-less pin click must
+         not respond and must not open the preparation panel;
+         the panel stays reachable from the city's own
+         address - see the path preselect below. */
+      cities.forEach(function (c) {
+        if (!BUNDLE_CITIES[c.name]) return;
+        c.pin.disabled = false;
+        c.pin.classList.remove('is-inactive');
+      });
+      /* the reel: hide monolith's own entries, list the cities
+         that can be entered
+         (MOBILE ENTRY FIXES, Han 2026-11-26, correction 2 -
+         superseding the same day's city-scope revision: a city
+         that cannot be entered is HIDDEN from the list again,
+         not shown inactive, and no 'Inactive' text is written
+         anywhere. The harvest above still feeds the pins and
+         the per-city-URL preselect below, so a bundle-less
+         city's own address opens its preparation panel exactly
+         as before; the inactive form Han ordered lives on the
+         GLOBE's pins, which are monolith's surface, not this
+         list.) */
+      var orig = [];
+      for (var i = 0; i < list.children.length; i++) {
+        orig.push(list.children[i]);
+        list.children[i].style.display = 'none';
+      }
+      flowOrigCityBtns = orig; /* LANDING PACKAGE: dive() delegates through these (the enter button's path before item 2b) */
+      cities.forEach(function (c) {
+        if (!BUNDLE_CITIES[c.name]) return; /* correction 2: no row for a city that cannot be entered */
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'city-name espil-city-btn';
@@ -1542,17 +1690,31 @@
         var nm = document.createElement('span');
         nm.textContent = c.name;
         b.appendChild(nm);
-        b.setAttribute('aria-label', c.label);
+        b.setAttribute('aria-label', c.pin.getAttribute('aria-label') || c.name);
         b.addEventListener('click', function () {
           /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): a
              click SELECTS - it never enters by itself. A click on
              the already-marked row is the confirm (the "click
-             once more" of the directive). */
-          if (selectedBundleCity === c.name) { confirmZoom(c.name); return; }
+             once more" of the directive). During a zoom-in, a
+             click on another city cancels the zoom and selects
+             that city instead; a click on the zoom's own row is
+             inert (the zoom already owns it). */
+          if (zoomPhase) {
+            if (c.name === zoomPhase.name) return;
+            cancelZoom();
+          } else if (BUNDLE_CITIES[c.name] && selectedBundleCity === c.name) {
+            confirmZoom(c.name);
+            return;
+          }
           var btns = list.querySelectorAll('.espil-city-btn');
           for (var j = 0; j < btns.length; j++) btns[j].classList.toggle('is-centered', btns[j] === b);
+          faceFlowCity(c.name); /* item 5: a click centres the city too - face it */
           flowAudio('tick'); /* feedback: the selection tick (stepCity's idiom) */
-          selectBundleCity(c.name);
+          if (BUNDLE_CITIES[c.name]) {
+            selectBundleCity(c.name);
+            return;
+          }
+          openPrep(c.name);
         });
         list.appendChild(b);
       });
@@ -1591,20 +1753,24 @@
           if (d < dist) { dist = d; closest = btns[n]; }
         }
         /* MOBILE ENTRY FIXES (Han 2026-11-26, correction 1) -
-           the defence: while a selection stands, a scroll that
-           is NOT the player's own must not move the centre off
-           it. (Its measured cause was monolith's centerReel
-           scrolls, gone with the globe, 2026-12-03; the guard
-           stays as scroll hygiene for any foreign programmatic
-           scroll.) The standing row is restored to the centre
-           and keeps the treatment and the focus; the restore's
-           own scroll event re-runs this tracker, which then
-           finds the standing row already centred and settles
-           through the normal path. The player's own scrolls
-           (intent-stamped, or a touch still down) never reach
-           this branch - for them the centre, and with it the
-           selection, follows the scroll exactly as before. */
-        var standingName = selectedBundleCity;
+           the defence: while a selection stands (or a confirmed
+           zoom runs), a scroll that is NOT the player's own must
+           not move the centre off it. Foreign programmatic
+           scrolls (monolith's centerReel on resize and inside
+           the confirm delegation - measured cause, see the
+           flowScrollIntentUntil note above) land this list at
+           the top; left alone, the pass below would dress
+           Vancouver in the centred treatment and, outside a
+           zoom, hand it the selection. Instead the standing
+           row is restored to the centre and keeps the treatment,
+           the focus and the facing; the restore's own scroll
+           event re-runs this tracker, which then finds the
+           standing row already centred and settles through the
+           normal path. The player's own scrolls (intent-stamped,
+           or a touch still down) never reach this branch - for
+           them the centre, and with it the selection, follows
+           the scroll exactly as before. */
+        var standingName = zoomPhase ? zoomPhase.name : selectedBundleCity;
         if (standingName && !flowTouchDown && Date.now() > flowScrollIntentUntil) {
           var standingRow = null;
           for (var si = 0; si < btns.length; si++) {
@@ -1617,6 +1783,7 @@
             if (document.activeElement !== standingRow) {
               try { standingRow.focus({ preventScroll: true }); } catch (e) {}
             }
+            faceFlowCity(standingName);
             try { standingRow.scrollIntoView({ block: 'center' }); } catch (e) {}
             return;
           }
@@ -1627,9 +1794,17 @@
         /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): the
            centred row IS the selection, so the mark follows it -
            a centred bundle city becomes the mark, a centred
-           bundle-less city clears it. (The list carries bundle
-           cities only, so the clear is a backstop.) */
-        if (closest) {
+           bundle-less city clears it. The tracker does NOT
+           cancel a running zoom: monolith's own delegation scroll
+           (selectCity centres its hidden reel button, which
+           scrolls this list to the top) would read as a centre
+           change and kill the zoom it just started. Cancelling
+           is therefore keyed to the player's own moves - the
+           arrow keys, row/pin clicks, and the wheel/touch
+           listeners registered beside this tracker. */
+        var prepPanelEl = document.getElementById('espil-cityprep-panel');
+        var prepStanding = !!(prepPanelEl && prepPanelEl.getAttribute('aria-hidden') === 'false');
+        if (closest && !zoomPhase && !prepStanding) {
           var centredName = closest.getAttribute('data-city');
           if (BUNDLE_CITIES[centredName]) { if (selectedBundleCity !== centredName) selectBundleCity(centredName); }
           else if (selectedBundleCity !== null) clearCitySelection();
@@ -1640,21 +1815,27 @@
            the centred row can never be two different rows. The
            morning's arrow rule is untouched: arrows still only
            scroll, and this tracker - driven by the scroll event,
-           exactly as for wheel/touch - settles selection and
-           focus together. preventScroll keeps the focus move
+           exactly as for wheel/touch - settles selection, facing
+           and focus together. preventScroll keeps the focus move
            from fighting the snap. */
         if (closest && document.activeElement !== closest) {
           try { closest.focus({ preventScroll: true }); } catch (e) {}
         }
+        /* item 5: the globe follows the centred city */
+        if (closest) faceFlowCity(closest.getAttribute('data-city'));
       }
       flowCenterCity = updateFlowReelCenter;
       list.addEventListener('scroll', function () {
         if (!flowReelFrame) flowReelFrame = requestAnimationFrame(updateFlowReelCenter);
       }, { passive: true });
-      /* The player's own scroll gestures stamp the scroll intent
-         the centre tracker's defence reads. */
-      list.addEventListener('wheel', function () { flowNoteUserScroll(); }, { passive: true });
-      list.addEventListener('touchmove', function () { flowNoteUserScroll(); }, { passive: true });
+      /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): a wheel
+         or touch scroll of the list during a confirmed zoom-in is
+         the player moving the selection - it cancels the zoom
+         (the scroll itself then proceeds exactly as normal).
+         Programmatic scrolls (monolith's delegation centring)
+         fire neither event, so the zoom it starts is safe. */
+      list.addEventListener('wheel', function () { flowNoteUserScroll(); if (zoomPhase) cancelZoom(); }, { passive: true });
+      list.addEventListener('touchmove', function () { flowNoteUserScroll(); if (zoomPhase) cancelZoom(); }, { passive: true });
       /* MOBILE ENTRY FIXES (correction 1): the rest of the
          player's own scroll gestures stamp the same intent - a
          touch from its start (the defence stands aside while
@@ -1666,7 +1847,74 @@
       list.addEventListener('pointerdown', function () { flowNoteUserScroll(); }, { passive: true });
       requestAnimationFrame(updateFlowReelCenter);
       setTimeout(updateFlowReelCenter, 350);
+      /* LANDING PACKAGE (Han 2026-11-25, item 3): a bundle-less
+         city path (e.g. /Seoul) serves this landing by rewrite and
+         preselects its city - the moment the city step's layer
+         stands, that city's preparation panel opens at its own
+         address. Consumed once; the panel's Back returns to the
+         city list as for any bundle-less pick. */
+      if (pathCitySlug) {
+        var pslug = pathCitySlug; pathCitySlug = '';
+        for (var pi = 0; pi < cities.length; pi++) {
+          if (!BUNDLE_CITIES[cities[pi].name] && citySlug(cities[pi].name) === pslug) { openPrep(cities[pi].name); break; }
+        }
+      }
     }, 300);
+    /* pin picks at the city step: capture-phase, so monolith's
+       own pin handler never runs here. A bundle city's pin is
+       routed by the entry-confirmation law below, the same
+       delegation as the list (Wave 0, 2026-11-19). A
+       bundle-less city's pin is INERT (GLOBE PIN FORM, Han
+       2026-11-27): its button is disabled, so a real click
+       never dispatches; a click event that still arrives is
+       consumed and answered with nothing. */
+    document.addEventListener('click', function (e) {
+      if (step !== 'city') return;
+      var t = e.target;
+      var pin = t && t.closest ? t.closest('.city-pin') : null;
+      if (!pin) return;
+      var name = (pin.getAttribute('aria-label') || '').split(',')[0].trim();
+      if (!name) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (BUNDLE_CITIES[name]) {
+        /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): a
+           bundle city's pin SELECTS it, exactly like its list
+           row - monolith's native pin flow (which would open
+           the retired dive popup) no longer runs at the city
+           step. The corresponding list row takes the centred
+           treatment so the mark reads in the list. A pin click
+           on the already-marked city is the confirm; during a
+           zoom-in, a pin click on another city cancels the zoom
+           and selects that city instead. */
+        if (zoomPhase) {
+          if (name === zoomPhase.name) return;
+          cancelZoom();
+        } else if (selectedBundleCity === name) {
+          confirmZoom(name);
+          return;
+        }
+        faceFlowCity(name);
+        var cityListEl = $('city-list');
+        var btns = cityListEl ? cityListEl.querySelectorAll('.espil-city-btn') : [];
+        for (var j = 0; j < btns.length; j++) {
+          var on = btns[j].getAttribute('data-city') === name;
+          btns[j].classList.toggle('is-centered', on);
+          if (on && btns[j].scrollIntoView) { try { btns[j].scrollIntoView({ block: 'center' }); } catch (err) {} }
+        }
+        flowAudio('tick');
+        selectBundleCity(name);
+        return;
+      }
+      /* GLOBE PIN FORM (Han 2026-11-27): a bundle-less pin
+         pick is answered with NOTHING - no preparation panel,
+         no selection change, no zoom spent. (Before this
+         ruling the pick spent any zoom-in and opened the
+         panel.) The preparation panel remains reachable from
+         the city's own address via the path preselect in
+         activateCityLayer, never from its pin. */
+      return;
+    }, true);
   }
 
   /* Guest completion of the login step: capture-phase at the
@@ -2146,28 +2394,59 @@
         return;
       }
       if (t.closest && (t.closest('#signin-div') || t.closest('#espil-mainmenu') ||
-          t.closest('#espil-about-panel'))) return;
+          t.closest('#espil-about-panel') ||
+          t.closest('#espil-cityprep-panel'))) return;
     }
     e.stopPropagation();
     e.preventDefault();
   }, true);
 
+  /* Same order guard for the mouse: a click on the globe canvas
+     before the city step can raycast-select a city (monolith
+     flies the camera and the city info panel follows) - swallow
+     canvas clicks until the city step. Orbit dragging is driven
+     by pointer movement, not by the click event, so the start
+     presentation's globe stays orbitable.
+     ENTRY FLOW V2 (design 5): the swallow now covers the city
+     step too - the raycast path ends at the city info panel,
+     which is the retired dive popup; at the city step cities
+     are picked by list row or pin only, and the enter button
+     dives. Orbit dragging is unaffected (pointer movement, not
+     the click event), exactly as before. */
+  document.addEventListener('click', function (e) {
+    if (step === 'done') return;
+    if (window.__espilIntroActive) return;
+    var t = e.target;
+    if (t && t.tagName === 'CANVAS') e.stopPropagation();
+  }, true);
 
-
-
+  /* ENTRY FLOW V2 (keyboard amendment): while the bundle-less
+     preparation panel stands at the city step, an Enter belongs
+     to the panel's focused Back row alone - monolith's reel keys
+     would otherwise also spend it on the retired city info
+     popup. Stop the propagation only; the Back row still
+     activates by its native default action. */
+  document.addEventListener('keydown', function (e) {
+    if (step !== 'city' || e.key !== 'Enter') return;
+    if (window.__espilIntroActive) return;
+    var prep = document.getElementById('espil-cityprep-panel');
+    if (prep && prep.getAttribute('aria-hidden') === 'false') e.stopPropagation();
+  }, true);
 
   /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): the
      physical Enter key at the city step confirms the MARKED
-     city - it enters at once (confirmZoom). Selection alone
+     city - it starts the zoom-in (confirmZoom). Selection alone
      (arrows, scrolling, a first click) never enters. Guards
      follow the pre-landing handler's shape: a form control
      keeps its Enter, and while the preparation panel stands
      the mark is cleared so there is nothing to confirm. The
      handler's preventDefault keeps the focused row's native
      button activation from spending the same press twice
-     (one confirm, not two). */
+     (one confirm, not two). The capture phase + stop keep
+     monolith's landing Enter (selectCity on its centred
+     marker) from spending the same press on the old path. */
   document.addEventListener('keydown', function (e) {
-    if (step !== 'city' || !selectedBundleCity || entryStarted) return;
+    if (step !== 'city' || !selectedBundleCity || zoomPhase) return;
     if (e.key !== 'Enter') return;
     if (window.__espilIntroActive) return;
     var t = e.target;
@@ -2180,16 +2459,30 @@
     confirmZoom(selectedBundleCity);
   }, true);
 
-
+  /* ENTRY CONFIRMATION: Escape during the zoom-in cancels it
+     (the surface's standing idiom - "Enter confirms, ESC
+     exits"). Inert at every other moment: the prep panel and
+     the panels above own their Escapes exactly as before. */
+  document.addEventListener('keydown', function (e) {
+    if (step !== 'city' || !zoomPhase) return;
+    if (e.key !== 'Escape') return;
+    if (window.__espilIntroActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.__espilEscBacked = true; /* ESC = BACK: mark the press spent - the handler below shares this node and must not spend it twice */
+    cancelZoom();
+  }, true);
 
   /* ESC = BACK (Han 2026-11-26, item 3): one press backs
      exactly one flow step, and the flow's own Back rows are
      the map - the auth form's Back returns to the doors, the
      panels' Back rows return to the menu, the menu's Back
-     row returns to the login step, the city step's Back
-     returns to the menu. Same capture + stop idiom as the
-     confirm handler above, so a claimed press never reaches
-     the landing handlers under this flow. Defers, unclaimed, when a
+     row returns to the login step, the prep panel's Back
+     returns to city selection, the city step's Back returns
+     to the menu. Same capture + stop idiom as the zoom
+     handler above, so a claimed press never reaches the
+     landing handlers under this flow. The zoom phase itself
+     stays with the handler above. Defers, unclaimed, when a
      surface above the flow owns the press: the notice panel,
      a pending login gate, or - outside the login step - the
      presented sign-in modal (landing-auth unwinds those, one
@@ -2199,6 +2492,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.repeat) return;
     if (window.__espilIntroActive) return;
+    if (e.__espilEscBacked) return; /* the zoom handler above already spent this press */
     if (step !== 'login' && step !== 'menu' && step !== 'city') return;
     if (window.__espilNoticeOpen) return;
     if (typeof window.__espilLoginGatePending === 'function' && window.__espilLoginGatePending()) return;
@@ -2219,12 +2513,79 @@
       backToLogin();
       return;
     }
-    /* step === 'city' */
+    /* step === 'city', zoom phase already claimed above */
+    var prep = $('espil-cityprep-panel');
+    if (prep && prep.getAttribute('aria-hidden') === 'false') { closePrep(); return; }
     backToMenu();
   }, true);
 
 
+  /* All cities OPEN from first presentation (Han 2026-11-10:
+     every city is open - the selection must not LOOK locked
+     either). Monolith builds its globe pins once and marks every
+     city outside its selectable set disabled + is-inactive
+     (pair.css greys them to 45% opacity). The city layer above
+     used to strip that only when the city step began, so the
+     login form and the mode menu sat in front of a globe whose
+     cities all read as closed. Strip the locked state from BOOT
+     instead, and keep it stripped: the poll runs until the pins
+     exist, and the observer re-strips if the locked state is
+     ever re-applied (monolith applies it once, at pin build;
+     nothing re-applies it per frame - the observer is the belt
+     on those braces). stripPinLocks mutates only when a lock is
+     actually present, so the observer cannot loop on its own
+     corrections. */
+  /* GLOBE PIN FORM (Han 2026-11-26 correction 2 + the pin
+     answer of 2026-11-27) SUPERSEDES the 2026-11-10 look-open
+     order above for bundle-less cities: their pins keep the
+     inactive form monolith built them with (is-inactive -
+     pair.css greys them to 45% opacity - and disabled) and
+     their clicks are inert: no preparation panel, no response
+     at all. The strip therefore scopes to the bundle cities
+     only (monolith never locks those; the strip remains as
+     the belt for that set alone). A pin whose name is not in
+     BUNDLE_CITIES is treated as bundle-less and never
+     stripped. */
+  function stripPinLocks() {
+    var pins = document.querySelectorAll('#city-pins .city-pin');
+    for (var i = 0; i < pins.length; i++) {
+      var nm = (pins[i].getAttribute('aria-label') || '').split(',')[0].trim();
+      if (!BUNDLE_CITIES[nm]) continue;
+      if (pins[i].disabled) pins[i].disabled = false;
+      if (pins[i].classList.contains('is-inactive')) pins[i].classList.remove('is-inactive');
+    }
+    return pins.length;
+  }
+  var pinWatchTries = 0;
+  var pinWatchTimer = setInterval(function () {
+    pinWatchTries++;
+    if (stripPinLocks() > 0 || pinWatchTries > 400) clearInterval(pinWatchTimer);
+  }, 300);
+  var pinLayerEl = $('city-pins');
+  if (pinLayerEl && window.MutationObserver) {
+    new MutationObserver(function () { stripPinLocks(); }).observe(pinLayerEl, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['class', 'disabled']
+    });
+  }
 
+  /* The acting half of the same order: the pins now LOOK open
+     from boot, but a pick must not ACT before the city step
+     (login/guest -> mode menu -> city selection). Swallow every
+     pin click until then, capture-phase like the canvas guard
+     above, so monolith's own pin handler (centre the reel,
+     select the city, start the approach) never runs early. At
+     the city step this guard steps aside and the city layer's
+     own capture handler routes the pick exactly as before
+     (Vancouver native, every other city the prep panel). */
+  document.addEventListener('click', function (e) {
+    if (step === 'city' || step === 'done') return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.city-pin')) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
 
   /* probe/inspection hook */
   window.__espilLandingFlow = {
@@ -2631,9 +2992,11 @@
     }
     function focusTarget() {
       var step = flowStep();
-      /* A panel presented over the menu: its row is the step's
-         primary control while it stands. */
+      /* Panels present over either the menu or the city step (the
+         preparation panel opens from the city list): their row is
+         the step's primary control while they stand. */
       var vv = visibleViewId();
+      if (vv === 'espil-cityprep-panel') return document.getElementById('espil-cityprep-back');
       if (vv === 'espil-about-panel') return document.getElementById('espil-about-back');
       if (step === 'login') {
         if (authSub() === 'form') {

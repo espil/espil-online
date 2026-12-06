@@ -57,15 +57,17 @@
   var dnEl = null, dnOp = -1;
   /* LANDING EXEMPTION (combined tiles package section 4,
      2026-11-19): while the entry flow owns the screen - the
-     landing document, before the entry completes onto the game
-     page - the screen writes 0. The exemption was written for
-     the landing globe's near-black night disc (the 2026-11-19
-     diagnosis in globe-landing/DIAGNOSIS.md); the globe itself
-     is removed (2026-12-03) and the exemption is kept as-is:
-     the landing stays undarkened while the flow owns it, which
-     is the behaviour Han's report asked for. The game page
-     carries __ESPIL_GAME_PAGE from its inline head script,
-     before any module runs, so in-game night is untouched. */
+     landing document, before the dive completes onto the game
+     page - the screen writes 0. The landing globe's night face
+     is lit only by the 0.3 hemisphere floor, so at the curve's
+     0.5 night plateau this screen halves an already near-black
+     disc (measured: mean luminance 8.71 of 255, 76.2% of the
+     disc below 10) and the globe reads as gone - Han's report
+     of 2026-11-19 22:18 sits in the middle of the plateau
+     (globe-landing/DIAGNOSIS.md). The game page carries
+     __ESPIL_GAME_PAGE from its inline head script, before any
+     module runs, so from the dive on the curve rules exactly
+     as FIX-7 item 5 specified; the in-game night is untouched. */
   function entryFlowOwnsScreen() {
     try {
       if (window.__ESPIL_GAME_PAGE) return false;

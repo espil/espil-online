@@ -1,11 +1,9 @@
 
-  /* ESPIL Online intro (Han 2026-10-28): starfield canvas, ESPIL
-     ONLINE typed letter-by-letter over its black shadow. When
-     typing completes and the landing is ready, the scene advances
-     on its own - no key press, no tap, no prompt: the logo slides
-     up, BGM starts. (The globe that used to load behind it is
-     removed, Han 2026-12-03; the ready signal is monolith's
-     espil-landing-ready now.) */
+  /* ESPIL Online intro = the Earth loading sequence (Han 2026-10-28): starfield
+     canvas, ESPIL ONLINE typed letter-by-letter over its black shadow while the
+     globe loads behind it. When typing completes and Earth is ready, the scene
+     advances on its own - no key press, no tap, no prompt: the logo zooms
+     through, the camera pulls back to Earth, BGM starts. */
   (function(){
     "use strict";
     var intro=document.getElementById('intro');
@@ -18,7 +16,7 @@
     var BREATHE_MS=850; /* the beat between the two words */
     var TYPE_MIN=50,TYPE_JITTER=50; /* 50-100ms per char: brisk, natural keystroke rhythm */
     var CARET_LINGER=800; /* caret keeps blinking briefly after typing, then the continue prompt */
-    var done=false,continued=false,landingReady=false,typedDone=false,idx=0,holdDirect=false;
+    var done=false,continued=false,earthReady=false,typedDone=false,idx=0,holdDirect=false;
     var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.__espilIntroActive=true;
     /* Starfield */
@@ -76,12 +74,12 @@
       typed.insertBefore(caret,spans[0]||null);
     }
     function maybeShowContinue(){
-      /* The typewriter IS the loading sequence (Han 2026-10-28):
-         once typing and the landing are both ready the scene moves
-         on by itself - the player never has to press anything. A
-         short beat lets the finished neon sign land before the
-         slide-up. */
-      if(typedDone&&landingReady&&!done){
+      /* The typewriter IS the Earth loading sequence (Han 2026-10-28):
+         it plays while the globe loads behind it, and once typing and
+         Earth are both ready the scene moves on by itself - the player
+         never has to press anything. A short beat lets the finished
+         neon sign land before the zoom-through. */
+      if(typedDone&&earthReady&&!done){
         done=true;
         if(logo)logo.classList.add('done');
         setTimeout(contFn,900);
@@ -114,9 +112,8 @@
       setTimeout(typeStep,delay);
     }
     function beginEarth(){
-      /* GLOBE REMOVAL (2026-12-03): the Earth reveal this used to
-         trigger is gone with the globe; the orbit audio cue stays -
-         it is the intro's own sound, not the globe's. */
+      var G=window.__espilGlobe;
+      if(G&&G.beginEarthReveal)G.beginEarthReveal();
       if(window.EspilAudio&&window.EspilAudio.onReturnToOrbit)window.EspilAudio.onReturnToOrbit();
     }
     function contFn(){
@@ -124,11 +121,44 @@
       window.__espilIntroActive=false;
       if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop();
       /* Slide-up (2026-10-06, per Han): the sign slides up and stays visible
-         over the landing as it goes. No fade-out. */
+         while the camera descends — Earth rises from the bottom. No fade-out. */
       beginEarth();
       intro.classList.add('leaving');
       setTimeout(function(){if(intro.parentNode)intro.parentNode.removeChild(intro);},2600);
     }
+    /* City switch reload (2026-10-16): after the reload startCityEntry
+       requests, re-select the pending city and click through its
+       ENTER button so the switch lands back at the entry sequence. */
+    (function(){
+      var name=null;
+      try{ name=sessionStorage.getItem('espil_pending_city'); if(name)sessionStorage.removeItem('espil_pending_city'); }catch(e){}
+      if(name)window.__espilHandoffCity=name; /* LANDING PACKAGE item 3: the direct-entry attempt below defers to a pending switch through this - its sessionStorage read alone always came back empty, the key already consumed here */
+      if(!name)return;
+      var tries=0;
+      (function poll(){
+        /* Budgets are generous on purpose: on a slow device or
+           connection the landing can take minutes to build the
+           markers, and a switch that expires silently strands the
+           player on the wrong city (found in VM QA, 2026-10-16).
+           The polls stop by themselves once entry begins.
+           Selection goes through window.__espilSelectCityByName:
+           markers/selectCity live in the globe script's IIFE and
+           are NOT visible from this script (the original direct
+           references were undefined forever - the switch never
+           fired on any machine). */
+        if(++tries>2400)return;
+        if(window.__espilCityKey)return; // an entry already began (manual or ours); stop.
+        if(!window.__espilSelectCityByName||!window.__espilSelectCityByName(name)){ setTimeout(poll,250); return; }
+        window.__espilHandoffEntry=true; /* startCityEntry takes the fast path: no landing theatre, the gate opens at once */
+        var et=0;
+        (function clickEnter(){
+          if(++et>2400)return;
+          var info=document.getElementById('city-info'),btn=document.getElementById('city-info-enter');
+          if(info&&btn&&(getComputedStyle(info).display!=='none'||document.documentElement.classList.contains('espil-handoff'))&&!btn.disabled){ btn.click(); return; }
+          setTimeout(clickEnter,250);
+        })();
+      })();
+    })();
     function boot(){
       if(!intro)return;
       /* #6 (Han 2nd QA): Path routing. A playable city path (/vancouver,
@@ -145,18 +175,43 @@
              city. '/vancouver.html' (the pair file's own name) matches
              nothing, exactly as before - the pending-city handoff
              drives that arrival. A bundle-less segment (e.g. /Seoul)
-             matches nothing either: since the globe removal
-             (2026-12-03) those paths no longer rewrite to the
-             landing at all. */
+             matches nothing either: that path serves the landing,
+             whose flow preselects the city (entry-flow). */
           var CITY_PATHS={vancouver:'Vancouver',auckland:'Auckland',tokyo:'Tokyo',newyork:'New York',paris:'Paris',london:'London'};
           var seg=(pth.split('/')[1]||'').toLowerCase().replace(/[^a-z0-9]/g,'');
           if(CITY_PATHS[seg]){pathMatch=seg;pathCity=CITY_PATHS[seg];}
         }
       }catch(e){}
       if(pathMatch){
-        /* Direct city entry: mark the path's city; monolith's
-           game-page boot seam resolves the path and opens the
-           gate chain (globe removal, 2026-12-03). */
+        /* Direct city entry: hide landing, auto-select the path's city */
+        window.__directCityEntry={city:pathCity,storePlaceId:storePlaceId};
+        /* Skip intro — go straight to map flow */
+        if(document.body)document.body.classList.add('direct-entry');
+        /* Auto-trigger after markers are ready. The original was a
+           single 2.5 s shot: on a slow device or connection the
+           markers are not built yet by then and the entry never
+           happens at all (found in VM QA, 2026-10-16). Poll until
+           ready instead, up to ~60 s. */
+        (function directEntryAttempt(n){
+          try{
+            /* A pending city switch (Auckland phase 1) owns the
+               selection on this load - do not fight it. The hook
+               consumes the flag, so polling simply resumes after. */
+            var pending=window.__espilHandoffCity||null;
+            try{ if(!pending)pending=sessionStorage.getItem('espil_pending_city'); }catch(e){}
+            var ee=document.getElementById('city-entry');
+            if(ee&&ee.getAttribute('aria-hidden')==='false')return; /* entry already started */
+            if(!pending&&window.__espilSelectCityByName&&window.__espilSelectCityByName(pathCity)){
+              /* Auto-click ENTER CITY after info panel shows */
+              setTimeout(function(){
+                var btn=document.getElementById('city-info-enter');
+                if(btn&&!btn.classList.contains('is-disabled'))btn.click();
+              },800);
+              return;
+            }
+          }catch(e){console.warn('Direct entry failed:',e);}
+          if(n<600)setTimeout(function(){directEntryAttempt(n+1);},500);
+        })(0);
       }
       sizeStars();initStars();
       requestAnimationFrame(drawStars);
@@ -183,9 +238,9 @@
         }else startTyping();
       }
       beginTyping();
-      if(window.__espilLandingReady){landingReady=true;maybeShowContinue();}
-      else window.addEventListener('espil-landing-ready',function(){landingReady=true;maybeShowContinue();});
-      setTimeout(function(){landingReady=true;maybeShowContinue();},45000);
+      if(window.__espilEarthReady){earthReady=true;maybeShowContinue();}      if(window.__espilEarthReady){earthReady=true;maybeShowContinue();}
+      else window.addEventListener('espil-earth-ready',function(){earthReady=true;maybeShowContinue();});
+      setTimeout(function(){earthReady=true;maybeShowContinue();},45000);
       intro.addEventListener('click',contFn);
       intro.addEventListener('touchend',function(e){e.preventDefault();contFn();},{passive:false});
       intro.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')e.preventDefault();contFn();});
