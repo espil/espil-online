@@ -534,7 +534,7 @@
     ensureDmDom();
     var p = $('espil-interact-prompt'); if (!p) return;
     if (peer && !menuPeer && !dmPanelOpen) {
-      p.innerHTML = '<b>F</b> · ' + escT(peer.name) + ' · ' + escT(dmT('interact'));
+      p.innerHTML = escT(peer.name) + ' · ' + escT(dmT('interact'));
       p.style.display = 'block';
     } else p.style.display = 'none';
   }
@@ -710,10 +710,9 @@
     if (ARENA_CHILD) return;   /* ARENA PLACE: the interact / DM keys stay down in an arena child */
     var ae = document.activeElement;
     var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
-    var nk = window.__espilNormKey ? window.__espilNormKey(e) : e.key; /* IME fix: the jamo for F (code KeyF) must open the menu too */
-    if ((nk === 'f' || nk === 'F') && nearPeer && !typing && document.body.classList.contains('in-map')) {
-      openInteractMenu(nearPeer);
-    } else if (e.key === 'Escape' && !e.__espilEscBacked) {
+    /* F shortcut removed (Han 2026-12-06): the peer prompt button
+       is the route. ESC-back stays. */
+    if (e.key === 'Escape' && !e.__espilEscBacked) {
       var _anyPeer = !!menuPeer;
       if (menuPeer) closeInteractMenu();
       var card = $('espil-peer-card'); if (card && card.style.display === 'block') { card.style.display = 'none'; _anyPeer = true; }

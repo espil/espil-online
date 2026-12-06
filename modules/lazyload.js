@@ -110,7 +110,7 @@
       }
       if (name === 'panels.js') {
         nudgePanels();
-        /* A P press or CHAR click that arrived while panels.js
+        /* A CHAR click that arrived while panels.js
            was still loading expressed the intent to OPEN the
            profile; fulfil it now that the module is resident
            (its own key binding serves every later press). */
@@ -209,29 +209,32 @@
       if (cs.classList.contains('auth-open')) load('social.js');
     }).observe(cs, { attributes: true, attributeFilter: ['class'] });
   })();
-  document.addEventListener('keydown', function (e) {
-    var ae = document.activeElement, tag = (ae && ae.tagName) || '';
-    if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    var k = ((window.__espilNormKey ? window.__espilNormKey(e) : e.key) || '').toLowerCase(); /* IME fix: jamo -> letter via the monolith helper, raw key if it is absent */
-    if (k === 'i') load('panels.js');
-    if (k === 'p') { if (!loaded['panels.js']) pendingProfile = true; load('panels.js'); }
-    if (k === 'o') socialBundle();
-    if (k === 'm') load('map-search.js');
-  }, true);
   document.addEventListener('contextmenu', function () { load('panels.js'); }, true);
-  /* The HUD menu's CHAR button opens the self profile (panels.js).
-     Its pointerdown is the earliest seam: start the import in the
-     capture phase, before the HUD's own handler falls back to the
-     P key, so the profile renders with the least delay. */
+  /* Button preload seams (Han 2026-12-06): the menu/sheet/book
+     buttons are the routes now, so their pointerdown is the
+     earliest import seam - capture phase, before the button's
+     own handler runs. */
   document.addEventListener('pointerdown', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     var slot = t.closest('#kb-menu .move-slot');
-    if (!slot) return;
-    var mn = slot.querySelector('.mn');
-    if (mn && mn.textContent === 'CHAR') {
-      if (!loaded['panels.js']) pendingProfile = true;
-      load('panels.js');
+    if (slot) {
+      var mn = slot.querySelector('.mn');
+      var label = mn ? mn.textContent : '';
+      if (label === 'CHAR') {
+        if (!loaded['panels.js']) pendingProfile = true;
+        load('panels.js');
+      } else if (label === 'INV') load('panels.js');
+      else if (label === 'FRIENDS') socialBundle();
+      else if (label === 'MAP') load('map-search.js');
+      return;
+    }
+    var row = t.closest('[data-sheet], [data-book-go]');
+    if (row) {
+      var id = row.getAttribute('data-sheet') || row.getAttribute('data-book-go');
+      if (id === 'bag') load('panels.js');
+      else if (id === 'friends') socialBundle();
+      else if (id === 'map') load('map-search.js');
     }
   }, true);
   document.addEventListener('click', function (e) {

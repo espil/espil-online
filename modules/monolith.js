@@ -1011,7 +1011,7 @@
        through __espilLang(); Korean values are the exact strings
        that shipped before this package. */
     var ESPIL_TAIL_STR={
-      en:{charAlreadySet:'Your character is already set. Entering with your saved character.',lunarisDesignated:'Lunaris · The designated character for this account',bodyLockSuffix:' · Appearance changes are available with an Appearance Change Ticket from the shop',ticketBadge:'{n} Appearance Change Ticket(s) available - changing and confirming uses 1',firstSetupHint:'The first setup is free. Later appearance changes are available at the shop.',villageClosed:'This building is outside the village and cannot be entered. Create an account to roam the whole city.',villageEdge:'This is the edge of the village. Create an account to roam the whole city.',noFood:'You have nothing to eat - you can buy food at a shop in the village',lmButton:'Landmark activities',photoTake:'Take a photo',photoClose:'Close',lmEat:'Eat food',lmSwim:'Swim',swimNotice:'You can enter the water at the edge of the dock',lmBoat:'Ride the boat',boatAutoDeploy:'The boat comes out on its own when you enter the water',lmArena:'Go to the arena',lmLogin:'Have an account? Log in',accountFallback:'Create an account to roam the whole city',lmFish:'Go fishing',fishGuideNotice:'Press Space at the waterside to start fishing'}};
+      en:{charAlreadySet:'Your character is already set. Entering with your saved character.',lunarisDesignated:'Lunaris · The designated character for this account',bodyLockSuffix:' · Appearance changes are available with an Appearance Change Ticket from the shop',ticketBadge:'{n} Appearance Change Ticket(s) available - changing and confirming uses 1',firstSetupHint:'The first setup is free. Later appearance changes are available at the shop.',villageClosed:'This building is outside the village and cannot be entered. Create an account to roam the whole city.',villageEdge:'This is the edge of the village. Create an account to roam the whole city.',noFood:'You have nothing to eat - you can buy food at a shop in the village',lmButton:'Landmark activities',photoTake:'Take a photo',photoClose:'Close',lmEat:'Eat food',lmSwim:'Swim',swimNotice:'You can enter the water at the edge of the dock',lmBoat:'Ride the boat',boatAutoDeploy:'The boat comes out on its own when you enter the water',lmArena:'Go to the arena',lmLogin:'Have an account? Log in',accountFallback:'Create an account to roam the whole city',lmFish:'Go fishing',fishGuideNotice:'Tap USE at the waterside to start fishing'}};
     function espilTailT(k,vars){ var c='en'; try{ c=window.__espilLang()||'en'; }catch(e){} var l=ESPIL_TAIL_STR[c]||ESPIL_TAIL_STR.en; var s=l[k]||ESPIL_TAIL_STR.en[k]||k; if(vars)for(var key in vars)s=s.split('{'+key+'}').join(vars[key]); return s; }
     function espilCharServerSync(prev,gender,bodyChoice){
       if(espilGuestNow())return;
@@ -5964,9 +5964,9 @@
       walkPlayer.pos.y+=1.5;
       if(walkPlayer.av&&walkPlayer.av.group)walkPlayer.av.group.visible=true;
       if(walkPlayer.av&&walkPlayer.av.playAnim)try{walkPlayer.av.playAnim('idle');}catch(e){}
-      console.log('[Vehicle] Summoned airplane — arrows move, SHIFT up, SPACE down, B releases');
+      console.log('[Vehicle] Summoned airplane - arrows move, SHIFT up, hold USE down, FLY button releases');
       var t=document.getElementById('toast');
-      if(t){t.textContent='✈️ Fly/ride on (SHIFT up, SPACE down, B to release)';t.classList.add('show');
+      if(t){t.textContent='✈️ Fly/ride on (SHIFT up, hold USE to descend, FLY button to release)';t.classList.add('show');
         clearTimeout(t._it);t._it=setTimeout(function(){t.classList.remove('show');},2500);}
     }
     /* Batch G: clear the fly state WITHOUT a fall - used when an
@@ -6140,7 +6140,7 @@
          by any overhead collider and by the altitude ceiling. --- */
       var vy=0;
       if(walkKeys['shift'])vy+=ESPIL_FLY_V_SPEED;
-      if(walkKeys[' '])vy-=ESPIL_FLY_V_SPEED;
+      if(window.__espilUseHeld)vy-=ESPIL_FLY_V_SPEED;
       if(vy!==0){
         var ny=p.pos.y+vy*dt;
         if(vy<0){ var sup=espilSupportAt(p.pos.x,p.pos.z,p.pos.y)+ESPIL_FLY_HOVER; if(ny<sup)ny=sup; }
@@ -6655,7 +6655,7 @@
       var coarse=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
       if(hint)hint.textContent=coarse?
         'Left stick walks (full tilt = run) \u00B7 drag to look around \u00B7 JUMP to hop (twice = double jump)':
-        'Arrow keys walk \u00B7 SHIFT jump (twice = double jump) \u00B7 SPACE interact \u00B7 Q punch \u00B7 W kick \u00B7 E quote tool \u00B7 R defense \u00B7 K skills \u00B7 drag to look \u00B7 ESC to leave';
+        'Arrow keys walk \u00B7 SHIFT jump (twice = double jump) \u00B7 USE button interacts \u00B7 drag to look \u00B7 ESC back';
       cityPhasePanel.setAttribute('aria-hidden','false');
       document.getElementById('city-status').classList.add('is-city');
       setCityStatusGateHidden(false); /* entry gates done: is-city + in-map CSS take over */
@@ -6904,7 +6904,7 @@
        toast channel instead of Cauldron's dialogue panel. */
     function espilSpaceTooFar(){
       var t=document.getElementById('toast'); if(!t)return;
-      t.textContent='No building or shop is close enough to interact with. Move closer to a building or shop, then press Space.';
+      t.textContent='No building or shop is close enough to interact with. Move closer to a building or shop, then tap USE.';
       t.classList.add('show');
       clearTimeout(t._sf);
       t._sf=setTimeout(function(){t.classList.remove('show');},3400);
@@ -7044,12 +7044,10 @@
             else if(action==='enter')enterStoreWebsite();
           });
         });
-        /* ESC closes modal; arrows + Enter navigate list */
+        /* ESC closes modal; list rows are buttons (Han 2026-12-06) */
         document.addEventListener('keydown',function(e){
           var m=document.getElementById('store-modal');
           if(!m||m.classList.contains('hidden'))return;
-          var listView=document.getElementById('store-list-view');
-          var isList=!listView.classList.contains('hidden');
           if(e.key==='Escape'){
             m.classList.add('hidden');
             e.__espilEscBacked=true; /* ESC = BACK: this press is spent (monolith in-map branch reads the mark) */
@@ -7057,19 +7055,6 @@
                top name pill is retired - names float on buildings now) */
             var ip=document.getElementById('interact-prompt');
             if(ip&&typeof nearBldg!=='undefined'&&nearBldg&&!(typeof ESPIL_P1!=='undefined'&&ESPIL_P1))ip.classList.remove('hidden'); /* P1: the proximity tick restores it under the anchor gate */
-          }else if(isList&&currentStores.length>0){
-            if(e.key==='ArrowDown'){
-              e.preventDefault();
-              setStoreSel((storeSelIdx+1)%currentStores.length);
-            }else if(e.key==='ArrowUp'){
-              e.preventDefault();
-              setStoreSel((storeSelIdx-1+currentStores.length)%currentStores.length);
-            }else if(e.key==='Enter'||e.key===' '){
-              /* Han 2026-10-14 #2: SPACEBAR confirms the highlighted store.
-                 (Re-applied 2026-10-14 after the working-copy overwrite.) */
-              e.preventDefault();
-              showStoreDetail(storeSelIdx);
-            }
           }
         });
       }
@@ -7164,10 +7149,11 @@
       panel.setAttribute('aria-hidden',String(!open));
       if(open&&window.EspilAudio&&window.EspilAudio.tick)window.EspilAudio.tick();
     }
-    /* Character custom is OUT for now (Han 2026-10-18): the CHAR
-       button renders deactivated and the panel cannot be opened
-       (closing still works). Flip this one flag to bring it back. */
-    var espilCharCustomOff=true;
+    /* Character panel: the CHAR button is its route (Han
+       2026-12-06, shortcuts to buttons). The 2026-10-18
+       deactivation flag is flipped off so the button opens the
+       status/outfit panel it names. */
+    var espilCharCustomOff=false;
     function toggleCharacterPanel(force){
       if(espilCharCustomOff&&force!==false)return;
       var panel=document.getElementById('character-panel');
@@ -7253,34 +7239,12 @@
       if(cs)cs.classList.add('gate-hidden');
     };
     /* Settings menu wiring (Han batch 5 #3, 2026-10-20): gear,
-       Return to Earth, button settings (rebindable Jump / Interact /
-       Stall, persisted), sound settings (music volume + mute,
+       Return to Earth, sound settings (music volume + mute,
        persisted and honoured by the theme fades), developer info.
-       Log out stays disabled in the guest build. */
-    var espilKeybinds={jump:'Shift',interact:' ',stall:'y'};
-    try{ var _kb=JSON.parse(localStorage.getItem('espil_keybinds')||'null'); if(_kb&&_kb.jump&&_kb.interact&&_kb.stall)espilKeybinds=_kb; }catch(e){}
+       The button-settings rebind rows are REMOVED (Han 2026-12-06:
+       panel/function shortcuts are buttons now; a stored
+       espil_keybinds record is left unread - option A). */
     window.__espilBgmVol=(function(){ var v=parseFloat(localStorage.getItem('espil_bgm_vol')); return isNaN(v)?0.5:Math.max(0,Math.min(1,v)); })();
-    var espilKbArm=null;
-    function espilKbLabel(k){ return k===' '?'Space':(k&&k.length===1?k.toUpperCase():k); }
-    function espilKbPaint(){
-      var j=document.getElementById('kb-jump'), i=document.getElementById('kb-interact'), s=document.getElementById('kb-stall');
-      if(j)j.textContent=espilKbArm==='jump'?'Press a key...':espilKbLabel(espilKeybinds.jump);
-      if(i)i.textContent=espilKbArm==='interact'?'Press a key...':espilKbLabel(espilKeybinds.interact);
-      if(s)s.textContent=espilKbArm==='stall'?'Press a key...':espilKbLabel(espilKeybinds.stall);
-    }
-    document.addEventListener('keydown',function(e){
-      if(!espilKbArm)return;
-      e.preventDefault(); e.stopPropagation();
-      if(e.key!=='Escape'){
-        /* IME fix (2026-11-23): store the NORMALIZED key - a rebind
-           armed in Hangul mode would otherwise persist the jamo
-           itself as the binding and never match again. */
-        var nk=window.__espilNormKey?window.__espilNormKey(e):e.key;
-        espilKeybinds[espilKbArm]=(espilKbArm==='stall'&&nk.length===1)?nk.toLowerCase():nk;
-        try{ localStorage.setItem('espil_keybinds',JSON.stringify(espilKeybinds)); }catch(err){}
-      }
-      espilKbArm=null; espilKbPaint();
-    },true);
     function espilApplyBgmVol(){
       var v=window.__espilBgmVol;
       document.querySelectorAll('audio').forEach(function(a){ try{a.volume=v;}catch(e){} });
@@ -7321,12 +7285,6 @@
         toggleSettingsPanel(false);
         if(typeof window.__espilOpenAuth==='function')window.__espilOpenAuth();
       });
-      [['kb-jump','jump'],['kb-interact','interact'],['kb-stall','stall']].forEach(function(pair){
-        var b=document.getElementById(pair[0]);
-        if(b)b.addEventListener('click',function(){ espilKbArm=pair[1]; espilKbPaint(); });
-      });
-      var rs=document.getElementById('kb-reset');
-      if(rs)rs.addEventListener('click',function(){ espilKeybinds={jump:'Shift',interact:' ',stall:'y'}; try{localStorage.setItem('espil_keybinds',JSON.stringify(espilKeybinds));}catch(e){} espilKbArm=null; espilKbPaint(); });
       var sl=document.getElementById('set-vol');
       if(sl)sl.addEventListener('input',function(){ window.__espilBgmVol=sl.value/100; try{localStorage.setItem('espil_bgm_vol',String(window.__espilBgmVol));}catch(e){} espilApplyBgmVol(); });
       var mu=document.getElementById('set-mute');
@@ -7338,7 +7296,7 @@
       });
       var dv=document.getElementById('set-devinfo-btn');
       if(dv)dv.addEventListener('click',function(){ var d=document.getElementById('set-devinfo'); if(d)d.style.display=(d.style.display==='none'?'block':'none'); });
-      espilKbPaint(); espilApplyBgmVol();
+      espilApplyBgmVol();
     })();
     function toggleFriendsPanel(force){
       var panel=document.getElementById('friends-panel');
@@ -7605,7 +7563,7 @@
       c.strokeStyle='#c9a15a';c.lineWidth=6;c.strokeRect(4,4,504,120);
       c.fillStyle='#ffe9a8';c.textAlign='center';c.textBaseline='middle';
       var posts=(s&&s.posts)||[];
-      var line1=((s&&s.name)||'My Stall'),line2='Press Y to add a post';
+      var line1=((s&&s.name)||'My Stall'),line2='Tap STALL to add a post';
       if(line1.length>26)line1=line1.slice(0,26)+'…';
       if(posts.length){
         var p=posts[0];
@@ -8839,7 +8797,7 @@
         var _acx=p.pos.x-ESPIL_ARENA_INT.x, _acz=p.pos.z-ESPIL_ARENA_INT.z, _acr=Math.sqrt(_acx*_acx+_acz*_acz);
         if(_acr>25.4){ p.pos.x=ESPIL_ARENA_INT.x+_acx/_acr*25.4; p.pos.z=ESPIL_ARENA_INT.z+_acz/_acr*25.4; }
         var _add=espilInsideDoor?Math.sqrt((p.pos.x-espilInsideDoor.x)*(p.pos.x-espilInsideDoor.x)+(p.pos.z-espilInsideDoor.z)*(p.pos.z-espilInsideDoor.z)):99;
-        if(_add<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Press Space to leave the arena'); }
+        if(_add<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Tap USE to leave the arena'); }
         if(_add>=1.8)espilInsideHint=false;
         return;
       }
@@ -8857,7 +8815,7 @@
           if(p.pos.z>_pr.z1-0.6)p.pos.z=_pr.z1-0.6;
         }
         var _pdd=espilInsideDoor?Math.sqrt((p.pos.x-espilInsideDoor.x)*(p.pos.x-espilInsideDoor.x)+(p.pos.z-espilInsideDoor.z)*(p.pos.z-espilInsideDoor.z)):99;
-        if(_pdd<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Press Space to leave'); }
+        if(_pdd<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Tap USE to leave'); }
         if(_pdd>=1.8)espilInsideHint=false;
         return;
       }
@@ -8936,21 +8894,6 @@
       function onReady(){
         var e=document.getElementById('bldg-enter'), c=document.getElementById('bldg-cancel'), x=document.getElementById('bldg-close');
         if(e)e.addEventListener('click',espilEnterBuilding);
-        /* Building entry by keyboard (Han 2026-10-28): while the
-           building panel is open, Enter enters. Capture phase on
-           document so it wins over the world keydown's
-           Enter-opens-chat; the typing guard leaves chat and text
-           fields on their own Enter. */
-        document.addEventListener('keydown',function(ev){
-          if(ev.key!=='Enter'||ev.repeat)return;
-          var ae=document.activeElement,at=(ae&&ae.tagName)||'';
-          if(/INPUT|TEXTAREA|SELECT/.test(at))return;
-          var bp=document.getElementById('bldg-panel');
-          if(bp&&bp.getAttribute('aria-hidden')==='false'&&espilBldgPanelRec){
-            ev.preventDefault(); ev.stopPropagation();
-            espilEnterBuilding();
-          }
-        },true);
         if(c)c.addEventListener('click',closeBuildingPanel);
         if(x)x.addEventListener('click',closeBuildingPanel);
         var sc=document.getElementById('shop-close'), sle=document.getElementById('shop-leave'), st1=document.getElementById('shop-tab-shop'), st2=document.getElementById('shop-tab-contact');
@@ -9820,22 +9763,26 @@
       showChatBubble(t); /* Han 2026-10-16 #11 */
     }
     function initSkillHud(){
-      /* QA (UI room, 2026-10-08): keyboard-style menu buttons on right (desktop only). */
+      /* Menu buttons on the right (desktop): every panel/function
+         action is a button here (Han 2026-12-06) - no key badges,
+         no shortcut handlers behind them. */
       var kbm=document.getElementById('kb-menu');
       if(kbm&&!kbm.children.length){
         var menus=[
-          {key:'M',label:'MAP',fn:function(){if(window.__espilToast)window.__espilToast('Map stages arrive with the UI update.');}},
-          {key:'I',label:'INV',fn:function(){toggleInventory();}},
-          {key:'P',label:'CHAR',off:true,fn:function(){toggleCharacterPanel();}},
-          {key:'\u2699',label:'SET',fn:function(){toggleSettingsPanel();}}
+          {icon:'\uD83D\uDDFA\uFE0F',label:'MAP',aria:'Map',fn:function(){cycleMapStage();}},
+          {icon:'\uD83C\uDF92',label:'INV',aria:'Inventory',fn:function(){toggleInventory();}},
+          {icon:'\uD83D\uDC64',label:'CHAR',aria:'Character',fn:function(){toggleCharacterPanel();}},
+          {icon:'\uD83E\uDDFA',label:'STALL',aria:'Stall',fn:function(){toggleStallPanel();}},
+          {icon:'\uD83D\uDC65',label:'FRIENDS',aria:'Friends',fn:function(){window.__espilButtons.friends();}},
+          {icon:'\u2708\uFE0F',label:'FLY',aria:'Fly',fn:function(){summonVehicle();}},
+          {icon:'\u2699\uFE0F',label:'SET',aria:'Settings',fn:function(){toggleSettingsPanel();}}
         ];
         menus.forEach(function(m){
           var b=document.createElement('button');
           b.type='button';b.className='move-slot';
-          b.setAttribute('aria-label',m.label+' ('+m.key+')');
-          b.innerHTML='<span class="key">'+m.key+'</span><span class="mn">'+m.label+'</span>';
-          if(m.off){ b.disabled=true; b.classList.add('is-off'); b.setAttribute('aria-disabled','true'); }
-          else b.addEventListener('pointerdown',function(e){e.preventDefault();m.fn();});
+          b.setAttribute('aria-label',m.aria);
+          b.innerHTML='<span class="sicon">'+m.icon+'</span><span class="mn">'+m.label+'</span>';
+          b.addEventListener('pointerdown',function(e){e.preventDefault();m.fn();});
           kbm.appendChild(b);
         });
       }
@@ -11709,11 +11656,37 @@
        merged definition - Batch 5). */
     initChat();
     (function wireSkillHud(){
-      /* INTERACT button (Han 2026-10-20 mobile layout): the touch
-         twin of Space - wall jump first while climbing, then the
-         building/store interact, exactly the keydown order. */
+      /* INTERACT button: the USE surface on every pointer (Han
+         2026-12-06) - wall jump first while climbing, then the
+         building/store interact. While flying, holding USE is
+         the descend control (the old Space-descend role). */
       var itb=document.getElementById('map-interact');
-      if(itb)itb.addEventListener('pointerdown',function(e){e.preventDefault();if(!espilSpaceWallJump())tryInteract();});
+      if(itb)itb.addEventListener('pointerdown',function(e){
+        e.preventDefault();
+        window.__espilUseHeld=true;
+        if(walkPlayer&&walkPlayer.flying)return;
+        if(!espilSpaceWallJump())tryInteract();
+      });
+      window.addEventListener('pointerup',function(){window.__espilUseHeld=false;});
+      window.addEventListener('pointercancel',function(){window.__espilUseHeld=false;});
+      /* The interact prompt itself is a button too. */
+      var ipb=document.getElementById('interact-prompt');
+      if(ipb)ipb.addEventListener('click',function(){if(!espilSpaceWallJump())tryInteract();});
+      /* Button hooks: the one direct-call surface every menu,
+         sheet, book and action button uses (Han 2026-12-06). */
+      window.__espilButtons={
+        inventory:function(){toggleInventory();},
+        character:function(){toggleCharacterPanel();},
+        stall:function(){toggleStallPanel();},
+        friends:function(){
+          if(window.__espilSocialToggleFriends)window.__espilSocialToggleFriends();
+          else toggleFriendsPanel();
+        },
+        map:function(){cycleMapStage();},
+        fly:function(){summonVehicle();},
+        settings:function(){toggleSettingsPanel();},
+        interact:function(){if(!espilSpaceWallJump())tryInteract();}
+      };
       /* QA #14 (UI room): inventory + character panel close handlers. */
       var ic=document.getElementById('inv-close');
       if(ic)ic.addEventListener('click',function(){toggleInventory(false);});
@@ -11932,48 +11905,12 @@
         return;
       }
       if(k===' '||k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight')e.preventDefault();
-      walkKeys[k.toLowerCase()]=true;
-      /* QA #8 (2026-10-06): Shift=jump, Space=interact. Shift-run deprecated. */
-      /* Batch G conflict resolution: while fly/ride is active, SHIFT is
-         ascend and SPACE is descend (Han 2026-11-03), so the ground
-         jump/interact bindings stay silent in the air. They are
-         untouched on the ground. */
-      if(k===espilKeybinds.jump&&!e.repeat&&!(walkPlayer&&walkPlayer.flying))tryJump();
-      if(k===espilKeybinds.interact&&!e.repeat&&!(walkPlayer&&walkPlayer.flying)){ if(!espilSpaceWallJump())tryInteract(); }
-      /* Han 2026-10-10 #8: B summons/dismounts fly vehicle */
-      if(k.toLowerCase()==='b'&&!e.repeat){
-        if(typeof summonVehicle==='function')summonVehicle();
-      }
-      /* REMOVAL PACKAGE 3f (plan D-6): the pattern row is gone -
-         skillSlotForKey / doMove left with the proficiency
-         remnants, so ASDF / R reach only the walk keys above
-         and fire nothing. The keep-side key chain follows. */
-      var ae=document.activeElement,atag=(ae&&ae.tagName)||'';
-      if(!/INPUT|TEXTAREA|SELECT/.test(atag)){
-        var lk=k.toLowerCase();
-        if(lk==='i'){
-          /* QA #14 (UI room): I toggles inventory. */
-          if(!e.repeat)toggleInventory();
-        }else if(lk==='p'){
-          /* QA #14 (UI room): P toggles character status + outfit. */
-          if(!e.repeat)toggleCharacterPanel();
-        }else if(lk===espilKeybinds.stall){
-          /* Stall system (Han, 2026-10-19): Y toggles the personal
-             stall panel (and opens a stall at your spot if none is
-             out yet). Friends/party is on O (Han 2026-11-03). */
-          if(!e.repeat)toggleStallPanel();
-        }else if(lk==='o'){
-          /* QA #18 (UI room, 2026-10-09): friends/party - moved from
-             Y to U on 2026-10-19 when Y became the stall key, then
-             to O on 2026-11-03 (Han round 3 #5: P is the profile
-             key; friends/party lives on O). */
-          if(!e.repeat)toggleFriendsPanel();
-        }else if(lk==='m'){
-          /* QA #7 (UI room, 2026-10-09): M cycles map stages 1→2→3→1. */
-          if(!e.repeat)cycleMapStage();
-        }
-        /* Note: M (map cycle 1→2→3→1) not applied — shared copy has no 3-stage map. */
-      }
+      if(k!==' ')walkKeys[k.toLowerCase()]=true;
+      /* Core input only (Han 2026-12-06): arrows/A/D walk and turn,
+         Shift jumps (ascend while flying), Enter chats, ESC backs.
+         Every panel/function action is a button - I/P/Y/O/M/B/F and
+         Space-interact handlers are removed, not rebound. */
+      if(k==='Shift'&&!e.repeat&&!(walkPlayer&&walkPlayer.flying))tryJump();
     });
     document.addEventListener('keyup',function(e){
       /* IME fix (2026-11-23): the SAME normalization as keydown,
@@ -13537,10 +13474,6 @@
       if(selected&&targetDistance>5.7)clearSelection();
     }
     canvas.addEventListener('wheel',function(event){event.preventDefault();if(cityPhaseActive){mapZoom(event.deltaY*.01);return;}zoomBy(event.deltaY*.006);},{passive:false});
-    canvas.addEventListener('keydown',function(event){
-      if(event.key==='+'||event.key==='='){event.preventDefault();zoomBy(-.7);}
-      if(event.key==='-'||event.key==='_'){event.preventDefault();zoomBy(.7);}
-    });
     canvas.addEventListener('pointerdown',function(event){
       if(cityPhaseActive){mapPointerDown(event);return;}
       if(event.cancelable)event.preventDefault();

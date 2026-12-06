@@ -401,7 +401,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
           <!-- Step 1: Choose a place (action window) -->
           <div id="store-list-view">
             <h3 data-i18n="storeChoose">Choose a place</h3>
-            <p style="font-size:.8rem;color:#9fb3c8;margin:-8px 0 12px;" data-i18n="storeHint">↑↓ to select, Enter to interact, ESC to cancel</p>
+            <p style="font-size:.8rem;color:#9fb3c8;margin:-8px 0 12px;" data-i18n="storeHint">Tap a place to interact, ESC to cancel</p>
             <div id="store-list"></div>
           </div>
           <!-- Step 2: Place info (separate screen) -->
@@ -423,7 +423,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       <div class="city-message" id="city-message" aria-live="polite">Choose your city</div>
     </div>
       <div class="building-name hidden" id="building-name" aria-live="polite"><span class="loc-dot"></span><span id="building-name-text"></span></div>
-      <div class="interact-prompt hidden" id="interact-prompt"><span class="key">SPACE</span><span data-i18n="interact">Interact</span></div>
+      <div class="interact-prompt hidden" id="interact-prompt" role="button" aria-label="Interact"><span data-i18n="interact">Interact</span></div>
 
     <div class="city-info" id="city-info" aria-hidden="true" role="dialog" aria-label="City details">
       <button class="city-info-back" id="city-info-back" type="button" aria-label="Back to globe">&#8592;</button>
@@ -464,35 +464,12 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       </div>
     </div>
     <section id="quickbar" aria-label="Quick slots">
-      <!-- Han PC verdict round 3 #5: HP/MP mini glass flasks live in the quickbar grid. -->
-      <div class="flask-wrap" id="hp-flask-wrap">
-        <div class="flask hp" aria-hidden="true">
-          <div class="slosh">
-            <div class="water" id="hp-water" style="--p:100"><div class="surface"></div><div class="wave"></div><div class="wave back"></div><div class="wave deep"></div></div>
-            <div class="swirl" id="hp-swirl" style="--p:100"><i></i></div>
-            <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span><span class="bubble b4"></span><span class="bubble b5"></span>
-          </div>
-          <div class="glass-shade"></div><div class="glass-shine"></div>
-          <div class="pct"><span id="hp-pct">100</span><small>%</small></div>
-        </div>
-      </div>
-      <div class="flask-wrap" id="mp-flask-wrap">
-        <div class="flask mp" aria-hidden="true">
-          <div class="slosh">
-            <div class="water" id="mp-water" style="--p:100"><div class="surface"></div><div class="wave"></div><div class="wave back"></div><div class="wave deep"></div></div>
-            <div class="swirl" id="mp-swirl" style="--p:100"><i></i></div>
-            <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span><span class="bubble b4"></span><span class="bubble b5"></span>
-          </div>
-          <div class="glass-shade"></div><div class="glass-shine"></div>
-          <div class="pct"><span id="mp-pct">100</span><small>%</small></div>
-        </div>
-      </div>
       <div class="kb-main">
         <!-- QA #13 (UI room, 2026-10-06): 1234 item bar. -->
         <div class="kb-row" id="item-row" aria-label="Item slots"></div>
         <div class="kb-row" id="move-row" aria-label="Attack moves"></div>
       </div>
-      <div class="kb-menu" id="kb-menu" aria-label="Menu shortcuts"></div>
+      <div class="kb-menu" id="kb-menu" aria-label="Menu"></div>
     </section>
     <!-- Han 2026-10-14: city name, once, big and front-center on entry. -->
     <div id="city-intro" aria-hidden="true"><div><span class="ci-name" id="city-intro-name">Vancouver</span><span class="ci-sub">ESPIL ONLINE</span></div></div>
@@ -522,14 +499,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <p class="set-note">Choosing a city returns you to the globe, on approach to that city. The current city is selected by default.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         </div>
-        <label style="margin-top:16px;" data-i18n="buttonSettings">BUTTON SETTINGS</label>
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span data-i18n="kbJump">Jump</span><button class="pill-btn" id="kb-jump" type="button">Shift</button></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span data-i18n="kbInteract">Interact</span><button class="pill-btn" id="kb-interact" type="button">Space</button></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span data-i18n="kbStall">Stall</span><button class="pill-btn" id="kb-stall" type="button">Y</button></div>
-          <button class="pill-btn" id="kb-reset" type="button" style="align-self:flex-start;" data-i18n="kbReset">Reset buttons</button>
-        </div>
-        <p class="set-note" data-i18n="kbNote">Choose a button, then press the new key. Movement stays on the arrow keys and the joystick.</p>
         <label style="margin-top:16px;" data-i18n="soundSettings">SOUND SETTINGS</label>
         <div style="display:flex;align-items:center;gap:10px;">
           <span data-i18n="musicVol">Music volume</span>
@@ -568,7 +537,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <div class="st-head">
           <div>
             <h2 data-i18n="invTitle">INVENTORY</h2>
-            <p class="st-sub" data-i18n="invSub">Your belongings. Press I to close.</p>
+            <p class="st-sub" data-i18n="invSub">Your belongings.</p>
           </div>
           <button class="st-close" id="inv-close" type="button" aria-label="Close inventory">&#10005;</button>
         </div>
@@ -581,7 +550,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <div class="st-head">
           <div>
             <h2 data-i18n="charPanelTitle">CHARACTER</h2>
-            <p class="st-sub" data-i18n="charPanelSub">Status and outfit. Press P to close.</p>
+            <p class="st-sub" data-i18n="charPanelSub">Status and outfit.</p>
           </div>
           <button class="st-close" id="char-close" type="button" aria-label="Close character panel">&#10005;</button>
         </div>
@@ -594,7 +563,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <div class="st-head">
           <div>
             <h2 data-i18n="friendsTitle">FRIENDS / PARTY</h2>
-            <p class="st-sub" data-i18n="friendsSub">Press P to close. Right-click a character to invite or add a friend.</p>
+            <p class="st-sub" data-i18n="friendsSub">Right-click a character to invite or add a friend.</p>
           </div>
           <button class="st-close" id="friends-close" type="button" aria-label="Close friends panel">&#10005;</button>
         </div>
@@ -617,7 +586,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
         <div class="st-head">
           <div>
             <h2 data-i18n="stallTitle">My Stall</h2>
-            <p class="st-sub" data-i18n="stallSub">Press Y to close. You can open one stall per city.</p>
+            <p class="st-sub" data-i18n="stallSub">You can open one stall per city.</p>
           </div>
           <button class="st-close" id="stall-close" type="button" aria-label="Close stall panel">&#10005;</button>
         </div>

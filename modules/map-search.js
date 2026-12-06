@@ -88,10 +88,10 @@
   }
   function closeMapToSmall() {
     try { if (input) input.blur(); } catch (e) {}
-    /* one M cycle takes stage 3 back to stage 1 through the game's
-       own handler (focus is off the input now, so the key counts) */
+    /* one map-button cycle takes stage 3 back to stage 1 through
+       the game's own button hook (Han 2026-12-06) */
     try {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true }));
+      if (window.__espilButtons && window.__espilButtons.map) window.__espilButtons.map();
     } catch (e) {}
   }
 

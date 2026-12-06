@@ -179,11 +179,13 @@
     return Math.hypot(pose.x - v.x, pose.z - v.z);
   }
   function shopOpen() { var o = document.getElementById('shop-ui'); return !!(o && o.getAttribute('aria-hidden') === 'false'); }
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== ' ' && e.code !== 'Space') return;
-    if (e.repeat || !isKonbiniya() || !counterNear || shopOpen()) return;
-    var ae = document.activeElement, at = (ae && ae.tagName) || '';
-    if (/INPUT|TEXTAREA|SELECT/.test(at)) return;
+  /* Counter shop opens from the USE button / interact prompt
+     (Han 2026-12-06; the Space handler is removed). Capture phase
+     so the counter wins over the generic interact route. */
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('#map-interact, #interact-prompt')) return;
+    if (!isKonbiniya() || !counterNear || shopOpen()) return;
     e.preventDefault(); e.stopPropagation();
     if (window.__espilOpenShop) window.__espilOpenShop();
   }, true);
@@ -265,7 +267,7 @@
       counterNear = counterDistance() < 2.4;
       if (counterNear && !shopOpen() && Date.now() - lastHintAt > 6000) {
         lastHintAt = Date.now();
-        toast('Press Space to pay at the counter');
+        toast('Tap USE to pay at the counter');
       }
     } else counterNear = false;
     fpTick();

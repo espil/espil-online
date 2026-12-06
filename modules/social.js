@@ -563,10 +563,12 @@
     var ae = document.activeElement, tag = (ae && ae.tagName) || '';
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     if (!inMap()) return;
-    var k = ((window.__espilNormKey ? window.__espilNormKey(e) : e.key) || '').toLowerCase(); /* IME fix: jamo -> letter via the monolith helper, raw key if it is absent */
-    if (k === 'o' && !e.repeat) { e.preventDefault(); e.stopPropagation(); togglePanel(); }
-    else if (k === 'escape') { var p = panelEl(); if (p && p.getAttribute('aria-hidden') === 'false') { e.preventDefault(); e.stopPropagation(); e.__espilEscBacked = true; togglePanel(false); } } /* ESC = BACK: claim the press so no second layer closes under it */
+    var k = ((window.__espilNormKey ? window.__espilNormKey(e) : e.key) || '').toLowerCase();
+    /* O shortcut removed (Han 2026-12-06): the FRIENDS button is
+       the route, through __espilSocialToggleFriends below. */
+    if (k === 'escape') { var p = panelEl(); if (p && p.getAttribute('aria-hidden') === 'false') { e.preventDefault(); e.stopPropagation(); e.__espilEscBacked = true; togglePanel(false); } } /* ESC = BACK: claim the press so no second layer closes under it */
   }, true);
+  window.__espilSocialToggleFriends = function (force) { togglePanel(force); };
   (function watchPanel() {
     var p = panelEl(); if (!p) { setTimeout(watchPanel, 800); return; }
     new MutationObserver(function () { if (p.getAttribute('aria-hidden') === 'false') renderPanel(); })

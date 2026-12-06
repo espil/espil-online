@@ -1,27 +1,20 @@
 
 /* __espilMMOHud v1 - the in-game UI in Zealandia's own skin.
    First mirror (2026-10-30 morning): the client's cream storybook
-   skin + its v36 wooden tray. Second mirror (Han, 2026-10-30
+   skin. Second mirror (Han, 2026-10-30
    evening: "zealandia의 UI도 가져와주세요"): the client's CURRENT
-   bottom bar as it stands in zealandia-client (z.css + the
-   paintTrayShape geometry in its game.js) -
-   - the tray is a LOG: an inline SVG under the centre panel whose
-     outline follows each flask's margin circle (orb radius + 26)
-     and joins the tray edges where the circle crosses them, filled
-     over a #6d4c2c under-path (log texture removed 2026-12-05
-     on Han's order; solid underlay kept), stroke
-     #3a2817; the centre panel itself is transparent and only casts
-     a drop-shadow in the tray's silhouette;
-   - left: the shortcut rows as the keys column (5px pitch);
+   bottom bar as it stands in zealandia-client (z.css) -
+   - the log tray and the HP/MP flasks are REMOVED (Han
+     2026-12-06): the tray painter read the hidden flask rects
+     and covered the desktop screen; the centre panel now wears
+     a plain solid backing;
+   - left: the item/move rows as the keys column (5px pitch);
    - right column, dropped one row (margin-top 44px) and pushed
      right (margin-left 14px): the menu as ONE row of 34px round
-     pastel buttons (icon showing, name hidden, key letter as a
-     dark corner badge) over the level gauge - a dark Lv-style pill
+     pastel buttons (icon showing, name hidden) over the level gauge - a dark Lv-style pill
      (espil's pill carries the city name) and a green track whose
      fill and text are espil's real tutorial progress + position
      (no values are invented);
-   - flasks 112px, OUTSIDE the tray, painted above it (z-index 2),
-     showing the game's own percentages;
    - the whole cluster centred, scaled to 80%, flush with the
      bottom edge (bottom 0, no margin);
    - chat transparent in the client's values (rgba(10,10,16,.16),
@@ -31,7 +24,7 @@
    Kept from the first pass: the cream storybook panels/minimap
    and the completed MAP / CHAR menu buttons (real map-stage cycle,
    real self-profile). On touch screens the bar keeps the first
-   pass's plain wooden tray (the client uses a different touch
+   pass's plain bar (the client uses a different touch
    layout entirely; a dedicated mobile pass is a separate job).
    STATUS CLUSTER (Han correction 2026-11-03 07:46 MST, superseding
    the round 2 item 9 / round 3 item 6 whole-box reading): the
@@ -39,7 +32,9 @@
    name, role line and Leo balance text; only the portrait/photo
    (the medallion canvas and its painter) is removed. The P-key
    profile PANEL (modules/panels.js) is a different element and
-   stays untouched. */
+   stays untouched. BUTTONS (Han 2026-12-06): panel/function
+   shortcuts are removed; every such action is a button calling
+   window.__espilButtons directly - no synthetic keys anywhere. */
 (function () {
   'use strict';
   if (window.__espilMMOHud) return;
@@ -55,13 +50,12 @@
         'bottom:var(--espil-attrib-h,0px);margin-bottom:0;' +
         'background:transparent;border:none;box-shadow:none;' +
         'backdrop-filter:none;-webkit-backdrop-filter:none;padding:0 4px}' +
-      /* the centre panel is transparent: the log SVG is its skin */
+      /* the centre panel wears a plain solid backing (tray removed) */
       '#quickbar .kb-main{position:relative;display:flex;flex-direction:row;flex-wrap:nowrap;' +
         'width:max-content;max-width:97vw;align-items:flex-start;gap:10px;order:2;padding:10px 12px;' +
-        'background:none;border-color:transparent;border-radius:18px;box-shadow:none;' +
+        'background:linear-gradient(180deg,rgba(124,90,54,.93),rgba(94,64,35,.95));' +
+        'border:2px solid #3a2817;border-radius:18px;box-shadow:0 12px 28px rgba(40,25,8,.4);' +
         'filter:drop-shadow(0 12px 16px rgba(20,10,0,.45))}' +
-      '#espil-tray{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible;' +
-        'filter:drop-shadow(0 5px 4px rgba(15,8,0,.45))}' +
       '#quickbar .mmo-keys{display:flex;flex-direction:column;gap:5px;position:relative;z-index:1;flex:none}' +
       '#quickbar .kb-main #item-row{display:flex;gap:5px}' +
       '#quickbar .kb-main #move-row{display:flex;gap:5px}' +
@@ -69,23 +63,13 @@
       '#espil-right{display:flex;flex-direction:column;gap:10px;justify-content:flex-start;' +
         'position:relative;z-index:1;flex:none;margin-top:44px;margin-left:14px}' +
       '#quickbar .kb-main #kb-menu{display:flex;gap:5px;order:0;flex:none}' +
-      '#quickbar #hp-flask-wrap{order:1}#quickbar #mp-flask-wrap{order:3}' +
-      '#quickbar .flask-wrap{position:relative;z-index:2;width:118px;height:auto;background:none;border-radius:50%}' +
-      '#quickbar .flask{width:112px;height:112px;border:3px solid #54381f;' +
-        'box-shadow:0 8px 20px rgba(40,25,8,.4),inset 0 0 0 2px rgba(255,235,200,.22)}' +
-      '#quickbar .flask .pct{display:flex;font-size:20px}' +
-      /* menu: one row of 34px round pastels, icon shown, key badged */
+      /* menu: one row of 34px round pastels, icon shown */
       '#quickbar #kb-menu .move-slot{position:relative;width:34px;height:34px;min-width:34px;border-radius:50%;' +
         'padding:0;display:flex;align-items:center;justify-content:center;' +
         'border:2px solid #54381f;box-shadow:0 3px 6px rgba(30,15,0,.35),inset 0 1px 2px rgba(255,255,255,.9);' +
         'background:radial-gradient(circle at 33% 28%,#fff6dd,#ecd3a0 58%,#cfa96f)}' +
       '#quickbar #kb-menu .move-slot .sicon{font-size:15px;line-height:1}' +
       '#quickbar #kb-menu .move-slot .mn{display:none}' +
-      '#quickbar #kb-menu .move-slot .key{position:absolute;top:-5px;left:-5px;z-index:2;min-width:15px;height:15px;' +
-        'padding:0 3px;border-radius:8px;background:#3a2817;color:#ffe9a8;font-size:9px;font-weight:800;' +
-        'display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,233,168,.5)}' +
-      '#quickbar #kb-menu .move-slot.mmo-set-icon .key{position:static;min-width:0;height:auto;padding:0;' +
-        'border-radius:0;background:none;border:none;color:#6b4a1f;font-size:15px}' +
       '#quickbar #kb-menu .move-slot:nth-child(2){background:radial-gradient(circle at 33% 28%,#fdf6ec,#e3d3ae 58%,#c2a878);border-color:#54381f}' +
       '#quickbar #kb-menu .move-slot:nth-child(3){background:radial-gradient(circle at 33% 28%,#f6f0dc,#dccfa4 58%,#b3a06b);border-color:#54381f}' +
       '#quickbar #kb-menu .move-slot:nth-child(4){background:radial-gradient(circle at 33% 28%,#fbf0e2,#e6cfae 58%,#c09a6b);border-color:#54381f}' +
@@ -116,27 +100,19 @@
       '#espil-mmo-zone{position:absolute;inset:0;text-align:center;font-size:10px;font-weight:700;' +
         'line-height:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65);letter-spacing:.02em}' +
     '}' +
-    /* Han 2026-12-01 item 8: the HP/MP gauges are removed - the
-       flask wraps never render, on ANY pointer (this rule sits
-       outside the pointer media blocks on purpose; their paint
-       stopped in monolith's paintStatus in the same bundle) */
-    '#quickbar #hp-flask-wrap,#quickbar #mp-flask-wrap{display:none!important}' +
-    /* ---- quickbar on touch screens: first-pass wooden tray --------- */
+    /* ---- quickbar on touch screens: first-pass bar ----------------- */
     '@media (pointer:coarse){' +
       '#quickbar{background-image:linear-gradient(180deg,rgba(124,90,54,.93),rgba(94,64,35,.95));' +
         'background-size:cover;' +
         'border:3px solid #3a2817;box-shadow:0 12px 28px rgba(40,25,8,.4)}' +
-      '#quickbar .flask .pct{display:block;font-size:8.5px}' +
       '#espil-mmo-status{bottom:calc(118px + var(--kb-shift,0px))}' +
       '#espil-mmo-strip{display:none}' +
-      '#espil-tray{display:none}' +
     '}' +
     /* ---- slots: cream storybook ------------------------------------ */
     '#quickbar .move-slot{background-image:linear-gradient(180deg,rgba(232,207,159,.96),rgba(202,160,106,.96));' +
       'background-size:cover;' +
       'border:2px solid #6b4a2f;border-radius:12px;color:#3a2817;' +
       'box-shadow:inset 0 1px 0 rgba(255,244,214,.75),inset 0 -3px 0 rgba(84,56,31,.4),0 2px 4px rgba(40,25,8,.3);text-shadow:none}' +
-    '#quickbar .mmo-keys .move-slot .key{color:#7a5a30;text-shadow:none}' +
     '#quickbar .move-slot .mn{color:#5e4023;text-shadow:none}' +
     '#quickbar .move-slot .cd{color:#a05a2c}' +
     '#quickbar .move-slot:hover{border-color:#54381f}' +
@@ -188,59 +164,6 @@
     '';
   document.head.appendChild(st);
 
-  /* ---- the log tray outline (the client's paintTrayShape, ported) - */
-  function paintEspilTray() {
-    var main = document.querySelector('#quickbar .kb-main');
-    var svg = document.getElementById('espil-tray');
-    if (!main || !svg) return;
-    var W = main.offsetWidth, H = main.offsetHeight;
-    if (W < 60 || H < 40) return;
-    var keys = main.querySelector('.mmo-keys');
-    var stepY = 44;
-    var stepX = W * 0.44;
-    var right = document.getElementById('espil-right');
-    if (keys && right && keys.offsetParent === main && right.offsetParent === main)
-      stepX = (keys.offsetLeft + keys.offsetWidth + right.offsetLeft) / 2;
-    var mr = main.getBoundingClientRect();
-    var scale = mr.width / W;
-    var flasks = document.querySelectorAll('#quickbar .flask');
-    var L = null, Rr = null;
-    if (flasks.length === 2 && scale > 0) {
-      var info = Array.prototype.map.call(flasks, function (f) {
-        var fr = f.getBoundingClientRect();
-        return { gx: (fr.left + fr.width / 2 - mr.left) / scale, gy: (fr.top + fr.height / 2 - mr.top) / scale, r: (fr.width / 2) / scale };
-      });
-      L = info[0]; Rr = info[1];
-    }
-    var gy = L ? L.gy : H / 2, orad = L ? L.r : 56;
-    var gxL = L ? L.gx : -80, gxR = Rr ? Rr.gx : W + 80;
-    var r = 16;
-    var rho = orad + 26;
-    var dxStep = Math.round(Math.sqrt(Math.max(0, rho * rho - (gy - stepY) * (gy - stepY))));
-    var dxBot = Math.round(Math.sqrt(Math.max(0, rho * rho - (H - gy) * (H - gy))));
-    var dxEdge = Math.round(Math.sqrt(Math.max(0, rho * rho - gxL * gxL)));
-    var d = 'M ' + r + ' 0 L ' + (stepX - 22) + ' 0 C ' + (stepX - 9.8) + ' 0, ' + stepX + ' 9.8, ' + stepX + ' 22 C ' + stepX + ' 34.2, ' + (stepX + 9.8) + ' ' + stepY + ', ' + (stepX + 22) + ' ' + stepY
-      + ' L ' + (gxR - dxStep) + ' ' + stepY
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 ' + gxR + ' ' + (gy - rho)
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 ' + (gxR + rho) + ' ' + gy
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 ' + (gxR + dxBot) + ' ' + H
-      + ' L ' + (gxL - dxBot) + ' ' + H
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 ' + (gxL - rho) + ' ' + gy
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 ' + gxL + ' ' + (gy - rho)
-      + ' A ' + rho + ' ' + rho + ' 0 0 1 0 ' + (gy - dxEdge)
-      + ' L 0 ' + r + ' Q 0 0, ' + r + ' 0 Z';
-    ['espil-tray-fill', 'espil-tray-wood', 'espil-tray-edge'].forEach(function (id) {
-      var p = document.getElementById(id);
-      if (p) p.setAttribute('d', d);
-    });
-    /* Item 6 (Han 2026-11-04): the edge copy rides 6px lower, so the
-       log shows a dark underside - the tray reads as a thick plank,
-       not a flat sticker. */
-    var edge = document.getElementById('espil-tray-edge');
-    if (edge) edge.setAttribute('transform', 'translate(0 6)');
-  }
-  window.addEventListener('resize', paintEspilTray);
-
   /* ---- DOM -------------------------------------------------------- */
   /* the status pill RETIRED (Han 2026-12-01, item 8): the HUD
      block that showed the Leo balance, the character name and
@@ -265,10 +188,9 @@
   function mount() {
     if (!document.body) return;
     if (!document.getElementById('espil-loc')) document.body.appendChild(loc);
-    /* the gauge strip lives in the tray's right column once the
+    /* the gauge strip lives in the bar's right column once the
        quickbar structure is assembled (see the wiring below); until
-       then it waits at the body level, hidden by the coarse rule and
-       by not being in the tray. */
+       then it waits at the body level. */
     if (!document.getElementById('espil-mmo-strip')) document.body.appendChild(strip);
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
@@ -299,18 +221,19 @@
     if (fill) fill.style.width = pct + '%';
     var zoneEl = document.getElementById('espil-mmo-zone');
     if (zoneEl) zoneEl.textContent = (pose ? Math.round(pose.x) + ', ' + Math.round(-pose.z) : '') + (tutTxt ? '  ·  ' + tutTxt : '');
-    paintEspilTray();
   }
   refresh();
   setInterval(refresh, 600);
 
   /* ---- quickbar structure + the two stub menu buttons ------------- */
-  function sendKey(key, code) {
-    ['keydown', 'keyup'].forEach(function (t) {
-      document.dispatchEvent(new KeyboardEvent(t, { key: key, code: code, bubbles: true, cancelable: true }));
-    });
+  /* Buttons call the monolith's button hooks directly (Han
+     2026-12-06) - the synthetic-key dispatch this replaced died
+     with the shortcut handlers it faked. */
+  function pressButton(name) {
+    var b = window.__espilButtons;
+    if (b && typeof b[name] === 'function') b[name]();
   }
-  var MENU_ICONS = { SKILL: '⚔️', MAP: '🗺️', INV: '🎒', CHAR: '👤' };
+  var MENU_ICONS = { SKILL: '⚔️', MAP: '🗺️', INV: '🎒', CHAR: '👤', STALL: '🧺', FRIENDS: '👥', FLY: '✈️', SET: '⚙️' };
   var kbTries = 0;
   var kbTimer = setInterval(function () {
     kbTries++;
@@ -319,17 +242,7 @@
     if (!kbm || !kbm.children.length) return;
     var kbMain = document.querySelector('#quickbar .kb-main');
     if (!kbMain) return;
-    /* the log tray SVG sits under everything in the centre panel */
-    if (!document.getElementById('espil-tray')) {
-      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.id = 'espil-tray';
-      svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = '<path id="espil-tray-edge" fill="#1d1106"></path>' +
-        '<path id="espil-tray-fill" fill="#6d4c2c"></path>' +
-        '<path id="espil-tray-wood" fill="none" stroke="#2c1c0d" stroke-width="3.5"></path>';
-      kbMain.insertBefore(svg, kbMain.firstChild);
-    }
-    /* keys column wrapping the two shortcut rows */
+    /* keys column wrapping the two slot rows */
     if (!kbMain.querySelector('.mmo-keys')) {
       var keys = document.createElement('div');
       keys.className = 'mmo-keys';
@@ -349,7 +262,8 @@
     if (kbm.parentNode !== right) right.appendChild(kbm);
     var stripEl = document.getElementById('espil-mmo-strip');
     if (stripEl && stripEl.parentNode !== right) right.appendChild(stripEl);
-    /* menu buttons: icons in, SET's gear key becomes its icon */
+    /* menu buttons: icons in (the monolith renders them too;
+       this covers any button built without one) */
     Array.prototype.forEach.call(kbm.children, function (b) {
       var mn = b.querySelector('.mn');
       var label = mn ? mn.textContent : '';
@@ -357,16 +271,8 @@
         var ic = document.createElement('span');
         ic.className = 'sicon';
         if (MENU_ICONS[label]) { ic.textContent = MENU_ICONS[label]; b.insertBefore(ic, b.firstChild); }
-        else if (label === 'SET') { b.classList.add('mmo-set-icon'); ic.textContent = ''; b.insertBefore(ic, b.firstChild); }
-      }
-      if (label === 'MAP' && !b.__mmoWired) {
-        var nb = b.cloneNode(true);
-        nb.__mmoWired = true;
-        nb.addEventListener('pointerdown', function (e) { e.preventDefault(); sendKey('m', 'KeyM'); });
-        b.parentNode.replaceChild(nb, b);
       }
     });
-    requestAnimationFrame(paintEspilTray);
   }, 800);
 
   /* ---- mobile minimap tap-to-expand (Han 2026-11-06) -------------
@@ -432,13 +338,12 @@
   }, 500);
 
   /* ---- Batch 5 (Han 2026-11-07): mobile combat cluster + menu row --
-     Item 3: a left-side shortcut cluster on coarse pointers -
+     Item 3: a left-side button cluster on coarse pointers -
      PUNCH / KICK / THROW (the desktop move set), DEFENSE (the
      Defense move / guard) and TELEPORT (the fly toggle, key B -
      summonVehicle in the monolith). Moves go through the exact
      desktop path, window.__espilSkills.move === doMove.
-     Item 4: four SAME-SIZE buttons beside the HP/MP flasks -
-     bag (I), profile (P / panels), skill tree (K), stall (Y) -
+     Item 4: SAME-SIZE menu buttons - bag, stall -
      each opening the existing window through its existing route.
      Inside the store interior the attack trio renders disabled
      and inert (item 5c: the store keeps the HUD pattern, attacks
@@ -473,14 +378,13 @@
   var b5MenuTimer = setInterval(function () {
     if (b5Menu4) { clearInterval(b5MenuTimer); return; }
     var qb = document.getElementById('quickbar');
-    var mp = document.getElementById('mp-flask-wrap');
-    if (!qb || !mp || !mp.parentNode) return;
+    if (!qb) return;
     b5Menu4 = document.createElement('div');
     b5Menu4.id = 'espil-mmo-menu4';
-    b5Menu4.setAttribute('aria-label', 'Menu shortcuts');
+    b5Menu4.setAttribute('aria-label', 'Menu');
     var defs = [
-      { id: 'bag', icon: '🎒', label: 'Bag', fn: function () { sendKey('i', 'KeyI'); } },
-      { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { sendKey('y', 'KeyY'); } }
+      { id: 'bag', icon: '🎒', label: 'Bag', fn: function () { pressButton('inventory'); } },
+      { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { pressButton('stall'); } }
     ];
     defs.forEach(function (d) {
       var b = document.createElement('button');
@@ -491,7 +395,7 @@
       b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { d.fn(); } catch (err) {} });
       b5Menu4.appendChild(b);
     });
-    mp.parentNode.insertBefore(b5Menu4, mp.nextSibling);
+    qb.appendChild(b5Menu4);
     clearInterval(b5MenuTimer);
   }, 700);
 
@@ -1036,10 +940,9 @@
   styleEl.textContent = css;
   document.head.appendChild(styleEl);
 
-  function sendKey(key, code) {
-    ['keydown', 'keyup'].forEach(function (t) {
-      document.dispatchEvent(new KeyboardEvent(t, { key: key, code: code, bubbles: true, cancelable: true }));
-    });
+  function pressButton(name) {
+    var b = window.__espilButtons;
+    if (b && typeof b[name] === 'function') b[name]();
   }
   function coarse() { try { return !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); } catch (e) { return false; } }
   function portrait() { try { return !!(window.matchMedia && matchMedia('(orientation:portrait)').matches); } catch (e) { return false; } }
@@ -1249,7 +1152,7 @@
   };
 
   /* ---- menu: ONE icon + a sheet (Han 2026-11-11) -----------------
-     The fixed shortcuts (skill tree, items, bag - plus the map and
+     The fixed menu buttons (bag - plus the map and
      stall the old chip row also carried) gather behind a single
      menu icon: the sheet is the one place they live now. Firing an
      entry closes the sheet first, then opens the real panel through
@@ -1260,11 +1163,13 @@
   var sheet = mk('div', 'espil-hud2-sheet');
   sheet.setAttribute('aria-hidden', 'true');
   var SHEET = [
-    { id: 'bag', icon: '🎒', label: 'Bag', key: 'I', fn: function () {
+    { id: 'bag', icon: '🎒', label: 'Bag', fn: function () {
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
-        else sendKey('i', 'KeyI'); } },
-    { id: 'map', icon: '🗺️', label: 'Map', key: 'M', fn: function () { sendKey('m', 'KeyM'); } },
-    { id: 'stall', icon: '🧺', label: 'Stall', key: 'Y', fn: function () { sendKey('y', 'KeyY'); } }
+        else pressButton('inventory'); } },
+    { id: 'map', icon: '🗺️', label: 'Map', fn: function () { pressButton('map'); } },
+    { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { pressButton('stall'); } },
+    { id: 'friends', icon: '👥', label: 'Friends', fn: function () { pressButton('friends'); } },
+    { id: 'fly', icon: '✈️', label: 'Fly', fn: function () { pressButton('fly'); } }
   ];
   function sheetOpen() { return sheet.classList.contains('open'); }
   function openSheet() {
@@ -1297,8 +1202,7 @@
       b.className = 'h2-sheet-row';
       b.setAttribute('data-sheet', d.id);
       b.setAttribute('aria-label', d.label);
-      b.innerHTML = '<span class="si">' + d.icon + '</span><span>' + d.label + '</span>' +
-        '<span class="sk">' + d.key + '</span>';
+      b.innerHTML = '<span class="si">' + d.icon + '</span><span>' + d.label + '</span>';
       b.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         closeSheet();
@@ -1381,13 +1285,13 @@
     { id: 'bag', title: 'Bag', panelId: 'inventory-panel', closeId: 'inv-close',
       open: function () {
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
-        else sendKey('i', 'KeyI');
+        else pressButton('inventory');
       } },
     { id: 'map', title: 'Map' },
     { id: 'stall', title: 'Stall', panelId: 'stall-panel', closeId: 'stall-close',
-      open: function () { sendKey('y', 'KeyY'); } },
+      open: function () { pressButton('stall'); } },
     { id: 'friends', title: 'Friends / Party', panelId: 'friends-panel', closeId: 'friends-close',
-      open: function () { sendKey('o', 'KeyO'); } },
+      open: function () { pressButton('friends'); } },
     { id: 'settings', title: 'Settings', nodeId: 'settings-panel', closeId: 'set-close',
       open: function () { var g = el('city-settings'); if (g) g.click(); },
       isOpen: function () { var n = el('settings-panel'); return !!(n && n.classList.contains('open')); } },
@@ -1806,7 +1710,7 @@
     idxWrap.appendChild(status);
     var rowMeta = {
       bag: SHEET[0], map: SHEET[1], stall: SHEET[2],
-      friends: { icon: '👥', key: 'O' }, settings: { icon: '⚙️', key: '' }, portal: { icon: '💬', key: '' }
+      friends: { icon: '👥' }, settings: { icon: '⚙️' }, portal: { icon: '💬' }
     };
     BK_PAGES.forEach(function (p, i) {
       if (i === 0) return;
@@ -1817,25 +1721,24 @@
       b.className = 'h2-sheet-row';
       b.setAttribute('data-book-go', p.id);
       b.setAttribute('aria-label', p.title);
-      b.innerHTML = '<span class="si">' + meta.icon + '</span><span>' + p.title + '</span>' +
-        (meta.key ? '<span class="sk">' + meta.key + '</span>' : '');
+      b.innerHTML = '<span class="si">' + meta.icon + '</span><span>' + p.title + '</span>';
       b.addEventListener('click', function () { bkGoTo(i); });
       idxWrap.appendChild(b);
     });
     BK_PAGES[0].slot.appendChild(idxWrap);
     /* page 4 - the map control page: the minimap has no window
        of its own; the page names its stage cycle and fires the
-       same M-key route the sheet uses today. */
+       same button route the sheet uses today. */
     var mapWrap = mk('div', null);
     mapWrap.className = 'bk-scroll';
     mapWrap.innerHTML =
       '<p class="bk-map-cur">Map size: <b id="bk-map-stage">1</b> / 3</p>' +
       '<button type="button" class="h2-sheet-row" id="bk-map-cycle">' +
-      '<span class="si">🗺️</span><span>Change map size</span><span class="sk">M</span></button>' +
-      '<p class="bk-map-note">Cycles the minimap through its three sizes, exactly as the M key does.</p>';
+      '<span class="si">🗺️</span><span>Change map size</span></button>' +
+      '<p class="bk-map-note">Cycles the minimap through its three sizes.</p>';
     BK_PAGES[3].slot.appendChild(mapWrap);
     mapWrap.querySelector('#bk-map-cycle').addEventListener('click', function () {
-      sendKey('m', 'KeyM');
+      pressButton('map');
       setTimeout(bkPaintMapStage, 60);
     });
     bkPrevBtn.addEventListener('click', function () { bkGoTo(bkCur - 1); });
@@ -1857,14 +1760,12 @@
   var POS_C = { atk: [2, 2], jump: [60, 3], use: [110, 3], fly: [160, 5] };
   var actions = mk('div', 'espil-hud2-actions');
   actions.setAttribute('aria-label', 'Actions');
-  var KEYMAP = { a: ['a', 'KeyA'], s: ['s', 'KeyS'], d: ['d', 'KeyD'], f: ['f', 'KeyF'], defense: ['r', 'KeyR'] };
   function fireMove(id) {
     return function (e) {
       e.preventDefault();
       if (e.currentTarget.classList.contains('h2-off')) return;
       try {
         if (window.__espilSkills && window.__espilSkills.move) window.__espilSkills.move(id);
-        else if (KEYMAP[id]) sendKey(KEYMAP[id][0], KEYMAP[id][1]);
       } catch (err) {}
     };
   }
@@ -1891,7 +1792,7 @@
   }
   addAction('use', {}, '✋', 'USE', fireSurface('map-interact'), 'h2-util');
   addAction('jump', {}, '⬆️', 'JUMP', fireSurface('map-jump'), 'h2-util');
-  addAction('fly', { 'data-fly': '1' }, '✈️', '', function (e) { e.preventDefault(); sendKey('b', 'KeyB'); });
+  addAction('fly', { 'data-fly': '1' }, '✈️', '', function (e) { e.preventDefault(); pressButton('fly'); });
   actBtns.fly.setAttribute('aria-label', 'TELEPORT');
 
   var mounted = false;
