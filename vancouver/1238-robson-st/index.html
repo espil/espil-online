@@ -34,10 +34,22 @@
    switch that points entries back at it. */
 (function () {
   'use strict';
+  var CITIES = {
+    vancouver: { name: 'Vancouver', route: '/Vancouver' },
+    auckland: { name: 'Auckland', route: '/Auckland' },
+    tokyo: { name: 'Tokyo', route: '/Tokyo' },
+    newyork: { name: 'New York', route: '/NewYork' },
+    paris: { name: 'Paris', route: '/Paris' },
+    london: { name: 'London', route: '/London' }
+  };
   var seg = location.pathname.split('/').filter(function (s) { return !!s; });
   if (seg.length && /\.html?$/i.test(seg[seg.length - 1])) seg.pop();
   var slug = seg.length ? seg[seg.length - 1] : '';
-  var city = seg.length > 1 ? seg[seg.length - 2] : '';
+  var city = seg.length > 1 ? String(seg[seg.length - 2]).toLowerCase() : '';
+  if (!CITIES[city] || !slug) {
+    document.querySelector('.sub').textContent = 'This building space is not available.';
+    return;
+  }
   try {
     sessionStorage.setItem('espil_store_space_v1',
       JSON.stringify({ city: city, slug: slug, at: Date.now() }));
@@ -48,10 +60,11 @@
        too, with the city's display name (the value the landing
        itself stores). The intro consumes it on read; the place
        mark above is what routes the arrival into the space. */
-    sessionStorage.setItem('espil_pending_city',
-      city.charAt(0).toUpperCase() + city.slice(1));
+    sessionStorage.setItem('espil_pending_city', CITIES[city].name);
   } catch (e) {}
-  location.replace('/' + city + '.html');
+  /* The game page is the shared shell behind the capitalised city
+     routes; there is no per-city .html file for non-Vancouver. */
+  location.replace(CITIES[city].route);
 })();
 </script>
 </body>

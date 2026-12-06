@@ -2146,6 +2146,7 @@
         '#minimap-wrap,#map-hint{transition:transform 1s cubic-bezier(.22,.9,.26,1),opacity 1s cubic-bezier(.22,.9,.26,1);}' +
         'body.espil-ui-pre #minimap-wrap{transform:translateY(30px);opacity:0;pointer-events:none;}' +
         'body.espil-ui-pre #map-hint{transform:translateY(30px);opacity:0;pointer-events:none;transition-delay:.26s;}' +
+        'body.espil-store-space #minimap-wrap,body.espil-store-space #map-hint,body.espil-store-space #interact-prompt,body.espil-store-space #espil-store-labels{display:none !important;}' +
         '@media (prefers-reduced-motion: reduce){#minimap-wrap,#map-hint{transition:none;}}';
       document.head.appendChild(st);
     }
@@ -6186,6 +6187,8 @@
          resume. The mark is this window's sessionStorage, written
          by the address boot shell. */
       try{ if(sessionStorage.getItem('espil_store_space_v1'))return; }catch(e){}
+      if(window.__espilInside&&window.__espilInside.placeSpace)return;
+      if(typeof espilStoreSpaceActive!=='undefined'&&espilStoreSpaceActive)return;
       try{
         localStorage.setItem(LAST_POS_KEY,JSON.stringify({
           x:walkPlayer.pos.x,y:walkPlayer.pos.y,z:walkPlayer.pos.z,
@@ -6668,28 +6671,13 @@
          Teleport to store location and open info panel. */
       try{
         var dce=window.__directCityEntry;
-        if(dce&&dce.storePlaceId&&typeof fetchPlaceDetails==='function'){
-          (function(pid){
-            fetchPlaceDetails(pid,function(d){
-              if(!d||!d.location){console.warn('[StoreLink] Place not found:',pid);return;}
-              var lat=d.location.latitude,lng=d.location.longitude;
-              var mx=(lng-MAP_LNG0)*111320*Math.cos(MAP_LAT0*Math.PI/180);
-              var mz=-(lat-MAP_LAT0)*111320;
-              if(walkPlayer){
-                walkPlayer.pos.set(mx,0.05,mz);
-                if(walkPlayer.av)walkPlayer.av.group.position.copy(walkPlayer.pos);
-                if(typeof updateChunks==='function')updateChunks(mx,mz);
-              }
-              var store={id:pid,
-                name:(d.displayName&&d.displayName.text)||'Store',
-                type:d.primaryType||'',address:d.formattedAddress||'',
-                rating:d.rating||0,ratingCount:d.userRatingCount||0};
-              currentStores=[store];
-              showStoreModal([store]);
-              setTimeout(function(){showStoreDetail(0);showStoreInfo();},500);
-            });
-          })(dce.storePlaceId);
+        if(dce&&dce.storePlaceId){
+          /* Store separate-space correction: the legacy store deep
+             link no longer teleports the player or opens a store
+             modal over the map. Building entry uses the separate
+             place-space route; this residue fails closed. */
           window.__directCityEntry.storePlaceId=null;
+          if(window.__espilToast)window.__espilToast('Open the building space from its entrance.');
         }
       }catch(e){console.warn('[StoreLink] Failed:',e);}
       if(selected&&selected.userData&&window.EspilAudio&&window.EspilAudio.onCityEnter)window.EspilAudio.onCityEnter(selected.userData.name);
@@ -6770,7 +6758,13 @@
     }
     var currentStores=[],currentStore=null,storeSelIdx=0;
     function showStoreModal(stores,buildingName){
-      /* Han 2026-10-10: never show store modal on landing page */
+      /* Store separate-space correction: legacy store modal residue
+         cannot open over the map. The separate place-space book is
+         the store list/product/purchase surface. */
+      var _sm=document.getElementById('store-modal');
+      if(_sm)_sm.classList.add('hidden');
+      if(window.__espilToast)window.__espilToast('Open the building space from its entrance.');
+      return;
       if(!document.body.classList.contains('in-map')) return;
       /* Han 2026-10-27: this list is the stores INSIDE the building -
          the heading says so when the building is known. */
@@ -6945,13 +6939,13 @@
           return;
         }
         if(_dd<1.8){ if(window.__espilInside.arena){ if(window.__espilArena)window.__espilArena.exitRun(); return; } espilLeaveBuilding(); return; }
-        if(window.__espilInside.arena)return; /* ARENA SEAM: no kiosk/shop surface inside the arena space */
-        /* v3 (Han 2026-10-26): inside, Space works the kiosk - near it,
-           the kiosk hook fires; anywhere else only closes an open card. */
-        var _ks=(typeof window.__espilKioskState==='function')?window.__espilKioskState():null;
-        if(_ks&&_ks.d<2.2){ if(typeof window.__espilUseKiosk==='function')window.__espilUseKiosk(); return; }
-        var _su=document.getElementById('shop-ui'); if(_su&&_su.classList.contains('open'))espilCloseShop();
-        else if(window.__espilToast)window.__espilToast('Use the kiosk by the entrance to order');
+        if(window.__espilInside.arena)return;
+        /* Store separate-space correction: the legacy ESPIL_INT
+           kiosk/shop surfaces are not a store entry path. A stale
+           non-place interior record can only leave; it cannot open
+           a purchase surface over the map. */
+        espilCloseShop();
+        if(window.__espilToast)window.__espilToast('This building space is not available here. Use the door to leave.');
         return;
       }
       /* Han PC verdict 2026-10-19 #7: interact executes only at the
@@ -7966,13 +7960,18 @@
       }
       return pt;
     }
+    function espilPlaceUnavailable(){
+      closeBuildingPanel();
+      espilCloseShop();
+      if(window.__espilToast)window.__espilToast('This building does not have a separate space available yet.');
+    }
     function espilOpenPlacePopup(rec){
       var link=window.__espilStorePageLink;
       if(link&&link.tryPlace){
         if(espilPlacePopupWait){clearInterval(espilPlacePopupWait);espilPlacePopupWait=null;}
         var r=link.tryPlace(espilPlacePointOf(rec));
         if(r===true)return true;
-        if(r===false)return false;
+        if(r===false){ espilPlaceUnavailable(); return true; }
         /* 'pending' falls into the wait below */
       }
       if(espilPlacePopupWait)return true;   /* a wait is already running: the press is consumed */
@@ -7989,9 +7988,10 @@
         if(!done&&tries>=20){ done=true; timedOut=true; if(window.__espilToast)window.__espilToast('The building spaces are still loading - try Enter again in a moment.'); }
         if(done){
           clearInterval(espilPlacePopupWait); espilPlacePopupWait=null;
-          /* resolved false: no place of its own - the routed interior, as before.
-             timed out: the press ends at the toast, never at an interior. */
-          if(!opened&&!timedOut){ closeBuildingPanel(); espilEnterInside(rec); }
+          /* Store separate-space correction: unresolved and timed-out
+             presses fail closed with guidance. Neither path enters
+             the legacy ESPIL_INT coordinate interior. */
+          if(!opened&&!timedOut)espilPlaceUnavailable();
         }
       },150);
       return true;
@@ -8013,9 +8013,7 @@
          shared interior - the panel is left as it stands, exactly
          as on the Konbiniya path. Only a building with no place of
          its own reaches the routed interior below. */
-      if(espilOpenPlacePopup(rec))return;
-      closeBuildingPanel();
-      espilEnterInside(rec);
+      espilOpenPlacePopup(rec);
     }
     /* ============ BUILDING INTERIOR (Han batch 5 -> batch 6) =====
        Batch 5 put entry in-place inside the footprint on Han's
@@ -8348,51 +8346,13 @@
     };
     function espilEnterInside(rec){
       var p=walkPlayer; if(!p||!rec)return;
-      /* Batch 5 (Han 2026-11-07): no refusal - every rendered
-         building enters, routed into the Konbiniya interior. */
-      var isKb=espilIsKonbiniyaRec(rec);
-      /* KONBINIYA POPUP hard stop (Phase 2): the Konbiniya's
-         in-world entry is retired - no caller (the retired
-         espilEnterInterior shim included) can put the player in
-         the Konbiniya interior; the record routes to the popup
-         instead. Routed buildings (isKb false) run byte-identical
-         below this line. */
-      if(isKb){ espilOpenKonbiniyaPopup(rec); return; }
-      espilInsideRouted=isKb?null:(espilBldgName||'Building');
-      var intName=isKb?espilBldgName:'Konbiniya';
-      if(p.flying||p._fall)espilFlyClear(); /* Batch G: fly state clears on interior entry */
-      if(!window.__espilInteriorBuilt)espilBuildInterior();
-      if(!window.__espilShopBuilt)espilBuildShopFitout();
-      if(window.__espilFitoutGroup)window.__espilFitoutGroup.visible=true;
-      /* Footprint-derived room size (Han 2026-10-21 direction, staged
-         2026-10-26): the room group scales with the entered building's
-         footprint bbox, clamped so tiny kiosks and huge halls both stay
-         walkable; door, spawn and the inside clamps follow the scale. */
-      var sx=1,sz=1;
-      if(rec.ring&&rec.ring.length>2){
-        var mnx=1e18,mxx=-1e18,mnz=1e18,mxz=-1e18;
-        for(var ri=0;ri<rec.ring.length;ri++){ var rp=rec.ring[ri]; if(rp[0]<mnx)mnx=rp[0]; if(rp[0]>mxx)mxx=rp[0]; if(rp[1]<mnz)mnz=rp[1]; if(rp[1]>mxz)mxz=rp[1]; }
-        sx=Math.max(1,Math.min(2.2,(mxx-mnx)/24)); sz=Math.max(1,Math.min(2.2,(mxz-mnz)/16));
-      }
-      espilIntScale={x:sx,z:sz};
-      if(espilIntGroup)espilIntGroup.scale.set(sx,1,sz);
-      if(window.__espilFitoutGroup)window.__espilFitoutGroup.scale.set(sx,1,sz);
-      /* Interior framing (v3): pull the map zoom out so the whole
-         store map reads at once, Pokemon-store style; restored on leave.
-         The Konbiniya itself is the exception (FPV fixed rule): its
-         entry zoom target is the street-level FPV zoom, and the P1
-         tick drives pitch/zoom from the FPV branch while inside. */
-      if(typeof espilP1!=='undefined'&&espilP1&&espilP1.map){ espilIntPrevZoom=(typeof espilP1.zoomT==='number')?espilP1.zoomT:null; espilP1.zoomT=ESPIL_KB_P1_ZOOM; } /* ROUTED-INTERIOR VIEWPOINT UNIFICATION (entry/camera batch, 2026-11-10; Han: 일반 상점건물 들어가면 뷰포인트 이상해, 그냥 똑같이해): the routed entry used to assign 18.3 here while the Konbiniya assigned the FPV street zoom - the one pre-tick framing difference between the two entries. In layer mode the FPV branch of espilP1Tick drives zoomT to ESPIL_KB_P1_ZOOM on the first interior frame either way, but the entry assignment is what the first presented frames ease from, and on any path where the tick's FPV branch has not engaged yet the routed view sat at the wide 18.3 framing the Konbiniya never shows. Both entries now assign the identical FPV zoom, so a routed interior presents the Konbiniya's viewpoint from the first frame. */
-      espilInsideRec=rec;
-      espilInsideDoor={x:ESPIL_INT.x,z:ESPIL_INT.z+7.3*sz};
-      espilInsideOutside={x:p.pos.x,y:p.pos.y,z:p.pos.z};
-      espilInteriorSetSign(intName);
-      espilFadeThrough(function(){
-        p.pos.set(ESPIL_INT.x,0.05,ESPIL_INT.z+5.2*sz); p.velY=0; p.onGround=true;
-        window.__espilInside={name:intName,interior:true,routedFrom:espilInsideRouted,door:{x:ESPIL_INT.x,z:ESPIL_INT.z+7.3*sz},x:rec.cx,z:rec.cz};
-        /* v3: no shop on entry - orders start at the kiosk inside. */
-        try{ window.dispatchEvent(new CustomEvent('espil-guide',{detail:{type:'interior',name:intName}})); }catch(e){} /* guide hook */
-      });
+      /* Store separate-space correction: this legacy seam no longer
+         builds or enters the shared ESPIL_INT coordinate interior.
+         The Konbiniya keeps its separate-window route; every other
+         record must resolve through espilOpenPlacePopup or fail
+         closed with guidance. Entry eligibility is unchanged. */
+      if(espilIsKonbiniyaRec(rec)){ espilOpenKonbiniyaPopup(rec); return; }
+      espilPlaceUnavailable();
     }
     function espilLeaveBuilding(){
       var p=walkPlayer; if(!p)return;
@@ -8429,6 +8389,129 @@
        in the child window the address boot shell hands over to;
        the street window never enters it. */
     var ESPIL_PLACE_WALK=4.5, ESPIL_PLACE_RUN=7.0;
+    /* ===== STORE SEPARATE SPACE =====
+       The store/building space owns a dedicated THREE.Scene and
+       camera in a local coordinate domain centred on (0,0). While
+       active, animate() renders only this scene and
+       updateWalkMap() delegates to the store-local update below:
+       map objects, Mapbox/P1, map collision, village clamp,
+       player-player collision, water/support/chunks/proximity and
+       position saving do not govern store movement. The map scene
+       is neither reused nor rendered as the store. */
+    var espilStoreScene=null, espilStoreCamera=null;
+    var espilStoreSpaceActive=false, espilStoreSpaceInfo=null;
+    var espilStorePrevMapDisplay=null, espilStorePrevBannerDisplay=null;
+    function espilStoreSpaceEnsure(){
+      if(typeof THREE==='undefined')return null;
+      if(!espilStoreScene){
+        espilStoreScene=new THREE.Scene();
+        espilStoreScene.background=new THREE.Color(0x11151c);
+        espilStoreScene.fog=new THREE.Fog(0x11151c,55,140);
+        espilStoreScene.add(new THREE.HemisphereLight(0xfff4df,0x3a3328,1.05));
+        var dl=new THREE.DirectionalLight(0xfff1d8,.75);
+        dl.position.set(8,14,6); espilStoreScene.add(dl);
+        espilStoreScene.add(new THREE.AmbientLight(0xffffff,.28));
+      }
+      if(!espilStoreCamera){
+        var fw=(typeof frame!=='undefined'&&frame&&frame.clientWidth)||window.innerWidth||1;
+        var fh=(typeof frame!=='undefined'&&frame&&frame.clientHeight)||window.innerHeight||1;
+        espilStoreCamera=new THREE.PerspectiveCamera(62,fw/Math.max(1,fh),.05,180);
+      }
+      return espilStoreScene;
+    }
+    function espilStoreSpaceCamera(){
+      if(!espilStoreSpaceEnsure())return null;
+      var fw=(typeof frame!=='undefined'&&frame&&frame.clientWidth)||window.innerWidth||1;
+      var fh=(typeof frame!=='undefined'&&frame&&frame.clientHeight)||window.innerHeight||1;
+      var asp=fw/Math.max(1,fh);
+      if(Math.abs((espilStoreCamera.aspect||0)-asp)>.0001){
+        espilStoreCamera.aspect=asp; espilStoreCamera.updateProjectionMatrix();
+      }
+      return espilStoreCamera;
+    }
+    function espilStoreSpaceSetActive(on,info){
+      espilInjectStyle();
+      if(on){
+        if(!espilStoreSpaceEnsure())return false;
+        espilStoreSpaceInfo=info||espilStoreSpaceInfo;
+        if(!espilStoreSpaceActive){
+          if(typeof espilP1!=='undefined'&&espilP1){
+            if(espilP1.mapEl){ espilStorePrevMapDisplay=espilP1.mapEl.style.display; espilP1.mapEl.style.display='none'; }
+            if(espilP1.bannerEl){ espilStorePrevBannerDisplay=espilP1.bannerEl.style.display; espilP1.bannerEl.style.display='none'; }
+          }
+        }
+        espilStoreSpaceActive=true;
+        document.body.classList.add('espil-store-space');
+        var cv=document.getElementById('globe-canvas');
+        if(cv)cv.style.display='';
+        if(typeof renderer!=='undefined'&&renderer)renderer.setClearColor(0x11151c,1);
+        return true;
+      }
+      espilStoreSpaceActive=false;
+      espilStoreSpaceInfo=null;
+      document.body.classList.remove('espil-store-space');
+      if(typeof espilP1!=='undefined'&&espilP1){
+        if(espilP1.mapEl)espilP1.mapEl.style.display=(espilStorePrevMapDisplay==null?'':espilStorePrevMapDisplay);
+        if(espilP1.bannerEl)espilP1.bannerEl.style.display=(espilStorePrevBannerDisplay==null?'':espilStorePrevBannerDisplay);
+      }
+      espilStorePrevMapDisplay=null; espilStorePrevBannerDisplay=null;
+      if(typeof renderer!=='undefined'&&renderer)renderer.setClearColor(0x000000,0);
+      return true;
+    }
+    window.__espilStoreSpaceScene=function(){ return espilStoreSpaceEnsure(); };
+    window.__espilStoreSpaceCamera=function(){ return espilStoreSpaceCamera(); };
+    window.__espilStoreSpaceState=function(){
+      var rect=window.__espilPlaceSpaceRect||null;
+      return {
+        active:!!espilStoreSpaceActive,
+        dedicatedScene:!!espilStoreScene,
+        separateFromMapScene:!!(espilStoreScene&&typeof mapScene!=='undefined'&&espilStoreScene!==mapScene),
+        sceneChildren:espilStoreScene?espilStoreScene.children.length:0,
+        localCoordinates:true,
+        city:espilStoreSpaceInfo?espilStoreSpaceInfo.city:null,
+        slug:espilStoreSpaceInfo?espilStoreSpaceInfo.slug:null,
+        rect:rect,
+        mapHidden:!!(typeof espilP1!=='undefined'&&espilP1&&espilP1.mapEl&&espilP1.mapEl.style.display==='none'),
+        bodyClass:document.body.classList.contains('espil-store-space')
+      };
+    };
+    function espilStoreSpaceUpdate(dt){
+      var p=walkPlayer; if(!p)return;
+      if(walkKeys['a'])walkCamYaw+=ESPIL_KB_TURN*dt;
+      if(walkKeys['d'])walkCamYaw-=ESPIL_KB_TURN*dt;
+      var ix=0,iz=0;
+      if(walkKeys['arrowup'])iz-=1;
+      if(walkKeys['arrowdown'])iz+=1;
+      if(walkKeys['arrowleft'])ix-=1;
+      if(walkKeys['arrowright'])ix+=1;
+      if(window.__joyVec){ix+=window.__joyVec.x;iz+=window.__joyVec.y;}
+      if(espilDead||espilPhotoMode){ix=0;iz=0;}
+      var il=Math.sqrt(ix*ix+iz*iz);
+      if(il>1){ix/=il;iz/=il;il=1;}
+      var fx=-Math.sin(walkCamYaw),fz=-Math.cos(walkCamYaw);
+      var rx=-fz,rz=fx;
+      var mx=fx*(-iz)+rx*ix,mz=fz*(-iz)+rz*ix;
+      p.moving=il>.12; p.running=p.moving; p.swimming=false;
+      p._dx=mx*ESPIL_PLACE_RUN*dt; p._dz=mz*ESPIL_PLACE_RUN*dt;
+      p.pos.x+=p._dx; p.pos.z+=p._dz;
+      /* Store-local vertical law only: floor and lobby ceiling. */
+      p.velY-=26*dt; p.pos.y+=p.velY*dt;
+      if(p.pos.y<=.05){ p.pos.y=.05; p.velY=0; p.onGround=true; p.jumps=0; }
+      else if(p.pos.y>3.35){ p.pos.y=3.35; if(p.velY>0)p.velY=0; p.onGround=false; }
+      else p.onGround=false;
+      espilInsideTick(p); /* local rectangle clamp + door hint only */
+      p.faceY=walkCamYaw;
+      if(p.av){
+        if(p.av.group){ p.av.group.position.copy(p.pos); p.av.group.rotation.y=p.faceY; p.av.group.visible=false; }
+        if(p.av.shadow){ p.av.shadow.position.set(p.pos.x,.08,p.pos.z); p.av.shadow.visible=false; }
+        if(p.av.mixer)p.av.mixer.update(dt);
+      }
+      var cam=espilStoreSpaceCamera(); if(!cam)return;
+      var eyeY=p.pos.y+ESPIL_KB_EYE;
+      var lp=Math.max(-1.2,Math.min(1.2,.84-walkCamPitch)), cp=Math.cos(lp);
+      cam.position.set(p.pos.x,eyeY,p.pos.z);
+      cam.lookAt(p.pos.x-Math.sin(walkCamYaw)*cp,eyeY+Math.sin(lp),p.pos.z-Math.cos(walkCamYaw)*cp);
+    }
     /* The place-mode entry start (called from espilEntryStart when
        the boot shell's mark is present): no saved-position restore,
        no dive, no arrival events - the player stands on the ground
@@ -8457,55 +8540,51 @@
       })();
     }
     window.__espilPlaceEnterSpace=function(info){
-      var p=walkPlayer; if(!p||!info)return null;
-      /* NAME-ONLY ENTRY backstop (Han 2026-11-24): the child-window
-         safeguard - this runs in the place child too, so a composed
-         or directly-addressed child for an out-of-village building
-         refuses the summon with the closed notice for the entrant
-         population (no session record in this origin). Account
-         sessions are never judged here. (An opener-less direct
-         entry is the design's stated v1 limit: the child still
-         boots its street arrival, it simply never enters the
-         space.) */
-      if(info.street&&espilGuestNow()){
+      var p=walkPlayer; if(!p||!info||!info.street||!info.door||!info.spawn)return null;
+      /* NAME-ONLY ENTRY backstop: a guest direct address outside
+         the village is refused before any store list, book or
+         purchase surface can open. The caller checks this return
+         value and keeps those surfaces closed on refusal. */
+      if(espilGuestNow()){
         var cfgB=espilCityCfg();
         if(cfgB&&cfgB.landmark&&Math.hypot(info.street.x-cfgB.landmark.x,info.street.z-cfgB.landmark.z)>cfgB.landmark.radius){
           espilVillageNotice(espilTailT('villageClosed'));
           return null;
         }
       }
-      if(p.flying||p._fall)espilFlyClear(); /* fly state clears on space entry, as on interior entry */
-      /* The routed interior's entry framing: the FPV street zoom,
-         restored on the same-window exit below. */
-      if(typeof espilP1!=='undefined'&&espilP1&&espilP1.map){ espilIntPrevZoom=(typeof espilP1.zoomT==='number')?espilP1.zoomT:null; espilP1.zoomT=ESPIL_KB_P1_ZOOM; }
+      if(!espilStoreSpaceEnsure())return null;
+      if(p.flying||p._fall)espilFlyClear();
       espilInsideRec={cx:info.street.x, cz:info.street.z, name:info.name||'', placeSpace:true};
       espilInsideDoor={x:info.door.x, z:info.door.z};
       espilInsideOutside={x:info.street.x, y:0, z:info.street.z};
       var faceYaw=(typeof info.yaw==='number')?info.yaw:0;
       espilFadeThrough(function(){
-        p.pos.set(info.spawn.x,0.05,info.spawn.z); p.velY=0; p.onGround=true;
+        p.pos.set(info.spawn.x,0.05,info.spawn.z); p.velY=0; p.onGround=true; p.jumps=0; p.swimming=false;
         walkCamYaw=faceYaw;
         window.__espilInside={name:info.name||info.address||'Building',interior:true,placeSpace:true,place:{city:info.city,slug:info.slug},routedFrom:null,door:{x:info.door.x,z:info.door.z},x:info.street.x,z:info.street.z};
+        espilStoreSpaceSetActive(true,{city:info.city,slug:info.slug});
+        espilStoreSpaceUpdate(0);
       });
-      return {x:info.anchor.x, z:info.anchor.z};
+      return {x:0,z:0,local:true};
     };
-    /* The same-window exit (design 10-3c): only for a window with
-       no opener (a direct address visit) - the space is released
-       and the player steps back onto the street in front of the
-       building. The child-window exit is a window close and never
-       runs this. */
+    /* The same-window exit: only for a window with no opener (a
+       direct address visit). The dedicated scene is released and
+       the player steps back onto the street in front of the
+       building; the child-window exit is a window close. */
     window.__espilPlaceExitSpace=function(){
       var p=walkPlayer; if(!p)return;
-      if(espilIntPrevZoom!==null&&typeof espilP1!=='undefined'&&espilP1&&espilP1.map){ espilP1.zoomT=espilIntPrevZoom; }
-      espilIntPrevZoom=null;
       var out=espilInsideOutside;
+      espilStoreSpaceSetActive(false);
       espilInsideRec=null; espilInsideDoor=null; espilInsideOutside=null; espilInsideHint=false;
       window.__espilInside=null;
       window.__espilPlaceSpaceRect=null;
+      espilCloseShop();
       if(out&&p){
         var ep=(typeof espilResumeEdgePoint==='function')?espilResumeEdgePoint(out.x,out.z):null;
         var fx=ep?ep.x:out.x, fz=ep?ep.z:(out.z+8);
-        p.pos.set(fx,0.05,fz); p.velY=0; p.onGround=true;
+        p.pos.set(fx,0.05,fz); p.velY=0; p.onGround=true; p.jumps=0; p.swimming=false;
+        if(p.av&&p.av.group){ p.av.group.position.copy(p.pos); p.av.group.visible=true; }
+        if(p.av&&p.av.shadow){ p.av.shadow.position.set(p.pos.x,.08,p.pos.z); p.av.shadow.visible=true; }
       }
     };
     /* D-7 (removal package 3g): the HOME SPACE block is cut -
@@ -8657,6 +8736,13 @@
       });
     }
     function espilOpenShop(){
+      /* Store separate-space correction: #shop-ui is legacy residue
+         and must never become a purchase surface over the map. The
+         separate place-space book owns product grid, prices and
+         purchase. */
+      espilCloseShop();
+      if(window.__espilToast)window.__espilToast('Open the store space to shop.');
+      return;
       var o=document.getElementById('shop-ui'); if(!o)return;
       var nm=document.getElementById('shop-name'); if(nm)nm.textContent=espilBldgName;
       var gr=document.getElementById('shop-greet'); if(gr)gr.textContent='Welcome to '+espilBldgName+'. Take your time.';
@@ -8775,16 +8861,12 @@
         if(_pdd>=1.8)espilInsideHint=false;
         return;
       }
-      if(p.pos.x<ESPIL_INT.x-11.5*espilIntScale.x)p.pos.x=ESPIL_INT.x-11.5*espilIntScale.x;
-      if(p.pos.x>ESPIL_INT.x+11.5*espilIntScale.x)p.pos.x=ESPIL_INT.x+11.5*espilIntScale.x;
-      if(p.pos.z<ESPIL_INT.z-6.1*espilIntScale.z)p.pos.z=ESPIL_INT.z-6.1*espilIntScale.z;
-      if(p.pos.z>ESPIL_INT.z+7.3*espilIntScale.z)p.pos.z=ESPIL_INT.z+7.3*espilIntScale.z;
-      var doorD=espilInsideDoor?Math.sqrt((p.pos.x-espilInsideDoor.x)*(p.pos.x-espilInsideDoor.x)+(p.pos.z-espilInsideDoor.z)*(p.pos.z-espilInsideDoor.z)):99;
-      if(doorD<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Press Space to leave the building'); }
-      if(doorD>=1.8)espilInsideHint=false;
-      var _ks2=(typeof window.__espilKioskState==='function')?window.__espilKioskState():null;
-      if(_ks2&&_ks2.d<2.2&&!espilKioskHint){ espilKioskHint=true; if(window.__espilToast)window.__espilToast('Press Space to use the kiosk'); }
-      if(_ks2&&_ks2.d>=2.2)espilKioskHint=false;
+      /* Store separate-space correction: a stale non-place,
+         non-arena interior record is released instead of being
+         clamped in the legacy ESPIL_INT coordinate interior. */
+      espilInsideRec=null; espilInsideDoor=null; espilInsideOutside=null; espilInsideHint=false; espilInsideRouted=null;
+      window.__espilInside=null;
+      espilCloseShop(); closeBuildingOpts();
     }
     /* RETIRED (Han batch 5 #1): the shared-room teleport is gone -
        entering is in-place now (espilEnterInside). These remain as
@@ -9005,17 +9087,8 @@
        (3.6, 3.4) in the interior; the world reports its distance and
        fires the UI's kiosk hook on interact (classic-shop fallback
        while the UI module is absent). */
-    window.__espilKioskState=function(){
-      if(!window.__espilInside||!walkPlayer||!walkPlayer.pos)return null;
-      var kx=ESPIL_INT.x+3.6*espilIntScale.x, kz=ESPIL_INT.z+3.4*espilIntScale.z;
-      var dx=walkPlayer.pos.x-kx, dz=walkPlayer.pos.z-kz;
-      return {x:kx, z:kz, d:Math.sqrt(dx*dx+dz*dz)};
-    };
-    window.__espilUseKiosk=function(){
-      window.__espilKioskOpened=(window.__espilKioskOpened||0)+1;
-      if(window.__espilKb&&window.__espilKb.openKiosk){ try{ window.__espilKb.openKiosk(); return; }catch(_){} }
-      espilOpenShop();
-    };
+    window.__espilKioskState=function(){ return null; };
+    window.__espilUseKiosk=function(){ espilOpenShop(); };
     /* W3: the building the player faces within ~6 m (wall distance),
        or the current building while inside. {name, key, x, z} with
        x/z = the closest point on the building's wall. */
@@ -9725,7 +9798,7 @@
        projects avatar poses through the real map camera and inverts
        the Globe View drop, so the menu opens on the character as
        rendered, bent ground included. */
-    window.__espilMapCameraObj=function(){ try{ return (typeof mapCamera!=='undefined'&&mapCamera)?mapCamera:null; }catch(_){ return null; } };
+    window.__espilMapCameraObj=function(){ try{ if(typeof espilStoreSpaceActive!=='undefined'&&espilStoreSpaceActive)return espilStoreSpaceCamera(); return (typeof mapCamera!=='undefined'&&mapCamera)?mapCamera:null; }catch(_){ return null; } };
     window.__espilMapObj=function(){ try{ return (typeof espilP1!=='undefined'&&espilP1)?(espilP1.map||null):null; }catch(_){ return null; } };
     window.__espilBakedBuildingCents=function(){ try{ return (typeof espilP1BldCache!=='undefined'&&espilP1BldCache)?espilP1BldCache.cents:null; }catch(_){ return null; } };
     window.__espilOwnGroup=function(){ try{ return (typeof walkPlayer!=='undefined'&&walkPlayer&&walkPlayer.av&&walkPlayer.av.group)?walkPlayer.av.group:null; }catch(_){ return null; } };
@@ -12271,6 +12344,10 @@
     function updateWalkMap(dt,t){
       var p=walkPlayer;
       if(!p)return;
+      if(typeof espilStoreSpaceActive!=='undefined'&&espilStoreSpaceActive&&window.__espilInside&&window.__espilInside.placeSpace){
+        espilStoreSpaceUpdate(dt);
+        return;
+      }
       espilCamClampUpdate(dt); /* Batch 5 item 8: occlusion-capped camera distance for this frame */
       espilZoomFpvTick(dt); /* ZOOM-FPV (Han 2026-11-17): the state machine runs before EVERY camera path in this function, the flight branch included - its force-off for flight/driving/interior can only bite if it runs before those branches take the frame (the home is deliberately NOT a force-off - Han Q1 = ALLOW, 2026-11-17) */
       espilCarFpvTick(dt); /* CAR FIRST-PERSON: the blend + look-offset spring ride the same pre-branch slot as the zoom-FPV machine */
@@ -12946,6 +13023,7 @@
       var w=frame.clientWidth,h=frame.clientHeight,oldDefault=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
       if(typeof mapCamera!=='undefined'&&mapCamera){mapCamera.aspect=w/h;mapCamera.updateProjectionMatrix();}
+      if(typeof espilStoreCamera!=='undefined'&&espilStoreCamera){espilStoreCamera.aspect=w/h;espilStoreCamera.updateProjectionMatrix();}
       var nextDefault=Math.max(6.6,2.12/(Math.tan(camera.fov*Math.PI/360)*camera.aspect));
       maxDistance=Math.max(12.2,nextDefault*1.5);
       if(!hasInteracted||Math.abs(targetDistance-oldDefault)<.08){targetDistance=nextDefault;orbitDistance=nextDefault;placeCamera();}
@@ -13748,6 +13826,12 @@
          catch-up jump). Scope switch: ESPIL_HIT_STOP_SCOPE. */
       if(ESPIL_HIT_STOP_SCOPE==='world'&&nowMs<(window.__espilHitStopUntil||0))dt=0;
       if(cityPhaseActive){
+        if(typeof espilStoreSpaceActive!=='undefined'&&espilStoreSpaceActive&&window.__espilInside&&window.__espilInside.placeSpace){
+          updateWalkMap(dt,nowMs/1000);
+          var _storeScene=espilStoreSpaceEnsure(), _storeCam=espilStoreSpaceCamera();
+          if(_storeScene&&_storeCam){ renderer.setClearColor(0x11151c,1); renderer.render(_storeScene,_storeCam); }
+          return;
+        }
         /* Walkable downtown map owns the frame. */
         updateWalkMap(dt,nowMs/1000);
         espilWaterScrollTick(dt); /* water texture drift (Han 2026-11-26 item 6a) */

@@ -5,13 +5,13 @@
    the street, and it disarms itself without the mark.
 
    What it does:
-   - Derives the building's instance slot in the store band
-     (z >= 12000) from the identity string "<city>/<slug>" (FNV-1a,
-     design section 4) and builds the building's LOBBY there from
-     code primitives: a rectangular hall at the building's own
-     footprint (each side clamped 24..48 m), walls 4 m, a ceiling,
-     the exit door in the south wall, and one bay per store along
-     the north / east / west walls.
+   - Builds the building's LOBBY in the monolith's dedicated
+     store scene, in a local coordinate domain centred on (0,0),
+     from code primitives: a rectangular hall at the building's
+     own footprint (each side clamped 24..48 m), walls 4 m, a
+     ceiling, the exit door in the south wall, and one bay per
+     store along the north / east / west walls. It is not attached
+     to the map scene and does not use a far map slot.
    - Summons the player into the lobby through the monolith's
      place entry hook (__espilPlaceEnterSpace), which sets the
      interior-form entry record - the visit is true first-person
@@ -162,25 +162,9 @@
     return out;
   }
   /* end PLACE EXPANSION REMAINDER canonical bake lookup */
-  function fnv1a(str) {
-    var h = 2166136261;
-    for (var i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
-    return h >>> 0;
-  }
-  function slotAnchor(city, slug) {
-    var h = fnv1a(city + '/' + slug);
-    var col = h % 32, row = Math.floor(h / 32) % 32;
-    return { x: (col - 16) * 320, z: 12000 + row * 320 };
-  }
-  function sceneRoot() {
-    try {
-      var own = window.__espilOwnGroup ? window.__espilOwnGroup() : null;
-      var n = own; while (n && n.parent) n = n.parent;
-      if (n && n.isScene) return n;
-      var dm = window.__espilDistrictMeshes || [];
-      for (var i = 0; i < dm.length; i++) { var m = dm[i]; while (m && m.parent) m = m.parent; if (m && m.isScene) return m; }
-    } catch (e) {}
-    return null;
+  function dedicatedScene() {
+    try { return window.__espilStoreSpaceScene ? window.__espilStoreSpaceScene() : null; }
+    catch (e) { return null; }
   }
   function fetchJson(url) {
     return new Promise(function (resolve, reject) {
@@ -194,7 +178,7 @@
   }
 
   /* ---------------- state ---------------- */
-  var anchor = slotAnchor(CITY, SLUG);
+  var anchor = { x: 0, z: 0 }; /* local store-space origin */
   var state = {
     phase: 'boot',           /* boot -> in -> closing / exited */
     entered: false,
@@ -431,18 +415,51 @@
      the API's geometry. */
   var bakeChecked = false;
   var bailedOut = false;
-  function maybeBailUnknown() {
+  var apiSettled = false;
+  var geomWaitStarted = Date.now();
+  var CITY_ROUTES = { vancouver: '/Vancouver', auckland: '/Auckland', tokyo: '/Tokyo',
+                      newyork: '/NewYork', paris: '/Paris', london: '/London' };
+  function failClosedUnknown(message) {
     if (bailedOut || state.entered) return;
-    if (state.api !== 'error' || !bakeChecked || state.geom) return;
     bailedOut = true;
+    state.phase = 'refused';
+    closeBook();
+    if (state.video.open) { state.video.settled = true; closeVideoPanel(); }
+    layer.style.display = 'none'; cross.style.display = 'none';
+    listEl.classList.remove('show');
+    boardEl.style.display = 'none';
     try { sessionStorage.removeItem('espil_store_space_v1'); } catch (e) {}
-    location.replace('/' + CITY + '.html');
+    toast(message || 'This building space is not available.');
+    notifyParent('espil-store-close');
+    if (window.opener && !window.opener.closed) {
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 350);
+      setTimeout(function () {
+        if (!window.closed) location.replace(CITY_ROUTES[CITY] || '/Vancouver');
+      }, 1200);
+    } else {
+      setTimeout(function () { location.replace(CITY_ROUTES[CITY] || '/Vancouver'); }, 900);
+    }
+  }
+  function maybeBailUnknown() {
+    if (bailedOut || state.entered || state.geom) return;
+    /* Known geometry enters even if the API fails. Unknown geometry
+       fails closed once both sources have settled, or after a
+       bounded wait so an API-known/geometry-absent answer cannot
+       strand the child at street arrival. No list/book/purchase
+       surface is shown before entry. */
+    if (bakeChecked && apiSettled) {
+      failClosedUnknown('This building space is not available.');
+      return;
+    }
+    if (Date.now() - geomWaitStarted > 12000) {
+      failClosedUnknown('This building space could not be loaded.');
+    }
   }
   function resolveGeomFromBake() {
     fetch('assets/osm/' + CITY + '_places.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (doc) {
       bakeChecked = true;
       if (state.geom || !doc || !Array.isArray(doc.b)) { maybeBailUnknown(); return; }
-      var canon = canonicalSlugsOf(doc.b);   /* PLACE EXPANSION REMAINDER: match by canonical slug, not address */
+      var canon = canonicalSlugsOf(doc.b);
       for (var i = 0; i < doc.b.length; i++) {
         var rec = doc.b[i];
         if (rec && canon[i] === SLUG) {
@@ -459,6 +476,7 @@
   function loadPlace() {
     state.api = 'loading'; paintBoard();
     fetchJson(API_BASE + '/places/' + encodeURIComponent(CITY) + '/' + encodeURIComponent(SLUG)).then(function (d) {
+      apiSettled = true;
       state.place = d.place || null;
       state.stores = Array.isArray(d.stores) ? d.stores : [];
       state.api = 'ok';
@@ -469,10 +487,11 @@
       if (state.place && window.__espilInside && window.__espilInside.placeSpace && state.place.name) {
         window.__espilInside.name = state.place.name;
       }
-      buildBays(); paintBoard();
+      buildBays(); paintBoard(); maybeBailUnknown();
     }, function () {
+      apiSettled = true;
       state.api = 'error'; paintBoard();
-      maybeBailUnknown();   /* PLACE EXPANSION: an unknown slug bails to the street (see resolveGeomFromBake) */
+      maybeBailUnknown();
     });
   }
   function loadItems(store, done) {
@@ -486,7 +505,7 @@
   /* ---------------- the lobby ---------------- */
   function buildLobby() {
     if (lobby || !state.geom || typeof THREE === 'undefined') return false;
-    var scene = sceneRoot(); if (!scene) return false;
+    var scene = dedicatedScene(); if (!scene) return false;
     var W = clamp(state.geom.w, 24, 48), D = clamp(state.geom.d, 24, 48);
     var g = new THREE.Group(); g.position.set(anchor.x, 0, anchor.z);
     function M(geo, mat, x, y, z, ry) {
@@ -1006,23 +1025,37 @@
     } catch (e) {}
   }
   function maybeEnter() {
-    if (state.entered || !state.geom) return;
+    if (state.entered || bailedOut || !state.geom) return;
     if (!window.__espilPlaceSpaceReady) return;
     if (!document.body.classList.contains('in-map')) return;
     var pose = window.__espilPlayerPose ? window.__espilPlayerPose() : null;
     if (!pose) return;
     if (!buildLobby()) return;
-    state.entered = true; state.phase = 'in';
     preSummon = { x: pose.x, z: pose.z };
     var street = { x: state.geom.cx, z: state.geom.cz };
-    window.__espilPlaceEnterSpace({
+    var entered = window.__espilPlaceEnterSpace ? window.__espilPlaceEnterSpace({
       city: CITY, slug: SLUG,
       name: state.geom.name || null, address: state.geom.addr || null,
       anchor: anchor, street: street,
       door: { x: anchor.x, z: anchor.z + lobby.D / 2 },
       spawn: { x: anchor.x, z: anchor.z + lobby.D / 2 - 2.4 },
       yaw: 0
-    });
+    }) : null;
+    if (!entered) {
+      /* Refused direct entry: no list, board, book or purchase
+         surface opens over the map arrival. */
+      state.entered = false; state.phase = 'refused';
+      closeBook();
+      layer.style.display = 'none'; cross.style.display = 'none';
+      listEl.classList.remove('show');
+      boardEl.style.display = 'none';
+      if (lobby && lobby.group && lobby.group.parent) lobby.group.parent.remove(lobby.group);
+      lobby = null; bays = [];
+      window.__espilPlaceSpaceRect = null;
+      failClosedUnknown('This building is outside the village and cannot be entered. Create an account to roam the whole city.');
+      return;
+    }
+    state.entered = true; state.phase = 'in';
     layer.style.display = ''; cross.style.display = '';
     notifyParent('espil-store-open');
     paintBoard(); buildBays();
@@ -1065,6 +1098,10 @@
       return {
         armed: true, phase: state.phase, city: CITY, slug: SLUG,
         anchor: { x: anchor.x, z: anchor.z },
+        localCoordinates: anchor.x === 0 && anchor.z === 0,
+        dedicatedScene: !!(window.__espilStoreSpaceState && window.__espilStoreSpaceState().dedicatedScene),
+        separateFromMapScene: !!(window.__espilStoreSpaceState && window.__espilStoreSpaceState().separateFromMapScene),
+        storeSpace: window.__espilStoreSpaceState ? window.__espilStoreSpaceState() : null,
         rect: window.__espilPlaceSpaceRect || null,
         api: state.api,
         stores: state.stores.map(function (s) { return s.name; }),
@@ -1091,6 +1128,6 @@
   /* ---------------- boot ------------------------------------------ */
   resolveGeomFromBake();
   loadPlace();
-  setInterval(maybeEnter, 250);
+  setInterval(function () { maybeEnter(); maybeBailUnknown(); }, 250);
   maybeEnter();
 })();

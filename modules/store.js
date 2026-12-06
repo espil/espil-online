@@ -38,7 +38,14 @@
   var loader = null, modelCache = {}, kenneyGroup = null, glowGroup = null;
   var activeBuilding = null, counterNear = false, fpHidden = false, lastHintAt = 0;
 
-  function inside() { return window.__espilInside || null; }
+  function inside() {
+    var i = window.__espilInside || null;
+    /* Store separate-space correction: the dedicated place-space
+       book owns shopping. This legacy fitout/counter module must
+       not treat a place-space visit as the old ESPIL_INT interior. */
+    if (i && i.placeSpace) return null;
+    return i;
+  }
   function isKonbiniya() {
     var i = inside(); if (!i) return false;
     if (/konbiniya/i.test(i.name || '')) return true;

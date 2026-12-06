@@ -37,7 +37,7 @@
   if (window.__espilStorePageLink) return;
 
   var STORES = [
-    { slug: '1238-robson-st', name: 'Konbiniya Japan Centre', pattern: /konbiniya/i, address: /1238\s+robson/i }
+    { slug: '1238-robson-st', city: 'vancouver', name: 'Konbiniya Japan Centre', pattern: /konbiniya/i, address: /1238\s+robson/i }
   ];
   /* PLACE SPACE destination flag (Han 2026-11-16): ON (the shipped
      state) the address opens the building's own place space - the
@@ -47,9 +47,15 @@
      and today's popup behaviour reproduces exactly. The pause /
      resume core below is untouched either way. */
   var PLACE_SPACE_DEST = true;
+  var PLACE_CITIES = { vancouver: true, auckland: true, tokyo: true, newyork: true, paris: true, london: true };
+  function storeCity(store) {
+    var city = store && store.city ? String(store.city).toLowerCase() : 'vancouver';
+    return PLACE_CITIES[city] ? city : null;
+  }
   function storeUrl(store) {
-    var base = window.__espilStorePageBase || '/vancouver/';
-    return base + store.slug + (PLACE_SPACE_DEST ? '/' : '/sample.html');
+    var city = storeCity(store);
+    if (!city) return null;
+    return '/' + city + '/' + store.slug + (PLACE_SPACE_DEST ? '/' : '/sample.html');
   }
 
   /* ===== PLACE EXPANSION (Han 2026-11-17): every enterable
@@ -173,10 +179,10 @@
     var ri = placeData.records.indexOf(rec);
     var slug = ri >= 0 ? placeData.slugByIdx[ri] : null;
     if (!slug) return null;
-    return { slug: slug, name: rec[4] || rec[5] || slug };
+    return { slug: slug, name: rec[4] || rec[5] || slug, city: placeCityKey() };
   }
   function openPlace(place) {
-    return openStore({ slug: place.slug, name: place.name });
+    return openStore({ slug: place.slug, name: place.name, city: place.city || placeCityKey() });
   }
   /* Warm the dataset the moment a building panel opens, so the
      Enter press that follows resolves synchronously. */
@@ -233,15 +239,44 @@
 
   /* ---------------- open / resume ---------------- */
   var childWin = null, pollTimer = null, activeStore = null, acked = false;
+  var parentBgmState = null;
+  function pauseParentBgm() {
+    var a = document.getElementById('bgm');
+    if (!a || parentBgmState) return;
+    parentBgmState = {
+      wasPlaying: !a.paused && !a.ended,
+      volume: a.volume,
+      muted: !!a.muted
+    };
+    try { a.pause(); } catch (e) {}
+  }
+  function resumeParentBgm() {
+    var a = document.getElementById('bgm');
+    var st = parentBgmState; parentBgmState = null;
+    if (!a || !st) return;
+    try { a.volume = st.volume; a.muted = st.muted; } catch (e) {}
+    if (st.wasPlaying) {
+      var p = null;
+      try { p = a.play(); } catch (e) {}
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
 
   function openStore(store) {
     if (childWin && !childWin.closed) { try { childWin.focus(); } catch (e) {} return false; }
+    var url = storeUrl(store);
+    if (!url) {
+      if (window.__espilToast) window.__espilToast('This building space is not available in this city yet.');
+      return false;
+    }
     activeStore = store; acked = false;
-    childWin = window.open(storeUrl(store), 'espil-store-' + store.slug, 'popup,width=1280,height=820');
+    childWin = window.open(url, 'espil-store-' + storeCity(store) + '-' + store.slug, 'popup,width=1280,height=820');
     if (!childWin) {
+      activeStore = null;
       if (window.__espilToast) window.__espilToast('Popup blocked - allow popups to enter ' + store.name);
       return false;
     }
+    pauseParentBgm();
     setPaused(true);
     showOverlay(store);
     clearInterval(pollTimer);
@@ -256,6 +291,7 @@
     childWin = null; activeStore = null;
     hideOverlay();
     setPaused(false);
+    resumeParentBgm();
     if (window.__espilToast && how) window.__espilToast('Welcome back - the world resumed.');
   }
   window.addEventListener('message', function (e) {
@@ -327,7 +363,8 @@
     resume: function () { resume('api'); },
     state: function () {
       return { paused: paused, heldCallbacks: held.size, childOpen: !!(childWin && !childWin.closed), acked: acked, store: activeStore ? activeStore.slug : null,
-               placeAll: PLACE_ALL_DEST, placeData: placeDataState };
+               city: activeStore ? storeCity(activeStore) : null, url: activeStore ? storeUrl(activeStore) : null,
+               parentBgmPaused: !!parentBgmState, placeAll: PLACE_ALL_DEST, placeData: placeDataState };
     }
   };
 })();
