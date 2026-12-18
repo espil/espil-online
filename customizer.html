@@ -1046,11 +1046,10 @@ refreshAll();
      visible label strings are swapped, in the app's own data arrays
      (so every re-render comes out in the active language), in the
      static markup, and in dynamically rendered DOM text. Default
-     follows the pair's language: localStorage 'espil_lang' is shared
-     with the parent page (same origin) - 'ko' stays Korean, any
-     other set language reads English; with no pair choice, the
-     browser language decides. The in-frame KO/EN toggle persists to
-     'espil_cust_lang', which wins over the pair default. */
+     followed the pair's language (SUPERSEDED by the char2d switch
+     package, Han 2026-12-12: the language is pinned to English
+     under the pair's English-only canon - see the custLang pin
+     below; the tables and machinery stay for the record). */
   var L10N = {
     '정면': 'Front', '오른쪽': 'Right', '뒷면': 'Back', '왼쪽': 'Left',
     '밝게': 'Light', '구릿빛': 'Bronze',
@@ -1154,14 +1153,17 @@ refreshAll();
       }
     } catch (e) {}
   }
-  var custLang = 'ko';
-  try {
-    var savedLang = localStorage.getItem('espil_cust_lang');
-    var pairLang = localStorage.getItem('espil_lang');
-    if (savedLang === 'en' || savedLang === 'ko') custLang = savedLang;
-    else if (pairLang) custLang = pairLang === 'ko' ? 'ko' : 'en';
-    else custLang = (navigator.language || 'en').slice(0, 2).toLowerCase() === 'ko' ? 'ko' : 'en';
-  } catch (e) {}
+  /* CHAR2D SWITCH PACKAGE (Han 2026-12-12): the window speaks
+     ENGLISH ONLY, under the pair's English-only canon (Han
+     2026-11-27 - the landing's language option was removed and
+     espil_lang went inert). The Batch A resolution below
+     (espil_cust_lang, then the pair default, then the browser
+     language) could still present Korean to a Korean-browser
+     traveller, against that canon - so the language is pinned
+     to 'en' here, and the in-window KO/EN toggle the layer
+     installs is removed right after installation (same task,
+     before first paint). The L10N tables stay in the file. */
+  var custLang = 'en';
   var docTitleKo = document.title;
   function applyLang(lang) {
     custLang = lang;
@@ -1209,6 +1211,8 @@ refreshAll();
     }
   })();
   applyLang(custLang);
+  var langToggleEl = document.getElementById('espil-lang-toggle');
+  if (langToggleEl) langToggleEl.remove(); /* English only (above): no language toggle in the window */
   var OUTFIT_STYLE_IDS = ['default', 'outfit2', 'armor1', 'armor2', 'robe1'];
   var WEAPON_IDS = ['none', 'guard', 'greatsword', 'bow', 'staff', 'dagger'];
   function readRec() { try { return JSON.parse(localStorage.getItem('espil_character') || 'null'); } catch (e) { return null; } }
@@ -1240,6 +1244,25 @@ refreshAll();
       var SK2 = ['light', 'default', 'default', 'deep', 'deep'];
       if (rec.look && typeof rec.look.skin === 'number') state.skin = SK2[rec.look.skin] || 'default';
       refreshAll();
+    }
+  } catch (e) {}
+  /* CHAR2D SWITCH PACKAGE: a first-time guest arrives at this
+     window with a name the entry flow already rolled for them
+     (the parent page publishes it as __espilEntryV2GuestName;
+     the presence join reads the same name). When the record
+     carried no name of its own, prefill the window's name field
+     with it, so the character they create carries the name they
+     entered the world with - not the app's default. A name from
+     the saved record always wins; this fills only the untouched
+     default. */
+  try {
+    if (state.name === 'Adventurer' || state.name === '모험가') {
+      var rolledName = window.parent && window.parent.__espilEntryV2GuestName;
+      if (typeof rolledName === 'string' && rolledName) {
+        state.name = rolledName.slice(0, 12);
+        var ni2 = document.getElementById('nameInput'); if (ni2) ni2.value = state.name;
+        var nt2 = document.getElementById('nametag'); if (nt2) nt2.textContent = state.name;
+      }
     }
   } catch (e) {}
   if (!FROM) return;

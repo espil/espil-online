@@ -284,6 +284,22 @@
   if (window.__espilCustPreview) return;
   window.__espilCustPreview = true;
 
+  /* CHAR2D SWITCH (Han 2026-12-12): the GLB preview stage is
+     RETIRED IN PLACE - the gate preview is the 2D cycler block
+     appended after this one (__espilCustPreview2D), which loops
+     the selected gender's char2d idle frames and never parses a
+     body GLB at the gate. This block stays in the file dormant
+     behind the same kind of flag custmerge uses: set
+     window.__ESPIL_CUST_PREVIEW_GLB__ = true before this file
+     loads and the GLB stage (masters / chibi / kaykit, and the
+     designated account's Lunaris entry) runs exactly as before.
+     The designation itself is untouched (design 4.6): the
+     designated account still enters directly at the gate and
+     still builds the serving Lunaris GLB in-world and for
+     peers - only this panel preview surface moves to 2D, like
+     every other selection. */
+  var ESPIL_CUST_PREVIEW_GLB = (window.__ESPIL_CUST_PREVIEW_GLB__ === true);
+
   var TURN_MS = 850;
   var pv = {
     mounted: false, open: false, raf: 0, lastTs: 0, primed: false,
@@ -655,6 +671,14 @@
       window.addEventListener('resize', function () { if (pv.open && pv.mounted) sizeRenderer(); });
     }
     if (panel.getAttribute('aria-hidden') === 'false') setOpen(true);
+  }
+  if (!ESPIL_CUST_PREVIEW_GLB) { /* dormant under the switch: no stage, no loop, no GLB parse */
+    window.__espilCustPreviewState = function () {
+      return { mounted: false, open: false, raf: false, gender: null, bodyKey: null,
+               designated: null, locked: false, ready: false, failed: false,
+               clip: null, playing: null, selectMode: '2d', dormant: true };
+    };
+    return;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
@@ -1278,6 +1302,12 @@
     gl.booted = true;
     if (gl.pollTimer) clearInterval(gl.pollTimer);
     gl.pollTimer = setInterval(function () {
+      /* CHAR2D SWITCH: under the sprite mode the landing guest
+         step's style views never activate - the step's gender /
+         style rows are retired (the creation window is the
+         character step now), and no chibi GLB is parsed for a
+         view nobody is offered. */
+      if (window.__espilGuestBodyState && window.__espilGuestBodyState().mode === 'sprite') { setActive(false); return; }
       var vis = stepVisible();
       setActive(vis);
       if (vis) refresh();
@@ -1302,3 +1332,141 @@
   };
 })();
 /* __espilGuestLive END */
+
+/* ============================================================
+   __espilCustPreview2D v1 - the gate preview on the 2D basis
+   (CHAR2D SWITCH PACKAGE, Han 2026-12-12, census-design 4.4).
+
+   The basic character panel's preview is a small 2D canvas
+   cycler: it loops the selected gender card's char2d idle_front
+   frames (the same files the in-world sprite plays) and never
+   parses a body GLB at the gate. It takes the retired GLB
+   stage's slot (inside .char-card-wrap, above the body row)
+   and its presentation grammar (the parchment stage, the ink
+   label) - no new grammar. The GLB stage above stays in the
+   file dormant behind window.__ESPIL_CUST_PREVIEW_GLB__.
+
+   The panel this serves is the FALLBACK surface: while the
+   merge layer is enabled the creation window opens instead and
+   this panel is rescued away within a beat - the cycler then
+   simply never presents. It also serves the seam-staged panel
+   and any window-failure fallback, exactly the surfaces the
+   GLB stage served.
+
+   The designated account's selection is labelled 'Lunaris'
+   (the pair's own label for it): the designation itself is
+   unchanged - that account still enters directly and builds
+   the serving Lunaris GLB in-world; only this panel's preview
+   surface is 2D, like every other selection.
+
+   Test hook: window.__espilCustPreview2DState().
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.__espilCustPreview2D) return;
+  window.__espilCustPreview2D = true;
+
+  var FRAMES = 22; /* female + male idle_front counts (the set table) */
+  var p2 = { mounted: false, open: false, gender: null, designated: null,
+             frame: 0, loaded: 0, imgs: {}, timer: 0, lastDraw: 0 };
+
+  function lsJson(k) { try { var v = window.localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function designatedBody() {
+    var s = lsJson('espil_session_v1');
+    if (s && s.designatedBody === 'lunaris') return 'lunaris';
+    try { if (window.sessionStorage.getItem('espil_gate_designated') === 'lunaris') return 'lunaris'; } catch (e) {}
+    return null;
+  }
+  function domGender() {
+    var sel = document.querySelector('#char-custom .char-card.is-selected');
+    return (sel && sel.getAttribute('data-gender') === 'female') ? 'female' : 'male';
+  }
+  function panelOpen() {
+    var panel = document.getElementById('char-custom');
+    return !!(panel && panel.getAttribute('aria-hidden') === 'false');
+  }
+  function ensureStyle() {
+    if (document.getElementById('espil-cust-preview2d-style')) return;
+    var st = document.createElement('style');
+    st.id = 'espil-cust-preview2d-style';
+    st.textContent =
+      '#espil-cust-preview2d{margin:10px 0 2px;border:2px solid #cfa96f;border-radius:12px;overflow:hidden;' +
+      'background:radial-gradient(120% 95% at 50% 0%,#fffdf4 0%,#ffedcb 78%,#f3dcab 100%)}' +
+      '#espil-cust-preview2d-cv{display:block;width:100%;height:290px}' +
+      '#espil-cust-preview2d .ecp2-label{padding:5px 10px 7px;text-align:center;font:700 12px Manrope,sans-serif;color:#5a4020;letter-spacing:.04em}' +
+      '@media (max-width:640px){#espil-cust-preview2d-cv{height:238px}}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function mount() {
+    var panel = document.getElementById('char-custom');
+    var wrap = panel ? panel.querySelector('.char-card-wrap') : null;
+    var row = document.getElementById('char-body-row');
+    if (!panel || !wrap || !row) return false;
+    if (document.getElementById('espil-cust-preview2d')) { p2.mounted = true; return true; }
+    ensureStyle();
+    var box = document.createElement('div');
+    box.id = 'espil-cust-preview2d';
+    box.innerHTML = '<canvas id="espil-cust-preview2d-cv" width="512" height="512"></canvas><div class="ecp2-label" id="espil-cust-preview2d-label"></div>';
+    wrap.insertBefore(box, row);
+    p2.cv = box.querySelector('canvas');
+    p2.ctx = p2.cv.getContext('2d');
+    p2.labelEl = box.querySelector('.ecp2-label');
+    p2.mounted = true;
+    return true;
+  }
+  function framesFor(gender) {
+    if (p2.imgs[gender]) return p2.imgs[gender];
+    var arr = [];
+    for (var i = 0; i < FRAMES; i++) {
+      var img = new Image();
+      img.onload = function () { p2.loaded++; };
+      img.src = 'assets/char2d/' + gender + '/idle_front/f' + (i < 10 ? '0' : '') + i + '.webp';
+      arr.push(img);
+    }
+    p2.imgs[gender] = arr;
+    return arr;
+  }
+  function draw() {
+    if (!p2.ctx || !p2.gender) return;
+    var arr = framesFor(p2.gender);
+    var img = arr[p2.frame % FRAMES];
+    var ctx = p2.ctx, W = p2.cv.width, H = p2.cv.height;
+    ctx.clearRect(0, 0, W, H);
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, W, H);
+    if (p2.labelEl) {
+      var t = p2.designated ? 'Lunaris' : ('Character - ' + (p2.gender === 'female' ? 'Female' : 'Male') + ' (2D)');
+      if (p2.labelEl.textContent !== t) p2.labelEl.textContent = t;
+    }
+  }
+  function setOpen(open) {
+    if (open === p2.open) return;
+    p2.open = open;
+    if (open) {
+      if (!p2.mounted && !mount()) return;
+      p2.gender = domGender();
+      p2.designated = designatedBody();
+      p2.frame = 0;
+      draw();
+      if (p2.timer) clearInterval(p2.timer);
+      p2.timer = setInterval(function () {
+        if (!p2.open) return;
+        var g = domGender();
+        if (g !== p2.gender) { p2.gender = g; p2.frame = 0; }
+        p2.designated = designatedBody();
+        p2.frame = (p2.frame + 1) % FRAMES;
+        draw();
+      }, 160); /* ~6 fps idle sway, the sprite set's own idle cadence */
+    } else if (p2.timer) { clearInterval(p2.timer); p2.timer = 0; }
+  }
+  function boot() {
+    setInterval(function () { setOpen(panelOpen()); }, 400);
+    setOpen(panelOpen());
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  window.__espilCustPreview2DState = function () {
+    return { mounted: p2.mounted, open: p2.open, gender: p2.gender, designated: p2.designated,
+             frame: p2.frame, loaded: p2.loaded };
+  };
+})();

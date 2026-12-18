@@ -1037,7 +1037,7 @@
         }).catch(function(){ espilCharPending(); });
         return;
       }
-      var changed=!prev||prev.gender!==gender||(prev.bodyChoice||null)!==(bodyChoice||null);
+      var changed=!prev||prev.gender!==gender||(prev.bodyChoice||null)!==(bodyChoice||null)||window.__espilCustMergeLookChanged===true; /* CHAR2D SWITCH: the last term is the creation window's word that its look (look2) changed - the pair-era fields alone cannot see a colour-only edit (custmerge sets the flag only around its own driven confirm) */
       if(!changed)return;
       if(espilBodyChangesHeld()>0)espilSpendBodyChange();
       espilCharPost('/auth/character/change',{gender:gender,bodyChoice:bodyChoice}).then(function(res){
@@ -1161,7 +1161,7 @@
     });
     function confirmCharacter(gender){
       var __prev=espilCharRecord(); /* first-setup lock: the pre-write record decides setup vs change below */
-      try{var __rec={gender:gender,ts:Date.now()}; try{var __lk=window.__espilPendingLook?window.__espilPendingLook():null; if(__lk)__rec.look=__lk;}catch(_){} var __bc=(bodyRowActive&&chosenBody)?chosenBody:espilBodyChoiceSaved(); if(__bc)__rec.bodyChoice=__bc; if(__prev&&__prev.setupDone===true)__rec.setupDone=true; if(__prev&&__prev.setupPending===true)__rec.setupPending=true; window.localStorage.setItem('espil_character',JSON.stringify(__rec));}catch(e){} /* customizer look rides the character record (Han 2026-10-28); bodyChoice rides it the same way (Han 2026-11-16); the setup mirror flags ride it too so a confirm never erases them (Han 2026-11-16) */
+      try{var __rec={gender:gender,ts:Date.now()}; try{var __lk=window.__espilPendingLook?window.__espilPendingLook():null; if(__lk)__rec.look=__lk;}catch(_){} var __bc=(bodyRowActive&&chosenBody)?chosenBody:espilBodyChoiceSaved(); if(__bc)__rec.bodyChoice=__bc; if(__prev&&__prev.setupDone===true)__rec.setupDone=true; if(__prev&&__prev.setupPending===true)__rec.setupPending=true; /* CHAR2D SWITCH PACKAGE: a same-gender confirm (incl. the returning auto-confirm, where no creation window runs) must not erase the saved customizer look - carry look2 / portrait / name over from the previous record. */ if(__prev&&__prev.gender===gender){ if(__prev.look2)__rec.look2=__prev.look2; if(__prev.portrait)__rec.portrait=__prev.portrait; if(__prev.name)__rec.name=__prev.name; } window.localStorage.setItem('espil_character',JSON.stringify(__rec));}catch(e){} /* customizer look rides the character record (Han 2026-10-28); bodyChoice rides it the same way (Han 2026-11-16); the setup mirror flags ride it too so a confirm never erases them (Han 2026-11-16) */
       espilApplyAvatarGender(gender); /* the preload may have built the other gender's avatar before this first-time pick */
       try{ espilCharServerSync(__prev,gender,(typeof __bc==='string'&&__bc)?__bc:espilBodyChoice()); }catch(e){} /* first-setup / ticketed-change server write; guests no-op inside */
       var panel=document.getElementById('char-custom');
@@ -4855,6 +4855,7 @@
         return 'sprite';
       }
       var bc=espilBodyChoice();
+      if(mode==='sprite')return 'sprite'; /* CHAR2D SWITCH: the signed-in sprite keys like the guest sprite */
       if(bc!=='master'&&mode==='chibi')return 'chibi:'+bc;
       return 'master';
     }
@@ -9538,6 +9539,7 @@
          style, exactly as they do for the local player. */
       var peerBody=(info&&typeof info.body==='string'&&ESPIL_BODY_CHOICES.indexOf(info.body)>=0)?info.body:null;
       var mode=espilGuestBodyMode();
+      if(mode==='sprite')return __espilBuildSpriteRemote(gender); /* CHAR2D SWITCH (Han 2026-12-12): every peer renders as the 2D sprite of their gender; the carried body value stays on the frame (the nameplate accent reads the look as before) and the Lunaris branch above is untouched */
       if(info&&info.body==='neutral'){
         /* NAME-ONLY ENTRY (Han 2026-11-24): an entrant peer wears
            the neutral slot - the same interim binding as the local
@@ -10433,7 +10435,16 @@
         av=buildLunarisAvatar(gender);
       }else if(espilGuestNow()){
         var mode=espilGuestBodyMode();
-        if(espilBodyChoice()==='neutral'){
+        if(mode==='sprite'){
+          /* CHAR2D SWITCH (Han 2026-12-12): under the sprite
+             mode every guest record - the 'neutral' entrant
+             slot included (design G4: the entrant renders the
+             gender's standard char2d set; the 'neutral' id,
+             the join frame and the body key do not change) -
+             builds the 2D sprite. */
+          av=buildSpriteAvatar(gender);
+        }
+        else if(espilBodyChoice()==='neutral'){
           /* NAME-ONLY ENTRY (Han 2026-11-24): the neutral slot.
              INTERIM BINDING, stated plainly: the monk GLB does not
              exist yet (the asset line is producing it), so until
@@ -10451,7 +10462,8 @@
         else av=buildSpriteAvatar(gender);
       }else{
         var bc=espilBodyChoice();
-        if(bc!=='master'&&espilGuestBodyMode()==='chibi')av=buildChibiAvatar(gender,espilCbStyleNum(bc));
+        if(espilGuestBodyMode()==='sprite')av=buildSpriteAvatar(gender); /* CHAR2D SWITCH: signed-in sessions ride the same 2D sprite; the master GLB branch below is the revert path */
+        else if(bc!=='master'&&espilGuestBodyMode()==='chibi')av=buildChibiAvatar(gender,espilCbStyleNum(bc));
         else av=buildWalkerAvatar(gender);
       }
       av.__bodyKey=espilAvatarBodyKey(gender);
@@ -10538,7 +10550,7 @@
         idle:{front:{d:'idle_front',n:22,f:6},back:{d:'idle_back',n:24,f:6},side:{d:'idle_side',n:28,f:6}},
         walk:{front:{d:'walk_front',n:24,f:10},back:{d:'walk_back',n:32,f:10},side:{d:'walk_side',n:8,f:12}},
         run:{front:{d:'run_front',n:28,f:13},back:{d:'run_back',n:20,f:13},side:{d:'run_front',n:28,f:13}},
-        jump:{front:{d:'jump_front',n:16,f:12},back:{d:'jump_back',n:8,f:12},side:{d:'jump_front',n:16,f:12}},
+        jump:{front:{d:'jump_front',n:8,f:12},back:{d:'jump_back',n:8,f:12},side:{d:'jump_front',n:8,f:12}}, /* CHAR2D SWITCH: the completed female jump_front set carries 8 frames (the G1 production); the one-shot is time-boxed to the 0.69 s airtime, which showed ~8 frames of the old 16 either way */
         hit:{front:{d:'hit_front',n:8,f:12},back:{d:'hit_back',n:8,f:12},side:{d:'hit_front',n:8,f:12}},
         dead:{front:{d:'dead_front',n:7,f:6},back:{d:'dead_back',n:8,f:6},side:{d:'dead_front',n:7,f:6}},
         attack:{front:{d:'attack_front',n:13,f:14},back:{d:'attack_front',n:13,f:14},side:{d:'attack_front',n:13,f:14}}
@@ -10664,7 +10676,7 @@
        at parity with the in-tree masters (which show no hand
        weapon either).
        ================================================================ */
-    var ESPIL_KAYKIT_PLACEHOLDER=true;
+    var ESPIL_KAYKIT_PLACEHOLDER=false; /* CHAR2D SWITCH (Han 2026-12-12): the order-5 placeholder override is OFF - espilGuestBodyMode() returns the ESPIL_GUEST_BODY value ('sprite') for every population */
     var ESPIL_KK_FILE='assets/kaykit-placeholder/rogue.glb';
     var ESPIL_KK_TARGET_H=1.7; /* the game's player height; the masters stand 1.8 */
     function espilKaykitPlaceholderOn(){
@@ -10919,7 +10931,7 @@
        carrying the read - the same contract as a master clip that
        has not loaded. No slot ever points at a missing clip.
        ================================================================ */
-    var ESPIL_GUEST_BODY='chibi';
+    var ESPIL_GUEST_BODY='sprite'; /* CHAR2D SWITCH (Han 2026-12-12): the web character is the 2D sprite for every population; 'chibi' / 'kaykit' remain the revert values of this same switch */
     function espilGuestBodyMode(){
       var w=window.__ESPIL_GUEST_BODY__;
       if(w==='chibi'||w==='kaykit'||w==='sprite')return w;

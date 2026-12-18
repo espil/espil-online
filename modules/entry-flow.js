@@ -2273,10 +2273,16 @@
        character gate's name input with it and removes it. It
        is how the rolled name reaches the join, not a record:
        it dies with the tab and is re-rolled at the next entry
-       regardless. espil_character is written fresh with the
-       fixed neutral values, exactly as the P1 name step wrote
-       it (gender 'male', bodyChoice 'neutral', a pending look
-       carried when one stands). */
+       regardless. CHAR2D SWITCH PACKAGE (Han 2026-12-12): the
+       door no longer writes espil_character at all - the P1-era
+       fixed write ({gender 'male', bodyChoice 'neutral'}) made
+       every first-time guest read as already set up, so the
+       character creation step never presented. The record is
+       now written only by a real character decision (the
+       creation window's Create, or the basic gate's confirm);
+       a returning guest's saved record is left exactly as it
+       stands, and the gate's own completeness rule decides
+       whether anything is asked. */
     function espilAutoName() {
       if (typeof window.__espilEntryV2RollName === 'function') return window.__espilEntryV2RollName();
       return 'QuietVillage'; /* pool-shaped fallback (ADJ[0] + NOUN[0]); the shared roller is defined later in this file and always lands before any tap */
@@ -2313,11 +2319,10 @@
       var proceed = function (name) {
         guestDoorInFlight = false;
         try { sessionStorage.setItem('espil_entry_v2_guest_name', name); } catch (e) {}
-        try {
-          var rec = { gender: 'male', ts: Date.now(), bodyChoice: 'neutral' };
-          if (window.__espilPendingLook && typeof window.__espilPendingLook === 'object') rec.look = window.__espilPendingLook;
-          localStorage.setItem('espil_character', JSON.stringify(rec));
-        } catch (e) {}
+        /* No espil_character write here (switch package, see the
+           header above): creation presents at the gate for a
+           first-time guest, and a returning guest auto-confirms
+           on the record they already have. */
         var ge = document.getElementById('guest-enter');
         if (ge) ge.click();
       };
