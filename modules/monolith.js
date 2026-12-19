@@ -3384,7 +3384,12 @@
          handoff: the activity list's arena row reloads with the
          handoff mark, and this entry is then an ordinary gallery
          entry (spawn at cfg.spawn, village rules suspended for
-         this page load) so the portal 8 m away is reachable. */
+         this page load) so the portal 8 m away is reachable.
+         SUPERSEDED IN PART (Han 2026-12-18, spawn by current
+         location): the landmark summon described above is
+         retired - an explicit entry pick now stands for
+         entrants and the no-pick default is cfg.spawn; the
+         arena-handoff exemption below is unchanged. */
       var lmTarget=null;
       if(espilGuestNow()){
         var arenaHandoff=false;
@@ -3394,20 +3399,25 @@
         }catch(e){}
         espilVillageSuspended=arenaHandoff;
         if(arenaHandoff){ last=null; locPick=null; lmTarget={x:cfg.spawn.x,z:cfg.spawn.z}; }
-        else if(cfg.landmark&&cfg.landmark.landSummon){
-          /* D-4 BOAT REMOVAL (2026-11-30, Package 3d): the
-             boat-arrival form retired with the boat. This branch
-             already summoned the guest ON LAND at the registry's
-             landSummon under Directive 3 (2026-11-25) - the water
-             spawn and the boat hand-off were retired then - so
-             landSummon is now simply this city's plain guest
-             spawn: the condition keys on it alone, the target is
-             the same point, and no boat data is left to consult.
-             The arena handoff above stays exempt - that entry is
-             an ordinary gallery entry, not an arrival. */
-          last=null; locPick=null; lmTarget={x:cfg.landmark.landSummon.x,z:cfg.landmark.landSummon.z};
+        else if(locPick){
+          /* SPAWN BY CURRENT LOCATION (Han 2026-12-18): an
+             explicit entry pick now stands for the entrant
+             population too. The location gate hands every gated
+             entry a pick - the entrant's own judged location,
+             or the entered city's centre anchor as its named
+             fallback - and the landmark summon that used to
+             override every entrant pick (the landSummon branch,
+             then the landmark point itself) is RETIRED: the
+             landmark-front spawn no longer exists. The
+             landmark record itself stays in the registry - the
+             village ring and the landmark activities read it,
+             unchanged. (The retired branch's history: the
+             landSummon form was the on-land guest summon under
+             Directive 3, 2026-11-25, after the boat-arrival
+             form retired with the boat, 2026-11-30.) */
+          last=null;
         }
-        else if(cfg.landmark){ last=null; locPick=null; lmTarget={x:cfg.landmark.x,z:cfg.landmark.z}; }
+        else{ last=null; lmTarget={x:cfg.spawn.x,z:cfg.spawn.z}; } /* no pick at all (the gate module absent): the city's own spawn anchor - never the landmark */
       }
       if(last&&!locPick){
         /* Returning player INSIDE the downtown boundary: resume at the
@@ -6598,8 +6608,9 @@
       /* QA #6: restore last position if available, else default spawn.
          ENTRY FLOW V2 (Han 2026-11-24, entry-v2/DESIGN.md 6.3): on a
          gated entry the saved position is not read at all - an
-         account carries the gate's explicit centre pick and a guest
-         is summoned by espilEntryStart's landmark branch, and both
+         account and a guest alike carry the gate's explicit pick
+         (SPAWN BY CURRENT LOCATION, Han 2026-12-18: the entrant's
+         judged location, or the city-centre fallback), and both
          override this reset position in espilEntryStart, which runs
          immediately after. The read survives only for the no-pick
          fallback (the gate module absent). */

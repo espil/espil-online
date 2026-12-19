@@ -786,47 +786,82 @@
       });
     }
   }
+  /* The fallback when no location spawn can be had (SPAWN BY
+     CURRENT LOCATION, Han 2026-12-18): the entered city's
+     centre anchor, snapped like every pick here. The landmark
+     spawn is NOT a fallback. Only if the centre seam itself is
+     somehow absent does the pre-existing usual judgement stand
+     as the fail-soft. */
+  function locCentreFallback(next) {
+    var c = null;
+    try { if (typeof window.__espilCityCentre === 'function') c = window.__espilCityCentre(); } catch (_) {}
+    if (c && typeof c.x === 'number' && isFinite(c.x) && typeof c.z === 'number' && isFinite(c.z)) {
+      locFinishPick(c, next);
+      return;
+    }
+    espilGateUsual(next);
+  }
   window.__espilEntryLocationGate = function (next) {
     var n = typeof next === 'function' ? next : function () {};
     locWatchPanel();
     /* Place-space child window (design L9): the visit's place
        mark sits in this window's sessionStorage and the entry is
-       the building's own space - the ask never appears there;
-       the usual judgement runs exactly as before this build. */
+       the building's own space - the usual judgement runs
+       exactly as before this build; a store visit is not a city
+       arrival and never takes a location spawn. */
     var placeMark = null;
     try { placeMark = JSON.parse(sessionStorage.getItem('espil_store_space_v1') || 'null'); } catch (_) {}
     if (placeMark && placeMark.city && placeMark.slug) { espilGateUsual(n); return; }
-    /* ENTRY FLOW V2 (Han 2026-11-24, entry-v2/DESIGN.md 6): the
-       entry-place ASK is retired for every population - the gate
-       never asks, never reads espil_last_pos, and no preference
-       is consulted or written here anymore. The ask machinery
-       (buildLocAsk, locPref, locSummonTry) stays in the file
-       dormant and unreachable from this gate, the way the Batch
-       D3 picker was left dormant before it.
-       - ACCOUNT: the city-centre pick (__espilCityCentre()),
-         unconditionally. If the seam is somehow absent the
-         usual judgement stands as the fail-soft, as before.
-       - GUEST: NO pick is set. The monolith's entrant branch
-         (espilEntryStart's espilGuestNow branch) summons at
-         the entered city's landmark - that branch is the ONE
-         isolated seam carrying the guest landing decision
-         (design 6.2, draft reading (b): the landmark is the
-         entrant's centre). If Han answers Q1 with reading (a),
-         the flip is that monolith branch alone; this gate does
-         not change. Any stale pick is cleared so nothing from
-         an earlier flow can outrank the summon. */
-    if (isLoggedIn()) {
-      var c = null;
-      try { if (typeof window.__espilCityCentre === 'function') c = window.__espilCityCentre(); } catch (_) {}
-      if (c && typeof c.x === 'number' && isFinite(c.x) && typeof c.z === 'number' && isFinite(c.z)) {
-        locFinishPick(c, n);
+    /* SPAWN BY CURRENT LOCATION (Han 2026-12-18): the
+       landmark-front spawn is removed. EVERY gated entry -
+       guest and account alike, first setup and return alike
+       (the character gate calls this gate on every entry; that
+       is the code's standing first/return distinction, and it
+       does not change here) - first tries the entrant's own
+       current location. locSummonTry receives one fix and the
+       monolith seam (__espilGeoJudge) judges it against the
+       entered city; the lat/lon conversion has exactly one
+       home, in that seam, and this module never converts
+       coordinates itself.
+       - inside: spawn at the judged point (the seam already
+         ran the footprint-edge rule and the water nudge; the
+         gate's own snap in locFinishPick is the final guard,
+         as for every pick this gate has ever set).
+       - clamped: the fix sits just outside the playable
+         extent and the seam resolved it to the nearest edge
+         point - spawn there, with the clamped notice.
+       - other-city: the fix is inside ANOTHER built city.
+         City choice belongs to the landing (the location-based
+         city auto-selection lives there); this dive still
+         enters the selected city, so the spawn falls back to
+         that city's centre, with the other-city notice.
+       - far / denied / timeout / error / unsupported /
+         inaccurate: no usable fix for this dive - the spawn
+         falls back to the entered city's centre anchor
+         (locCentreFallback), with its notice. Entry is never
+         blocked, and the landmark is never a fallback.
+       espil_last_pos is neither read nor written here, exactly
+       as under entry-v2: the world keeps writing it in game,
+       and it is still read only where it was read before this
+       package (espilEntryStart's no-pick fallback and
+       espilGateUsual's saved-position branch) - those paths
+       are untouched, so the saved-position return and the
+       store-exit return keep working exactly as they did.
+       The dormant location-summon preference
+       (espil_loc_summon_v1) stays unconsulted: location is
+       now the rule, not an opt-in, so a legacy 'never' no
+       longer opts out and a legacy 'always' changes nothing.
+       This supersedes the ENTRY FLOW V2 gate recorded here
+       before (account centre pick / guest landmark summon). */
+    locSummonTry(function (r) {
+      if (r.ok) {
+        if (r.kind === 'clamped') locToast(t('geoClamped'));
+        locFinishPick(r.point, n);
         return;
       }
-      espilGateUsual(n);
-      return;
-    }
-    try { window.__espilSpawnPick = null; } catch (_) {}
-    n();
+      locToast(locFailNotice(r.why, r.city));
+      locCentreFallback(n);
+    });
   };
 
 
