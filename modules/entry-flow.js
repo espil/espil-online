@@ -72,6 +72,11 @@
     geoOtherCity: {en:'You are in {city} - this dive still enters {here}. Starting at the usual place.'},
     geoFar: {en:'That is far from {here} - starting at the usual place.'},
     geoDeniedNote: {en:'Location permission is off in this browser - enter at the usual place, or allow location and pick the first row.'},
+    locStepTitle: {en:'Your location'},
+    locStepSub: {en:'Espil uses your location to place you in your city when you arrive.'},
+    locStepUse: {en:'Use my location'},
+    locStepSkip: {en:'Continue without location'},
+    locStepSkipNote: {en:'Starting at the city centre.'},
     guestOnly: {en:'Accounts live on our server now. Sign in with Google, or register with your email and password - your character and progress save to your account.'}
   };
   function lang() { try { return window.__espilLang() || 'en'; } catch (e) { return 'en'; } }
@@ -114,7 +119,18 @@
     '.locsummon-row.primary{background:linear-gradient(180deg,#ffb84d,#f08c1a);border-color:#d97f10;color:#fff;text-shadow:0 1px 2px rgba(120,60,0,.5)}' +
     '.locsummon-row.dim{opacity:.55}' +
     '.locsummon-toggle{display:flex;align-items:center;gap:8px;padding:4px 2px;font:600 .8rem/1.3 "Manrope",sans-serif;color:#6b4a1f;cursor:pointer}' +
-    '.locsummon-msg{min-height:18px;margin:10px 0 0;font-size:.78rem;color:#c2571b;text-align:center}';
+    '.locsummon-msg{min-height:18px;margin:10px 0 0;font-size:.78rem;color:#c2571b;text-align:center}' +
+    '#espil-locstep{position:fixed;inset:0;z-index:62;display:none;align-items:center;justify-content:center;background:rgba(4,12,14,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}' +
+    '#espil-locstep[aria-hidden="false"]{display:flex}' +
+    '.locstep-card{width:min(430px,92vw);border-radius:18px;padding:22px 22px 16px;background:linear-gradient(180deg,#fffbf0,#fff3dc);border:2px solid #d9b380;box-shadow:0 24px 60px rgba(90,60,20,.35);color:#5a4020;font-family:"Manrope",sans-serif}' +
+    '.locstep-card h3{margin:0 0 4px;font-size:1.05rem;letter-spacing:.02em}' +
+    '.locstep-card p{margin:0 0 14px;font-size:.8rem;opacity:.75}' +
+    '.locstep-list{display:flex;flex-direction:column;gap:9px}' +
+    '.locstep-row{padding:13px 10px;border-radius:12px;border:2px solid #cfa96f;background:linear-gradient(180deg,#fffdf6,#ffeecd);color:#6b4a1f;font:700 .82rem/1.25 "Manrope",sans-serif;cursor:pointer;text-align:center;box-shadow:inset 0 -3px 0 rgba(207,169,111,.35)}' +
+    '.locstep-row:hover,.locstep-row:focus-visible{border-color:#b57708;background:linear-gradient(180deg,#ffe9b8,#ffd98c);outline:none}' +
+    '.locstep-row.primary{background:linear-gradient(180deg,#ffb84d,#f08c1a);border-color:#d97f10;color:#fff;text-shadow:0 1px 2px rgba(120,60,0,.5)}' +
+    '.locstep-row[disabled]{opacity:.55;cursor:default}' +
+    '.locstep-msg{min-height:18px;margin:10px 0 0;font-size:.78rem;color:#c2571b;text-align:center}';
   document.head.appendChild(css);
 
   /* ---------------- accounts (same store as the social module) --- */
@@ -642,7 +658,7 @@
       navigator.geolocation.getCurrentPosition(function (pos) {
         var c = pos && pos.coords;
         if (!c || typeof c.latitude !== 'number' || typeof c.longitude !== 'number' || !isFinite(c.latitude) || !isFinite(c.longitude)) { once({ ok: false, why: 'error' }); return; }
-        var maxAcc = (typeof window.__espilGeoMaxAccuracyM === 'number') ? window.__espilGeoMaxAccuracyM : 5000;
+        var maxAcc = (typeof window.__espilGeoMaxAccuracyM === 'number') ? window.__espilGeoMaxAccuracyM : 100;
         if (typeof c.accuracy === 'number' && c.accuracy > maxAcc) { once({ ok: false, why: 'inaccurate' }); return; }
         var j = null;
         try { j = window.__espilGeoJudge(c.latitude, c.longitude); } catch (_) {}
@@ -652,7 +668,7 @@
         else once({ ok: false, why: 'outside' });
       }, function (err) {
         once({ ok: false, why: (err && err.code === 1) ? 'denied' : (err && err.code === 3) ? 'timeout' : 'error' });
-      }, { timeout: 10000, maximumAge: 60000 });
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     } catch (_) { once({ ok: false, why: 'error' }); }
   }
   function locFailNotice(why, city) {
@@ -801,6 +817,114 @@
     }
     espilGateUsual(next);
   }
+  /* === LOCATION SEQUENCE STEP (Han 2026-12-19) ===
+     The in-flow step that stands in front of the browser's own
+     location prompt, so the prompt never lands cold. It is a
+     step of the entry sequence itself - the character gate
+     calls this gate between character confirm and the loading
+     sequence - drawn in the platform's card language. What it
+     can and cannot do is stated plainly: the native prompt is
+     the browser's and cannot be styled or replaced; this step
+     only decides WHEN the receive may fire, and it gives the
+     entrant a way past the question (the centre fallback) that
+     never shows the prompt at all. */
+  var locStepEl = null, locStepChoice = null;
+  function hideLocStep() { if (locStepEl) locStepEl.setAttribute('aria-hidden', 'true'); }
+  function locStepMsg(m) { var el = $('locstep-msg'); if (el) el.textContent = m || ''; }
+  /* The shipped receive, unchanged: one high-accuracy attempt,
+     the judged point on success, the failure notice and the
+     centre fallback on every failure shape. */
+  function locGateSummon(n) {
+    locSummonTry(function (r) {
+      if (r.ok) {
+        if (r.kind === 'clamped') locToast(t('geoClamped'));
+        locFinishPick(r.point, n);
+        return;
+      }
+      locToast(locFailNotice(r.why, r.city));
+      locCentreFallback(n);
+    });
+  }
+  function buildLocStep(n) {
+    hideLocStep();
+    /* One step element only: a re-entry must not leave a hidden
+       same-id element ahead of the live one. */
+    var stale = document.getElementById('espil-locstep');
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    locStepEl = null;
+    var el = document.createElement('div');
+    el.id = 'espil-locstep';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-hidden', 'false');
+    el.innerHTML =
+      '<div class="locstep-card"><h3>' + esc(t('locStepTitle')) + '</h3><p>' +
+      esc(t('locStepSub')) + '</p><div class="locstep-list">' +
+      '<button type="button" class="locstep-row primary" data-act="use">' + esc(t('locStepUse')) + '</button>' +
+      '<button type="button" class="locstep-row" data-act="skip">' + esc(t('locStepSkip')) + '</button>' +
+      '</div><p class="locstep-msg" id="locstep-msg"></p></div>';
+    document.body.appendChild(el);
+    locStepEl = el;
+    el.querySelectorAll('.locstep-row').forEach(function (b) {
+      b.addEventListener('click', function () { locStepChoose(b.getAttribute('data-act'), n, el); });
+    });
+  }
+  function locStepChoose(act, n, el) {
+    if (act === 'skip') {
+      /* Continue without location: the existing centre
+         fallback, with a notice that says what happened. No
+         prompt is fired, and the answer is kept for this page
+         so the step never nags twice in one entry. */
+      locStepChoice = 'skip';
+      hideLocStep();
+      locToast(t('locStepSkipNote'));
+      locCentreFallback(n);
+      return;
+    }
+    /* Use my location: the receive fires now, so the browser's
+       own prompt (if it comes) arrives in context, immediately
+       after this step. The card stays up with its locating line
+       while the prompt and the fix run, so the sequence reads
+       as one process. */
+    locStepChoice = 'use';
+    el.querySelectorAll('.locstep-row').forEach(function (b) { b.setAttribute('disabled', 'disabled'); });
+    locStepMsg(t('locating'));
+    locSummonTry(function (r) {
+      hideLocStep();
+      if (r.ok) {
+        if (r.kind === 'clamped') locToast(t('geoClamped'));
+        locFinishPick(r.point, n);
+        return;
+      }
+      locToast(locFailNotice(r.why, r.city));
+      locCentreFallback(n);
+    });
+  }
+  /* The gate's front door. A permission decision that already
+     exists runs the shipped receive untouched: no step, and
+     for 'granted' no prompt will appear anyway; for 'denied'
+     the receive's own error path and notice stand as shipped.
+     Only an undecided permission meets the step. Where the
+     state cannot be read at all (no Permissions API, a query
+     error, or a query that never answers within 1200 ms) the
+     step presents: an unnecessary step costs one tap, while a
+     cold prompt is the defect this package exists to remove. */
+  function locSequence(n) {
+    if (locStepChoice === 'skip') { locToast(t('locStepSkipNote')); locCentreFallback(n); return; }
+    if (locStepChoice === 'use') { locGateSummon(n); return; }
+    var resolved = false;
+    function direct() { if (resolved) return; resolved = true; locGateSummon(n); }
+    function step() { if (resolved) return; resolved = true; buildLocStep(n); }
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' }).then(function (st) {
+          if (st && st.state === 'prompt') step(); else direct();
+        }).catch(function () { step(); });
+        setTimeout(step, 1200);
+        return;
+      }
+    } catch (_) {}
+    step();
+  }
   window.__espilEntryLocationGate = function (next) {
     var n = typeof next === 'function' ? next : function () {};
     locWatchPanel();
@@ -852,16 +976,34 @@
        now the rule, not an opt-in, so a legacy 'never' no
        longer opts out and a legacy 'always' changes nothing.
        This supersedes the ENTRY FLOW V2 gate recorded here
-       before (account centre pick / guest landmark summon). */
-    locSummonTry(function (r) {
-      if (r.ok) {
-        if (r.kind === 'clamped') locToast(t('geoClamped'));
-        locFinishPick(r.point, n);
-        return;
-      }
-      locToast(locFailNotice(r.why, r.city));
-      locCentreFallback(n);
-    });
+       before (account centre pick / guest landmark summon).
+       LOCATION SEQUENCE (Han 2026-12-19): the receive no
+       longer fires cold - locSequence (above) stands in front
+       of it. A permission decision that already exists runs
+       the receive exactly as recorded above, with no step and
+       no prompt. Only while no decision exists does the
+       settings-style step present first: one line on why
+       location is used, [Use my location] firing the receive
+       (and with it the browser's own prompt, in context), or
+       [Continue without location] taking the centre fallback
+       above with its notice. The step is answered at most once
+       per page (locStepChoice), so a gate re-entry on the same
+       page never nags twice and never fires a prompt the
+       entrant already chose to skip. The browser's own prompt
+       itself is the browser's - this gate only decides when
+       the receive may fire.
+       PRECISE LOCATION (Han 2026-12-19): the receive asks for
+       a high-accuracy, fresh fix (enableHighAccuracy,
+       maximumAge 0, timeout 15000 - the step's locating line
+       covers the longer wait), and the seam's accuracy gate
+       is now 100 m, one city block (ESPIL_GEO_MAX_ACCURACY_M
+       in the monolith). A coarser fix takes the existing
+       'inaccurate' fallback with its notice, exactly as a
+       denial does. Precision is still bounded by the device
+       and its environment - the gate asks for the best fix
+       and refuses what is too coarse to place a person; it
+       does not promise more than the device measured. */
+    locSequence(n);
   };
 
 
@@ -1044,7 +1186,11 @@
        #auth-go-guest rule). No row of any flow view carries
        the .is-centered enlargement anymore (see buildUI), so
        Play no longer stands highlighted among the menu rows. */
-    '#espil-menu-play{color:#fff8e1}' +
+    /* LOGIN WHEEL (Han 2026-12-19): Play's old standing colour
+       rule is gone - its emphasis is the centred enlargement it
+       carries at rest as the reel's first row, like the city
+       list's centred row; scrolled away from the centre it reads
+       in the matched-set colour, as every reel row does. */
     /* ESPIL-FLOW REEL (Han 2026-11-26, item 1): the flow
        views' reels turn like a roulette, built like the city
        list - the row at the reel's centre carries .is-centered,
@@ -1057,7 +1203,73 @@
        others, at rest or mid-spin. The city step's own scoped
        enlargement (#city-list above) is a different rule and
        is untouched. */
-    '.espil-flow-reel .city-name.is-centered{font-size:.76rem;font-weight:600;letter-spacing:.12em;text-shadow:none}';
+    /* LOGIN WHEEL (Han 2026-12-19, voice call - supersedes the
+       ESPIL-FLOW REEL colour-only rule of 2026-11-26 item 1 and
+       correction 3's shape-B law for the flow reels): the centred
+       row of a flow reel now carries the CITY LIST's centred
+       treatment itself - pair.css's .city-name.is-centered
+       enlargement (bigger text, 800 weight, bright warm-white),
+       no scoped-back override. The selected item's TEXT is the
+       main element in the middle, as on the city reel. The city
+       step's own scoped enlargement (#city-list) is untouched. */
+    /* LOGIN WHEEL: the flow's focus OUTLINE - the teal box whose
+       top and bottom edges Han saw as "lines" around the centred
+       Play row - is carved out of the reel rows and the door
+       rows, exactly the carve-out pair.css's city step already
+       carries for #city-list: inside a reel the centred
+       enlargement is the selection indicator, and no line may
+       stand in the middle in its place. Form controls and every
+       other surface keep the flow's visible focus box. */
+    '.espil-flow-reel .city-name:focus,.espil-flow-reel .city-name:focus-visible,' +
+    /* LOGIN WHEEL FIX (Han 2026-12-19, completion): the two
+       selectors above lose on specificity to the flow's own
+       focus rule - '#city-status button:focus-visible' is
+       1-1-1 with !important, the unanchored reel selector is
+       0-3-0 - so the focused menu row kept the teal outline
+       box (the "lines" around Play in Han's report). The door
+       rows were covered by the #auth-choice anchor (1-2-0).
+       The flow views live under #city-status > #espil-flow-ui,
+       so the same carve-out is repeated with that ID anchor
+       (1-3-0), which outranks the focus rule for every flow
+       reel: menu, About, prep. */
+    '#city-status .espil-flow-reel .city-name:focus,#city-status .espil-flow-reel .city-name:focus-visible,' +
+    '#auth-choice .city-name:focus,#auth-choice .city-name:focus-visible{outline:none !important;box-shadow:none !important}' +
+    /* LOGIN WHEEL: the guest door's standing bright colour
+       (pair.css's shape-B primary rule) yields to the wheel: a
+       door that is not centred reads in the matched-set dim
+       colour, like every other reel row; centred, it takes the
+       centred treatment. Same selector chain as pair.css's rule
+       plus the :not, so this outranks it. */
+    'body #city-status #signin-div #auth-choice #auth-go-guest:not(.is-centered){color:rgba(199,225,225,.36);text-shadow:none}' +
+    /* LOGIN WHEEL: the reel window follows the city list's own
+       responsive steps - pair.css shrinks .city-list to
+       145px/52px under 640px; the flow reels take the same step,
+       and a short-screen step (mobile landscape) below it, so a
+       presented view never crowds its title or tagline off the
+       readout. Padding stays >= (height - row)/2 so the first
+       and last rows can always reach the centre. */
+    '@media (max-width:640px){.espil-flow-reel{height:145px;padding:52px 0}}' +
+    '@media (max-height:500px){.espil-flow-reel{height:120px;padding:40px 0}}' +
+    /* ABOUT TABS (Han 2026-12-19): the About surface opens on
+       Han himself; the platform copy, the data sources, the
+       Terms and the Privacy policy sit one tab away on the same
+       surface. Tab strip in the flow's list grammar; panes scroll
+       inside the readout so no tab can push the surface off the
+       screen. */
+    '.espil-about-tabs{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;padding:8px 10px 0}' +
+    '.espil-about-tab{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:rgba(232,220,192,.5);' +
+      'font:700 .66rem/1.5 "Manrope",sans-serif;letter-spacing:.1em;padding:4px 7px;cursor:pointer}' +
+    '.espil-about-tab.is-on{color:#fff8e1;border-bottom-color:#86eee4}' +
+    '.espil-about-pane[hidden]{display:none}' +
+    '.espil-about-pane{max-height:196px;overflow-y:auto;overscroll-behavior:contain}' +
+    '@media (max-height:500px){.espil-about-pane{max-height:104px}}' +
+    '.espil-about-legal{text-align:left;padding:2px 16px 8px}' +
+    '.espil-about-legal h1{font:800 .92rem/1.35 "Manrope",sans-serif;color:#fff8e1;letter-spacing:.06em;margin:8px 0 6px}' +
+    '.espil-about-legal h2{font:800 .74rem/1.4 "Manrope",sans-serif;color:#fff8e1;letter-spacing:.05em;margin:12px 0 4px}' +
+    '.espil-about-legal p,.espil-about-legal li{font:600 .72rem/1.6 "Manrope",sans-serif;color:rgba(232,220,192,.78);letter-spacing:.03em}' +
+    '.espil-about-legal ul{margin:4px 0 8px;padding-left:16px}' +
+    '.espil-about-legal a{color:#86eee4}' +
+    '.espil-about-link{display:block;padding:8px 14px 12px;color:#86eee4;font:700 .74rem/1.5 "Manrope",sans-serif;letter-spacing:.08em;text-decoration:none}';
   document.head.appendChild(css);
 
   /* ---------------- DOM: menu + panels ---------------- */
@@ -1074,6 +1286,26 @@
      `primary` argument), so it alone stood big and bright among
      the menu rows. The rows are a matched set now; Play's
      primary read is colour only (the injected CSS above). */
+  /* ABOUT TABS: the Terms and Privacy panes carry the English
+     sections of the shipped /terms/ and /privacy/ pages verbatim
+     (extracted from those pages' own markup at build time of
+     this package; the legal text is never rewritten here). */
+  var ESPIL_ABOUT_TERMS = "<h1>Terms of Service</h1>\n    <p class=\"updated\">Last updated: 2026-11-09</p>\n\n    <h2>Article 1 (About the Service)</h2>\n    <p>Espil Online (the &ldquo;Service&rdquo;) is an online world service that reflects the real world in real time. It is based on real data such as maps and weather, and is operated by an individual. By agreeing to these Terms, you may use the Service.</p>\n\n    <h2>Article 2 (Accounts)</h2>\n    <ul>\n      <li>You must provide accurate information when creating an account.</li>\n      <li>You are responsible for keeping your account and password secure, and you may not transfer or lend your account to another person.</li>\n      <li>Reserved names that could be mistaken for official service names - such as Espil, Lunaris, Leo, and admin - may not be used. This rule is actually enforced by the server.</li>\n      <li>Accounts that violate these Terms may be restricted or terminated after prior notice.</li>\n    </ul>\n\n    <h2>Article 3 (Rules of Use)</h2>\n    <ul>\n      <li>You must not harass or interfere with other users.</li>\n      <li>You must not cheat, access the Service through abnormal means, or use automated tools in an abnormal manner.</li>\n      <li>You must not act in ways that harm the stability or security of the Service.</li>\n      <li>You must not use the Service for purposes that violate applicable laws.</li>\n    </ul>\n\n    <h2>Article 4 (Virtual Currency and Items)</h2>\n    <p>In-game currency (such as Leo) and items are virtual assets usable only within the Service. Virtual currency and items have no cash value and cannot be exchanged for or refunded in cash.</p>\n\n    <h2>Article 5 (User-to-User Trade)</h2>\n    <p>Trades between users, such as through stalls, are conducted at the responsibility of the parties involved. No fee is currently charged on trades between individuals. The operator is not liable for disputes arising from such trades, except in cases of intent or gross negligence.</p>\n\n    <h2>Article 6 (Payments)</h2>\n    <p>Paid payment features are currently in preparation. If paid features are offered, their terms will be announced in the Service at the time they are offered.</p>\n\n    <h2>Article 7 (Changes to and Suspension of the Service)</h2>\n    <p>The Service is a beta service operated by an individual. The operator may change or discontinue the Service after prior notice, and game data may be reset in the process.</p>\n\n    <h2>Article 8 (Limitation of Liability)</h2>\n    <p>The operator is not liable where the Service cannot be provided due to force majeure, such as natural disasters or network failures. The operator is not liable for damages arising from a user&rsquo;s violation of these Terms.</p>\n\n    <h2>Article 9 (Changes to These Terms)</h2>\n    <p>If these Terms change, the changes will be announced within the Service. Users who do not agree to the changed Terms may stop using the Service and delete their account.</p>\n\n    <h2>Article 10 (Governing Law)</h2>\n    <p>These Terms are interpreted under the laws of the Republic of Korea, and disputes relating to use of the Service follow the laws and competent courts of the Republic of Korea.</p>\n\n    <h2>Contact</h2>\n    <p>For inquiries about these Terms, contact us by email at <a href=\"mailto:han@espil.online\">han@espil.online</a> or through espil.online.</p>";
+  var ESPIL_ABOUT_PRIVACY = "<h1>Privacy Policy</h1>\n    <p class=\"updated\">Last updated: 2026-11-09</p>\n\n    <p class=\"intro\">Espil Online (the &ldquo;Service&rdquo;) is an online world service operated by an individual (Espil). This policy explains what personal information the Service collects, how it is used, and how it is stored.</p>\n\n    <h2>1. Information We Collect</h2>\n    <ul>\n      <li><strong>When you sign up</strong>: your email address and a name (nickname).</li>\n      <li><strong>Password</strong>: your password is derived into a hash on your own device (client side) before it is sent, and only that hash is stored on the server. Plain-text passwords are never collected or stored.</li>\n      <li><strong>Google sign-in (coming soon)</strong>: Google sign-in will be offered once its integration is complete. If you sign up or sign in with Google, the Service receives your email address and name (profile information) from Google.</li>\n    </ul>\n\n    <h2>2. Session Information</h2>\n    <p>To keep you signed in, the server stores a session record (a hash of the session token, plus its creation and expiry times), and a session cookie is placed in your browser. When you log out, that session is discarded on the server.</p>\n\n    <h2>3. Information Stored Only on Your Device</h2>\n    <p>Your in-game position for restoration, your character&rsquo;s appearance, and game settings are stored only in your device&rsquo;s local storage (localStorage). This information is not sent to the server, and it is removed when you clear your browser&rsquo;s stored data. However, your account&rsquo;s character setup (your gender and body selection) is stored on the server together with your account.</p>\n\n    <h2>4. Chat and Presence</h2>\n    <p>Real-time chat content and connection status (presence) are not stored on the server. While you are connected, your character and in-game position may be visible to other users, but this information does not remain after the connection ends.</p>\n\n    <h2>5. Maps and Real-Time Data</h2>\n    <p>The Service uses Mapbox to display maps, and loads information from external data providers such as Open-Meteo, TomTom, and TransLink to display real-time information such as weather and traffic. Information processed by each provider is subject to that provider&rsquo;s own privacy policy.</p>\n\n    <h2>6. Payments</h2>\n    <p>No real-money payments are currently processed within the Service (in preparation). When payment features open, payments will be processed through a payment processor, and card information will not be stored on Espil&rsquo;s servers.</p>\n\n    <h2>7. Retention and Deletion</h2>\n    <p>Account information is deleted without delay when a user requests account deletion. However, where laws require certain information to be retained, it is kept only for that period and then deleted.</p>\n\n    <h2>8. Your Rights</h2>\n    <p>You may request access to, correction of, or deletion of your personal information. Please contact us using the details below, and we will process your request after verifying your identity.</p>\n\n    <h2>9. Children</h2>\n    <p>The Service is not directed at children under 14, and we do not knowingly collect personal information from children under 14.</p>\n\n    <h2>10. Contact</h2>\n    <p>For privacy-related inquiries, contact us by email at <a href=\"mailto:han@espil.online\">han@espil.online</a> or through espil.online.</p>\n\n    <p class=\"intro\" style=\"margin-top:28px;\">If this policy changes, the changes will be announced within the Service.</p>";
+  function espilAboutShow(name) {
+    var panel = $('espil-about-panel');
+    if (!panel) return;
+    var tabs = panel.querySelectorAll('.espil-about-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-atab') === name;
+      tabs[i].classList.toggle('is-on', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    var panes = panel.querySelectorAll('.espil-about-pane');
+    for (var j = 0; j < panes.length; j++) {
+      panes[j].hidden = panes[j].getAttribute('data-apane') !== name;
+    }
+  }
   function flowItem(id, label) {
     return '<button type="button" class="city-name espil-flow-item' +
       '" id="' + id + '">' + label + '</button>';
@@ -1103,19 +1335,57 @@
 
     var about = el('div', 'espil-about-panel', 'espil-flow-view');
     about.setAttribute('role', 'dialog');
-    about.setAttribute('aria-label', 'About Espil Online');
-    /* Data sources (Han 2026-11-17): the About panel states the
-       real-world data stack this replica is composed from. */
+    about.setAttribute('aria-label', 'About');
+    /* ABOUT TABS (Han 2026-12-19, voice call): the About surface
+       talks about HAN first - the person behind Espil - in copy
+       taken from his own public portfolio (han.espil.online):
+       web developer & designer in Vancouver, BC; ten years of
+       websites, internal systems and one living 3D world; Espil
+       his design practice, begun in 2015; the name he signs this
+       world with is Espil Ceil. Nothing is added that his public
+       surfaces do not already say, and his public identity is
+       Han / Espil only. The platform material is NOT deleted:
+       the existing About Espil Online copy and the data-sources
+       block (Han 2026-11-17) move, unedited, into the Espil
+       Online tab, and the Terms and Privacy tabs carry the
+       English sections of the shipped /terms/ and /privacy/
+       pages verbatim (ESPIL_ABOUT_TERMS / ESPIL_ABOUT_PRIVACY
+       below - extracted from the pages, never rewritten). */
     about.innerHTML =
-      '<div class="espil-flow-title">About Espil Online</div>' +
+      '<div class="espil-flow-title">About</div>' +
+      '<div class="espil-about-tabs" role="tablist" aria-label="About sections">' +
+      '<button type="button" class="espil-about-tab is-on" data-atab="han" role="tab" aria-selected="true">Han</button>' +
+      '<button type="button" class="espil-about-tab" data-atab="espil" role="tab" aria-selected="false">Espil Online</button>' +
+      '<button type="button" class="espil-about-tab" data-atab="terms" role="tab" aria-selected="false">Terms</button>' +
+      '<button type="button" class="espil-about-tab" data-atab="privacy" role="tab" aria-selected="false">Privacy</button>' +
+      '</div>' +
+      '<div class="espil-about-pane" data-apane="han">' +
+      '<p class="espil-flow-copy">Han is a web developer and designer in Vancouver, BC - the person behind Espil Online.</p>' +
+      '<p class="espil-flow-copy">For ten years he has designed and built websites, internal systems, and one living 3D world - ' +
+      'always as documented systems rather than one-off pages. He designs, builds, and operates Espil Online end to end: ' +
+      'engine, interface, pipeline, sound and channels.</p>' +
+      '<p class="espil-flow-copy">Espil is his design practice, begun in 2015. The name he signs this world with is Espil Ceil.</p>' +
+      '<a class="espil-about-link" href="https://han.espil.online" target="_blank" rel="noopener">More at han.espil.online</a>' +
+      '</div>' +
+      '<div class="espil-about-pane" data-apane="espil" hidden>' +
       '<p class="espil-flow-copy">Espil Online is a digital replica of this world, based on the real world in real time - ' +
       'the sky, the weather and the alignment of the stars move with the real world. Vancouver is the first city; ' +
       'the destination is a map of the whole world, with the city chosen by where you are.</p>' +
       '<p class="espil-flow-copy" id="espil-about-sources">' + efT('aboutSources') + '</p>' +
+      '</div>' +
+      '<div class="espil-about-pane espil-about-legal" data-apane="terms" hidden>' + ESPIL_ABOUT_TERMS + '</div>' +
+      '<div class="espil-about-pane espil-about-legal" data-apane="privacy" hidden>' + ESPIL_ABOUT_PRIVACY + '</div>' +
       '<div class="espil-flow-reel">' +
       flowItem('espil-about-back', 'Back') +
       '</div>';
     ui.appendChild(about);
+    /* Tab switching: one pane at a time; the Han pane is the
+       landing pane and is re-selected on every presentation
+       (see espilAboutTab in presentFlowView). */
+    var aboutTabs = about.querySelectorAll('.espil-about-tab');
+    for (var at = 0; at < aboutTabs.length; at++) {
+      aboutTabs[at].addEventListener('click', function () { espilAboutShow(this.getAttribute('data-atab')); });
+    }
 
     var prep = el('div', 'espil-cityprep-panel', 'espil-flow-view');
     prep.setAttribute('role', 'dialog');
@@ -1214,21 +1484,18 @@
     FLOW_VIEW_IDS.forEach(function (id) { var n = $(id); if (n && n !== view) hide(n); });
     if (view) {
       show(view);
-      /* A presented list SPINS back to its first row like a
-         roulette (Han 2026-11-26, item 1; spinFlowReel below):
-         the reel sweeps from its last row through the centre
-         with decelerating motion and settles on the first row,
-         the view's rest row, which then carries the centred
-         (colour-only) treatment. Single-row reels, and any
-         presentation under prefers-reduced-motion, land on
-         the first row at once - the same rest state this
-         presentation always produced. */
+      /* A presented list LANDS on its first row at once
+         (spinFlowReel below). The 2026-11-26 roulette sweep
+         that once ran here was removed by the LOGIN WHEEL
+         FIX (Han 2026-12-19): its opening frame parked the
+         first row at the top of the window, under the
+         tagline, on any return presentation. */
       var vreel = view.querySelector('.espil-flow-reel');
       if (vreel) spinFlowReel(vreel);
       /* I18N GUESTBTN PACKAGE: the About data-sources block is
          rendered from the T table - refresh it on presentation so
          it follows the language in force when the panel opens. */
-      if (view.id === 'espil-about-panel') { var asrc = $('espil-about-sources'); if (asrc) asrc.innerHTML = efT('aboutSources'); }
+      if (view.id === 'espil-about-panel') { var asrc = $('espil-about-sources'); if (asrc) asrc.innerHTML = efT('aboutSources'); espilAboutShow('han'); }
     }
     var cs = $('city-status');
     if (cs) {
@@ -1299,39 +1566,48 @@
     reel.style.scrollSnapType = spin.snap;
     updateFlowViewReelCenter(reel);
   }
-  function spinFlowReel(reel) {
-    cancelFlowReelSpin(reel);
+  /* LOGIN WHEEL FIX (Han 2026-12-19, completion - the
+     back-guest-bug diagnosis rules this seam): the roulette
+     SWEEP is removed and the landing is rebuilt.
+     (1) The sweep started the reel at its LAST row and swept
+     up over ~1200 ms; a first entry hid it behind the zoom
+     and glass, but a return (Back -> Enter as guest again)
+     presents in plain sight, so its opening frame parked the
+     first row at the top of the window, most of it above the
+     reel's edge and under the tagline.
+     (2) The instant landing that first replaced it still
+     failed on returns, and a setter trap on the reel
+     (probe6) showed why: at presentation time the view has
+     no layout yet, so scrollHeight and clientHeight are both
+     0, every centre target computes to 0, the single
+     scrollTop write is discarded by the unrendered element,
+     and the centre tracker - run against the same zero
+     geometry, where every row ties - dresses the first row
+     while the reel keeps its last rendered offset (the
+     parked maximum). A first presentation is correct only
+     because the reel starts at 0 anyway.
+     landFlowReel therefore lands only against real layout:
+     while a multi-row reel has no overflow it defers a frame
+     (bounded), then sets the offset and runs the tracker.
+     Frame zero of a return is then the settled state, no
+     in-flight offset remains for an early grab to strand,
+     and the wheel itself - scroll, hover, keys, centring,
+     enlargement - is untouched. */
+  function landFlowReel(reel, tries) {
     var rows = reel.querySelectorAll('.espil-flow-item');
     if (!rows.length) return;
-    var to = flowReelCenterTop(reel, rows[0]);
-    var reduced = false;
-    try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
-    if (rows.length < 2 || reduced) { reel.scrollTop = to; updateFlowViewReelCenter(reel); return; }
-    var from = flowReelCenterTop(reel, rows[rows.length - 1]);
-    if (from === to) { reel.scrollTop = to; updateFlowViewReelCenter(reel); return; }
-    var spin = { raf: 0, snap: reel.style.scrollSnapType || '', t0: 0, dur: 900 + 150 * (rows.length - 1), from: from, to: to };
-    reel._fvSpin = spin;
-    reel.style.scrollSnapType = 'none';
-    reel.scrollTop = from;
+    var view = reel.parentNode;
+    if (view && view.getAttribute('aria-hidden') !== 'false') return;
+    if (rows.length > 1 && reel.scrollHeight <= reel.clientHeight && tries < 12) {
+      requestAnimationFrame(function () { landFlowReel(reel, tries + 1); });
+      return;
+    }
+    reel.scrollTop = flowReelCenterTop(reel, rows[0]);
     updateFlowViewReelCenter(reel);
-    var stepSpin = function (now) {
-      if (reel._fvSpin !== spin) return;
-      var view = reel.parentNode;
-      if (!view || view.getAttribute('aria-hidden') !== 'false') { cancelFlowReelSpin(reel); return; }
-      if (!spin.t0) spin.t0 = now;
-      var p = (now - spin.t0) / spin.dur;
-      if (p >= 1) {
-        reel._fvSpin = null;
-        reel.style.scrollSnapType = spin.snap;
-        reel.scrollTop = spin.to;
-        updateFlowViewReelCenter(reel);
-        return;
-      }
-      var e = 1 - Math.pow(1 - p, 5);
-      reel.scrollTop = spin.from + (spin.to - spin.from) * e;
-      spin.raf = requestAnimationFrame(stepSpin);
-    };
-    spin.raf = requestAnimationFrame(stepSpin);
+  }
+  function spinFlowReel(reel) {
+    cancelFlowReelSpin(reel);
+    landFlowReel(reel, 0);
   }
 
   /* REEL CENTERING CORRECTION (Han 2026-11-27): "선택중인
@@ -1507,9 +1783,10 @@
         if ((flowOrigCityBtns[k].textContent || '').trim() === name) { flowOrigCityBtns[k].click(); delegated = true; break; }
       }
     }
-    var enter = $('city-info-enter');
-    if (delegated && enter) {
-      enter.click();
+    if (delegated) {
+      /* DIVE BUTTON REMOVED (Han 2026-12-19): the delegated
+         approach's arrival starts the entry itself - there is
+         no ENTER button left to click through. */
       step = 'done';
       return;
     }
@@ -2055,6 +2332,72 @@
     goGuest.textContent = efT('guestDoor');
     goLogin.textContent = efT('loginDoor');
     if (goGuest.parentNode) goGuest.parentNode.insertBefore(goGuest, goGuest.parentNode.firstChild);
+    espilDoorWheelBuild(goGuest, goLogin);
+  }
+  /* LOGIN WHEEL (Han 2026-12-19, voice call): the two doors move
+     into a reel built exactly like the city list's - the flow
+     reel construction (.espil-flow-reel: 165px window, snap,
+     fade mask, pan-y) that the menu already uses - and the doors
+     become its rows (.espil-flow-item, so the flow's centre
+     tracker, spin and centring helpers take them unchanged).
+     The reel's parent is #auth-choice itself: presentAuthStep
+     keeps the box's aria-hidden in step with its hidden flag,
+     which is the visibility signal the tracker and the spin
+     already read on a flow view. The sign-up row stays outside
+     the reel, hidden, exactly as entry-v2 left it. */
+  var espilDoorReel = null;
+  function espilDoorWheelBuild(goGuest, goLogin) {
+    var choiceBox = document.getElementById('auth-choice');
+    if (!choiceBox || espilDoorReel) return;
+    var reel = document.createElement('div');
+    reel.className = 'espil-flow-reel espil-door-reel';
+    reel.setAttribute('aria-label', 'Entry choice. Scroll the reel and choose the centered entry.');
+    goGuest.classList.add('espil-flow-item');
+    goLogin.classList.add('espil-flow-item');
+    choiceBox.appendChild(reel);
+    reel.appendChild(goGuest);
+    reel.appendChild(goLogin);
+    espilDoorReel = reel;
+    /* The flow reel's own wiring, mirrored from buildUI's loop:
+       the scroll centre tracker, the grab that ends a running
+       spin, and the rested-hover centring. */
+    reel.addEventListener('scroll', function () {
+      if (!reel._fvFrame) reel._fvFrame = requestAnimationFrame(function () { updateFlowViewReelCenter(reel); });
+    }, { passive: true });
+    reel.addEventListener('wheel', function () { cancelFlowReelSpin(reel); }, { passive: true });
+    reel.addEventListener('touchstart', function () { cancelFlowReelSpin(reel); }, { passive: true });
+    reel.addEventListener('pointerdown', function () { cancelFlowReelSpin(reel); }, { passive: true });
+    var doorHoverTimer = 0, doorHoverUntil = 0;
+    reel.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse' || e.buttons) return;
+      if (reel._fvSpin) return;
+      var row = e.target && e.target.closest ? e.target.closest('.espil-flow-item') : null;
+      if (!row || row.parentNode !== reel) return;
+      if (Date.now() < doorHoverUntil) return;
+      if (doorHoverTimer) clearTimeout(doorHoverTimer);
+      doorHoverTimer = setTimeout(function () {
+        doorHoverTimer = 0;
+        if (reel._fvSpin) return;
+        if (Date.now() < (reel._fvKeyUntil || 0)) return;
+        if (!row.matches(':hover')) return;
+        centreFlowReelRow(row, false);
+        doorHoverUntil = Date.now() + 300;
+      }, 120);
+    }, { passive: true });
+    /* The city-list click law: a click on a row that is NOT the
+       centred row only centres it (the city list's first click);
+       the click that lands on the centred row runs the door's
+       own action, untouched (the guest door's entry, the login
+       door's form). Capture phase, so a centring click never
+       reaches the doors' own listeners. */
+    reel.addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.espil-flow-item') : null;
+      if (!row || row.parentNode !== reel) return;
+      if (row.classList.contains('is-centered')) return;
+      e.stopPropagation();
+      e.preventDefault();
+      centreFlowReelRow(row, true);
+    }, true);
   }
   /* The prep above runs once; the labels re-render on every
      choice presentation so a language switch is honoured. */
@@ -2102,7 +2445,7 @@
     var guestEnter = document.getElementById('guest-enter');
     var formMode = (name === 'login' || name === 'signup');
     var formShown = formMode || name === null;
-    if (choiceBox) choiceBox.hidden = name !== 'choice';
+    if (choiceBox) { choiceBox.hidden = name !== 'choice'; choiceBox.setAttribute('aria-hidden', name === 'choice' ? 'false' : 'true'); }
     if (guestBox) guestBox.hidden = name !== 'name';
     if (toBack) toBack.hidden = !formMode;
     if (authBox) authBox.style.display = formShown ? '' : 'none';
@@ -2128,12 +2471,14 @@
        longer applies .is-centered at all - the two doors are a
        matched pair of 48px list-form rows (pair.css), the guest
        door keeping colour emphasis only. */
-    if (name === 'choice') { espilTwoDoorPrep(); espilDoorLabels(); }
-    if (name === 'choice' && choiceBox) {
-      var cItems = choiceBox.querySelectorAll('.auth-choice-item');
-      for (var ci = 0; ci < cItems.length; ci++) {
-        cItems[ci].classList.remove('is-centered');
-      }
+    if (name === 'choice') {
+      espilTwoDoorPrep(); espilDoorLabels();
+      /* LOGIN WHEEL (Han 2026-12-19): the shape-B centre-stripping
+         that stood here (the choice step applying no .is-centered
+         at all) is superseded - the doors are a wheel now, and a
+         presentation spins the reel to its rest row like the
+         flow views' presentations do. */
+      if (espilDoorReel) spinFlowReel(espilDoorReel);
     }
     if (formMode) {
       var nameLabel = document.getElementById('auth-name-label');

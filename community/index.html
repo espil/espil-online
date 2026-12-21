@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espil Online - Community</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1116; }
+  body { display: flex; align-items: center; justify-content: center;
+         font-family: "Avenir Next", "Segoe UI", Manrope, sans-serif; color: #eaf6ff; }
+  .box { text-align: center; padding: 24px; }
+  .ttl { font-weight: 800; letter-spacing: .14em; font-size: .95rem; color: #8ef7e8; }
+  .sub { margin-top: 10px; font-size: .85rem; opacity: .85; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="ttl">ESPIL ONLINE</div>
+  <div class="sub" id="ep-comm-sub">Opening the community&hellip;</div>
+</div>
+<script>
+/* Community page boot shell (Han 2026-12-20, community-page
+   package). This address IS the community page of a city
+   (/<city>/community/, served here by the vercel.json rewrites
+   that stand ahead of the place :slug rules): the page's only
+   job is to hand the visit to the game page in community-page
+   mode. It reads the city from its OWN path, writes the
+   one-shot sessionStorage mark espil_community_v1, and replaces
+   itself with the city's game page, where lazyload.js's
+   community branch arms the presence bundle and comm-portal.js
+   presents the center as a full page. The shell is the place
+   boot shell's twin (vancouver/1238-robson-st/index.html): same
+   mark-then-replace mechanics, same espil_pending_city handoff
+   write, so the child's arrival takes the game's own handoff
+   path exactly as a place-space child's does. No community
+   data lives here - the page reads the room and the market
+   snapshot in the child window itself. An address that does
+   not parse (no city segment, an unknown city, a tail other
+   than "community") shows the standing note and never
+   navigates. */
+(function () {
+  'use strict';
+  var CITIES = { vancouver: 'Vancouver', auckland: 'Auckland', tokyo: 'Tokyo',
+                 newyork: 'New York', paris: 'Paris', london: 'London' };
+  var seg = location.pathname.split('/').filter(function (s) { return !!s; });
+  if (seg.length && /\.html?$/i.test(seg[seg.length - 1])) seg.pop();
+  var tail = seg.length ? seg[seg.length - 1] : '';
+  var city = seg.length > 1 ? seg[seg.length - 2] : '';
+  if (tail !== 'community' || !CITIES[city]) {
+    document.getElementById('ep-comm-sub').textContent =
+      'Open the community from the Community button inside Espil Online.';
+    return;
+  }
+  try {
+    sessionStorage.setItem('espil_community_v1',
+      JSON.stringify({ city: city, at: Date.now() }));
+    /* The arrival must take the game's own handoff path: the
+       entry machinery keys handoff grade on the landing dive's
+       one-shot espil_pending_city, so the shell writes it too,
+       with the city's display name (the value the landing
+       itself stores). The intro consumes it on read; the
+       community mark above is what routes the child into the
+       page. */
+    sessionStorage.setItem('espil_pending_city', CITIES[city]);
+  } catch (e) {}
+  location.replace('/' + city + '.html');
+})();
+</script>
+</body>
+</html>

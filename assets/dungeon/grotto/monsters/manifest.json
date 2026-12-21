@@ -1,0 +1,286 @@
+{
+ "boar": {
+  "aggro": [
+   "boar_aggro_1.png",
+   "boar_aggro_2.png",
+   "boar_aggro_3.png",
+   "boar_aggro_4.png"
+  ],
+  "attack": [
+   "boar_attack_1.png",
+   "boar_attack_2.png",
+   "boar_attack_3.png",
+   "boar_attack_4.png"
+  ],
+  "death": [
+   "boar_death_1.png",
+   "boar_death_2.png",
+   "boar_death_3.png",
+   "boar_death_4.png"
+  ],
+  "hit": [
+   "boar_hit_1.png",
+   "boar_hit_2.png",
+   "boar_hit_3.png",
+   "boar_hit_4.png"
+  ],
+  "idle": [
+   "boar_idle_1.png",
+   "boar_idle_2.png",
+   "boar_idle_3.png",
+   "boar_idle_4.png"
+  ],
+  "stun": [
+   "boar_stun_1.png",
+   "boar_stun_2.png",
+   "boar_stun_3.png",
+   "boar_stun_4.png"
+  ],
+  "walk_back": [
+   "boar_walk_back_1.png",
+   "boar_walk_back_2.png",
+   "boar_walk_back_3.png",
+   "boar_walk_back_4.png"
+  ],
+  "walk_front": [
+   "boar_walk_front_1.png",
+   "boar_walk_front_2.png",
+   "boar_walk_front_3.png",
+   "boar_walk_front_4.png"
+  ],
+  "walk_left": [
+   "boar_walk_left_1.png",
+   "boar_walk_left_2.png",
+   "boar_walk_left_3.png",
+   "boar_walk_left_4.png"
+  ],
+  "walk_right": [
+   "boar_walk_right_1.png",
+   "boar_walk_right_2.png",
+   "boar_walk_right_3.png",
+   "boar_walk_right_4.png"
+  ]
+ },
+ "brute": {
+  "aggro": [
+   "brute_aggro_1.png",
+   "brute_aggro_2.png",
+   "brute_aggro_3.png",
+   "brute_aggro_4.png"
+  ],
+  "attack": [
+   "brute_attack_1.png",
+   "brute_attack_2.png",
+   "brute_attack_3.png",
+   "brute_attack_4.png"
+  ],
+  "death": [
+   "brute_death_1.png",
+   "brute_death_2.png",
+   "brute_death_3.png",
+   "brute_death_4.png"
+  ],
+  "hit": [
+   "brute_hit_1.png",
+   "brute_hit_2.png",
+   "brute_hit_3.png",
+   "brute_hit_4.png"
+  ],
+  "idle": [
+   "brute_idle_1.png",
+   "brute_idle_2.png",
+   "brute_idle_3.png",
+   "brute_idle_4.png",
+   "brute_idle_5.png"
+  ],
+  "stun": [
+   "brute_stun_1.png",
+   "brute_stun_2.png",
+   "brute_stun_3.png",
+   "brute_stun_4.png"
+  ],
+  "walk_back": [
+   "brute_walk_back_1.png",
+   "brute_walk_back_2.png",
+   "brute_walk_back_3.png",
+   "brute_walk_back_4.png",
+   "brute_walk_back_5.png",
+   "brute_walk_back_6.png"
+  ],
+  "walk_front": [
+   "brute_walk_front_1.png",
+   "brute_walk_front_2.png",
+   "brute_walk_front_3.png",
+   "brute_walk_front_4.png",
+   "brute_walk_front_5.png",
+   "brute_walk_front_6.png"
+  ],
+  "walk_left": [
+   "brute_walk_left_1.png",
+   "brute_walk_left_10.png",
+   "brute_walk_left_11.png",
+   "brute_walk_left_2.png",
+   "brute_walk_left_3.png",
+   "brute_walk_left_4.png",
+   "brute_walk_left_5.png",
+   "brute_walk_left_6.png",
+   "brute_walk_left_7.png",
+   "brute_walk_left_8.png",
+   "brute_walk_left_9.png"
+  ],
+  "walk_right": [
+   "brute_walk_right_1.png",
+   "brute_walk_right_10.png",
+   "brute_walk_right_11.png",
+   "brute_walk_right_2.png",
+   "brute_walk_right_3.png",
+   "brute_walk_right_4.png",
+   "brute_walk_right_5.png",
+   "brute_walk_right_6.png",
+   "brute_walk_right_7.png",
+   "brute_walk_right_8.png",
+   "brute_walk_right_9.png"
+  ]
+ },
+ "deer": {
+  "aggro": [
+   "deer_aggro_1.png",
+   "deer_aggro_2.png",
+   "deer_aggro_3.png",
+   "deer_aggro_4.png"
+  ],
+  "attack": [
+   "deer_attack_1.png",
+   "deer_attack_2.png",
+   "deer_attack_3.png",
+   "deer_attack_4.png"
+  ],
+  "death": [
+   "deer_death_1.png",
+   "deer_death_2.png",
+   "deer_death_3.png",
+   "deer_death_4.png"
+  ],
+  "hit": [
+   "deer_hit_1.png",
+   "deer_hit_2.png",
+   "deer_hit_3.png",
+   "deer_hit_4.png"
+  ],
+  "idle": [
+   "deer_idle_1.png",
+   "deer_idle_2.png",
+   "deer_idle_3.png",
+   "deer_idle_4.png"
+  ],
+  "stun": [
+   "deer_stun_1.png",
+   "deer_stun_2.png",
+   "deer_stun_3.png",
+   "deer_stun_4.png"
+  ],
+  "walk_back": [
+   "deer_walk_back_1.png",
+   "deer_walk_back_2.png",
+   "deer_walk_back_3.png",
+   "deer_walk_back_4.png"
+  ],
+  "walk_front": [
+   "deer_walk_front_1.png",
+   "deer_walk_front_2.png",
+   "deer_walk_front_3.png",
+   "deer_walk_front_4.png"
+  ],
+  "walk_left": [
+   "deer_walk_left_1.png",
+   "deer_walk_left_2.png",
+   "deer_walk_left_3.png",
+   "deer_walk_left_4.png"
+  ],
+  "walk_right": [
+   "deer_walk_right_1.png",
+   "deer_walk_right_2.png",
+   "deer_walk_right_3.png",
+   "deer_walk_right_4.png"
+  ]
+ },
+ "spitter": {
+  "aggro": [
+   "spitter_aggro_1.png",
+   "spitter_aggro_2.png",
+   "spitter_aggro_3.png",
+   "spitter_aggro_4.png",
+   "spitter_aggro_5.png",
+   "spitter_aggro_6.png"
+  ],
+  "attack": [
+   "spitter_attack_1.png",
+   "spitter_attack_2.png",
+   "spitter_attack_3.png",
+   "spitter_attack_4.png",
+   "spitter_attack_5.png",
+   "spitter_attack_6.png"
+  ],
+  "death": [
+   "spitter_death_1.png",
+   "spitter_death_2.png",
+   "spitter_death_3.png",
+   "spitter_death_4.png"
+  ],
+  "hit": [
+   "spitter_hit_1.png",
+   "spitter_hit_2.png",
+   "spitter_hit_3.png",
+   "spitter_hit_4.png",
+   "spitter_hit_5.png"
+  ],
+  "idle": [
+   "spitter_idle_1.png",
+   "spitter_idle_2.png",
+   "spitter_idle_3.png",
+   "spitter_idle_4.png",
+   "spitter_idle_5.png",
+   "spitter_idle_6.png"
+  ],
+  "stun": [
+   "spitter_stun_1.png",
+   "spitter_stun_2.png",
+   "spitter_stun_3.png",
+   "spitter_stun_4.png"
+  ],
+  "walk_back": [
+   "spitter_walk_back_1.png",
+   "spitter_walk_back_2.png",
+   "spitter_walk_back_3.png",
+   "spitter_walk_back_4.png",
+   "spitter_walk_back_5.png",
+   "spitter_walk_back_6.png"
+  ],
+  "walk_front": [
+   "spitter_walk_front_1.png",
+   "spitter_walk_front_2.png",
+   "spitter_walk_front_3.png",
+   "spitter_walk_front_4.png",
+   "spitter_walk_front_5.png",
+   "spitter_walk_front_6.png"
+  ],
+  "walk_left": [
+   "spitter_walk_left_1.png",
+   "spitter_walk_left_2.png",
+   "spitter_walk_left_3.png",
+   "spitter_walk_left_4.png",
+   "spitter_walk_left_5.png",
+   "spitter_walk_left_6.png",
+   "spitter_walk_left_7.png"
+  ],
+  "walk_right": [
+   "spitter_walk_right_1.png",
+   "spitter_walk_right_2.png",
+   "spitter_walk_right_3.png",
+   "spitter_walk_right_4.png",
+   "spitter_walk_right_5.png",
+   "spitter_walk_right_6.png",
+   "spitter_walk_right_7.png"
+  ]
+ }
+}

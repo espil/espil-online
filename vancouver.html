@@ -110,13 +110,11 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
   <link rel="stylesheet" href="pair.css">
   <script src="modules/espil-ui-theme.js"></script>
   <noscript><style>#loader{display:none}</style></noscript>
-  <!-- Leaflet for 3-stage map (QA #7, 2026-10-09) -->
-  <link rel="stylesheet" href="assets/leaflet/leaflet.css" />
   <style id="espil-mobile-fit">
     /* Mobile fit (Han 2026-10-29): action buttons are never off screen. */
     .city-info{display:flex;flex-direction:column;overflow:hidden}
     .city-info-img{flex:0 1 auto;min-height:0}
-    .city-info-name,.city-info-enter,.city-info-credit{flex:none}
+    .city-info-name,.city-info-credit{flex:none}
     .modal{display:flex;flex-direction:column;overflow:hidden}
     .modal>*{flex:none}
     .modal #auth-box{flex:0 1 auto;overflow-y:auto;min-height:0}
@@ -130,7 +128,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       .city-info{padding:16px 18px 14px}
       .city-info-img{height:92px;margin-bottom:10px}
       .city-info-name{font-size:1.18rem;margin-bottom:9px}
-      .city-info-enter{padding:11px}
       .modal{padding:18px 20px 14px}
       .modal h2{font-size:1.02rem}
       .modal-sub{display:none}
@@ -197,6 +194,11 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       </div>
       <div class="glass-shade"></div>
       <div class="glass-shine"></div>
+    </div>
+    <div class="espil-load-panel">
+      <div class="espil-load-title">Loading</div>
+      <div class="espil-load-bar"><div class="espil-load-fill"></div></div>
+      <div class="espil-load-row"><span id="loader-status" class="espil-load-status">Loading</span><span class="espil-load-pct"><span id="loader-pct">0</span>%</span></div>
     </div>
   </div>
   <!-- SEO: crawlable page summary (visually hidden, matches visible page content) -->
@@ -429,7 +431,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
       <button class="city-info-back" id="city-info-back" type="button" aria-label="Back to globe">&#8592;</button>
       <img class="city-info-img" id="city-info-img" alt="">
       <h2 class="city-info-name" id="city-info-name"></h2>
-      <button class="city-info-enter" id="city-info-enter" type="button" data-i18n="dive">DIVE</button>
       <p class="city-info-credit" id="city-info-credit" style="display:none"></p>
     </div>
     <div class="city-entry" id="city-entry" aria-hidden="true" role="button" tabindex="0" aria-label="Enter the city">
@@ -455,14 +456,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     <button class="map-jump" id="map-jump" type="button" aria-label="Jump">JUMP</button>
     <button class="map-jump map-interact" id="map-interact" type="button" aria-label="Interact">USE</button>
     <button class="map-attack" id="map-attack" type="button" aria-label="Attack">&#9876;&#65039;</button>
-    <!-- QA #7 (2026-10-09): 3-stage map (minimap → district → fullscreen), OSM tiles. -->
-    <div id="minimap-wrap" data-stage="1" aria-label="Map">
-      <div id="minimap"></div>
-      <div class="map-zoom-controls">
-        <button class="map-zoom-btn" id="map-zoom-out" type="button" aria-label="Zoom out">−</button>
-        <button class="map-zoom-btn" id="map-zoom-in" type="button" aria-label="Zoom in">+</button>
-      </div>
-    </div>
     <section id="quickbar" aria-label="Quick slots">
       <div class="kb-main">
         <!-- QA #13 (UI room, 2026-10-06): 1234 item bar. -->
@@ -595,33 +588,39 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
           <div style="display:flex;gap:8px;align-items:center;margin:8px 0;">
             <label for="stall-name" style="font-size:.85rem;" data-i18n="stallNameLabel">Stall name</label>
             <input type="text" id="stall-name" maxlength="24" placeholder="My Stall" data-i18n-ph="stallNamePh" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" />
+            <button class="pill-btn" id="stall-name-save" type="button">Save name</button>
           </div>
           <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;">
             <button class="pill-btn" id="stall-place-btn" type="button" data-i18n="stallOpen">Open stall here</button>
-            <button class="pill-btn" id="stall-remove-btn" type="button" style="display:none;" data-i18n="stallCloseBtn">Close stall</button>
+            <button class="pill-btn" id="stall-remove-btn" type="button" style="display:none;" data-i18n="stallCloseBtn">Take down stall</button>
             <button class="pill-btn" id="stall-view-btn" type="button" style="display:none;" data-i18n="stallView">View as visitor</button>
           </div>
           <div id="stall-board" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px;"></div>
+          <div id="stall-quick" style="margin-top:10px;">
+            <p class="st-foot" style="margin:0 0 6px;">Your items - tap one to start a post with it:</p>
+            <div id="stall-inv-row" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
           <div id="stall-form">
-            <p class="st-foot" id="stall-form-title" style="margin-top:12px;" data-i18n="stallFormTitle">Add a post - pick an empty slot, fill this in, and Post</p>
+            <p class="st-foot" id="stall-form-title" style="margin-top:12px;" data-i18n="stallFormTitle">New post - fill this in, then press Add to stall</p>
             <div style="display:flex;gap:8px;margin:8px 0;">
-              <select id="stall-side" style="padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;">
+              <label style="flex:1;display:block;"><span class="stall-lab">I am</span><select id="stall-side" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;">
                 <option value="sell" data-i18n="selling">Selling</option>
                 <option value="buy" data-i18n="buying">Buying</option>
-              </select>
-              <select id="stall-kind" style="padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;">
+              </select></label>
+              <label style="flex:1;display:block;"><span class="stall-lab">Post type</span><select id="stall-kind" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;">
                 <option value="item" data-i18n="kindItem">Item</option>
                 <option value="service" data-i18n="kindService">Service</option>
-              </select>
+              </select></label>
             </div>
-            <input type="text" id="stall-title" placeholder="Title (e.g. Espil House model)" data-i18n-ph="stallTitlePh" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" />
+            <label style="display:block;"><span class="stall-lab">What are you posting?</span><input type="text" id="stall-title" placeholder="Title (e.g. Espil House model)" data-i18n-ph="stallTitlePh" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" /></label>
             <div style="display:flex;gap:8px;margin:8px 0;">
-              <input type="text" id="stall-price" placeholder="Price (Leo amount, blank = negotiable)" data-i18n-ph="stallPricePh" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" />
+              <label style="flex:1;display:block;"><span class="stall-lab">Price in Leo (blank = negotiable)</span><input type="text" id="stall-price" inputmode="numeric" placeholder="Price (Leo amount, blank = negotiable)" data-i18n-ph="stallPricePh" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" /></label>
               <input type="text" id="stall-note" placeholder="Note (optional)" data-i18n-ph="stallNotePh" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;" />
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="pill-btn" id="stall-add-btn" type="button" data-i18n="post">Post</button>
-              <button class="pill-btn" id="stall-del-btn" type="button" style="display:none;" data-i18n="deletePost">Delete post</button>
+              <button class="pill-btn" id="stall-add-btn" type="button" data-i18n="post">Add to stall</button>
+              <button class="pill-btn" id="stall-clear-btn" type="button">Clear form</button>
+              <button class="pill-btn" id="stall-del-btn" type="button" style="display:none;" data-i18n="deletePost">Take down this post</button>
             </div>
           </div>
           <p class="st-foot" style="margin-top:12px;" data-i18n="stallFoot">The stall window is a grid, the way the classic merchant stalls did it: every post takes one slot with its price tag. No fees, ever - trading here runs on trust. Real item trading and Leo settlement arrive when the server opens.</p>
@@ -688,7 +687,6 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     <span class="sr-only">Drag to orbit the camera around the fixed Earth. Scroll to move closer or farther away. Select a city landmark or city name to approach its boundary in a tilted, forward-looking navigation view.</span>
   </main>
 
-  <script src="assets/leaflet/leaflet.js"></script>
   <!-- Han 2026-10-10: Mapbox for Cauldron minimap -->
   <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css">
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js"></script>
@@ -721,14 +719,9 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     if(++tries>480)return;
     if(!window.__espilSelectCityByName||!window.__espilSelectCityByName('Vancouver')){ setTimeout(poll,250); return; }
     try{ document.title='Espil Online - Vancouver'; }catch(e){}
-    var et=0;
-    (function clickEnter(){
-      if(++et>480)return;
-      if(window.__espilCityKey)return;
-      var info=document.getElementById('city-info'), btn=document.getElementById('city-info-enter');
-      if(info&&btn&&getComputedStyle(info).display!=='none'&&!btn.disabled){ btn.click(); return; }
-      setTimeout(clickEnter,250);
-    })();
+    /* DIVE BUTTON REMOVED (Han 2026-12-19): no click-through is
+       needed any more - the approach arrival starts the entry
+       itself, so a successful selection is the whole kick. */
   })();
 })();
 </script>

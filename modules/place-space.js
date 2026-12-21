@@ -18,7 +18,7 @@
      on the existing interior machinery (eye 1.6 m, avatar hidden,
      A/D turn, attack inputs inert) with no new camera code.
    - Asks the API for the building's stores at entry and for a
-     store's goods when its book opens. NOTHING about stores or
+     store's goods when its mini home opens. NOTHING about stores or
      goods is hardcoded here: before the answer the lobby stands
      with bare walls and a status board, the exit always works,
      and a failed answer leaves a retry board, never fake data.
@@ -29,8 +29,8 @@
      landing city-list form (Han 2026-11-18): one row per bay in
      a text container, rows in normal flow so they can never
      overlap, a long name ellipsised inside its own row (the full
-     name rides the row's title attribute and the book's left
-     page). It replaces the wall-fixed projected DOM label per
+     name rides the row's title attribute and the mini home's
+     heading). It replaces the wall-fixed projected DOM label per
      bay, whose constant-pixel signs piled onto each other under
      perspective - side-wall anchors converge toward the
      vanishing point while the text keeps its size, and a long
@@ -38,16 +38,33 @@
      clicking its row or by aiming (the FPV crosshair) at its
      bay and pressing the Use key - both paths run the one
      select function, and the aim highlight lights the row.
-   - The storybook: left page the store (name, type, a one-line
-     intro, the player's Leo balance), right page its goods as
-     cards, six to a spread. A purchase completes inside the book
+     (Han 2026-12-19: the list is now the CENTRED REEL form of
+     the landing city list - screen-centred, snap-scrolled, the
+     centred store enlarged in the warm city-name treatment,
+     with a Visit button under the reel; a row click centres the
+     row first, a click on the centred row - or Visit - opens
+     the store.)
+   - The store MINI HOME (Han 2026-12-19, replacing the
+     storybook, which he discarded - "there's nothing in
+     there"): a Cyworld-style mini homepage for the one store,
+     drawn in the loading screen's earth / city-div style (deep
+     space backdrop with an earth-glow horizon, the .city-info
+     dark-glass card, the warm glowing name), carrying the
+     store's real information - name, type, building and
+     address, opening hours, and its Website / Facebook /
+     Instagram / YouTube links from the baked extras sidecar
+     (assets/osm/<city>_places_extras.json, keyed
+     recIdx:storeIdx) - plus its goods as cards and the player's
+     Leo balance. A purchase completes inside the mini home
      through the existing pipeline - Leo debit, stock decrement
      (espil_shop_stock_v1, keyed by item name as always), the
-     espil-guide 'bought' event the bag grant listens to, and the
-     purchase bridge emit in the popup's exact two-channel shape -
-     so the parent window's story module advances Q2 unchanged. A
-     store with no registered goods opens the book in its empty
-     state; goods are never invented for a real store name.
+     espil-guide 'bought' event the bag grant listens to, and
+     the purchase bridge emit in the popup's exact two-channel
+     shape - so the parent window's story module advances Q2
+     unchanged. A store with no registered goods opens the mini
+     home in its empty state; goods, hours and links are never
+     invented for a real store name - a slot the data does not
+     carry simply does not render.
    - Exit: the door closes this window and the parent resumes
      under the store-page-link contract; with no opener (a direct
      address visit) the door returns the player to the street in
@@ -56,14 +73,14 @@
      selecting a store first asks the API whether that store has
      a registered entry video. If it does - and this visit has
      not shown it yet - a DOM video panel plays the store's own
-     promo BEFORE the book: a platform-attached 광고 badge and
+     promo BEFORE the mini home: a platform-attached 광고 badge and
      store name stay on for the whole playback, the skip control
      exists only from 3.0 s, an X close (from 0 s) returns to the
-     lobby without opening the book, and the end or a skip hands
-     over to the book. Playback beacons count aggregate plays /
+     lobby without opening the mini home, and the end or a skip hands
+     over to the mini home. Playback beacons count aggregate plays /
      completions / skips to the Worker (one word per transition,
      no identity of any kind). A store with no registered video -
-     and any video lookup failure - opens the book directly,
+     and any video lookup failure - opens the mini home directly,
      exactly as before: no placeholder, no other store's video,
      no network ad, ever. Frequency is once per store per visit
      (a sessionStorage seen-set; nothing reaches localStorage). */
@@ -110,7 +127,7 @@
   var PURCHASE_KEY = 'espil_store_purchase_v1';
   var VIDEO_SEEN_KEY = 'espil_place_video_seen_v1';
   var VIDEO_SKIP_AT = 3.0;      /* the skip control exists from 3.0 s (Profit 확정, 고정) */
-  var VIDEO_LOAD_MS = 8000;     /* draft: abandon to the book if playback has not begun (the place API timeout's constant) */
+  var VIDEO_LOAD_MS = 8000;     /* draft: abandon to the mini home if playback has not begun (the place API timeout's constant) */
 
   /* ---------------- helpers (the pair's own idioms) ---------------- */
   function toast(m) { if (window.__espilToast) window.__espilToast(m); }
@@ -188,35 +205,61 @@
     api: 'idle',             /* idle | loading | ok | error */
     overflow: 0,
     aimed: null,
-    book: { open: false, store: null, data: null, spread: 0, pageIdx: 0, failed: false },
+    home: { open: false, store: null, data: null, failed: false },
+    reelIdx: -1,
     video: { open: false, store: null, info: null, started: false, settled: false, skipShown: false, fetchSeq: 0, loadTimer: null }
   };
   var lobby = null;          /* {group, W, D} */
   var bays = [];             /* {store, ax, ay, az, el} */
   var itemsCache = {};       /* store id -> items answer (this visit only) */
   var videoCache = {};       /* store id -> video answer (this visit only; failures are not cached) */
+  var itemsPending = {};     /* store id -> [done callbacks] while a fetch is in flight */
+  var videoPending = {};
+  var recIdx = -1;           /* this building's record index in the baked places file */
+  var extrasMap = null;      /* "recIdx:storeIdx" -> {h, w, s} from the extras sidecar */
+  var extrasState = 'idle';  /* idle | loading | ok | error */
+  var lastReelTouch = 0;     /* last pointer/wheel touch on the reel (aim-centring yields to it) */
+  var reelProgUntil = 0;     /* programmatic reel centring window (the scroll handler yields to it) */
   var preSummon = null;
 
   /* ---------------- styling ---------------- */
   var css = document.createElement('style');
   css.textContent =
     '#ps-layer{position:fixed;inset:0;z-index:11000;pointer-events:none;overflow:hidden;}' +
-    '#ps-list{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:min(300px,80vw);' +
-      'max-height:72vh;display:none;flex-direction:column;pointer-events:auto;overflow:hidden;' +
-      'background:rgba(9,16,22,.88);border:1px solid rgba(142,247,232,.4);border-radius:10px;' +
-      'font-family:"Avenir Next","Segoe UI",Manrope,sans-serif;color:#eaf6ff;}' +
+    /* the lobby store list (Han 2026-12-19): the landing city
+       list's centred reel form - screen-centred dark-glass card
+       in the .city-info treatment, a snap-scrolled reel of store
+       names with the centred one enlarged in the warm city-name
+       glow, and a Visit button in the .city-info-enter ring
+       treatment under the reel. */
+    '#ps-list{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,86vw);' +
+      'display:none;flex-direction:column;pointer-events:auto;overflow:hidden;' +
+      'background:linear-gradient(180deg,rgba(1,9,13,.92),rgba(1,5,8,.88));' +
+      'border:1px solid rgba(134,238,228,.26);border-radius:18px;' +
+      'box-shadow:0 0 0 1px rgba(134,238,228,.10),0 24px 60px rgba(0,0,0,.55),0 0 44px rgba(134,238,228,.10);' +
+      'font-family:Manrope,"Avenir Next","Segoe UI",sans-serif;color:#EAF6F3;}' +
     '#ps-list.show{display:flex;}' +
-    '.ps-list-head{padding:10px 14px 8px;font-size:12px;font-weight:700;letter-spacing:.14em;' +
-      'text-transform:uppercase;color:#8ef7e8;border-bottom:1px solid rgba(142,247,232,.25);' +
+    '.ps-list-head{padding:14px 16px 2px;font-size:15px;font-weight:800;letter-spacing:.04em;text-align:center;' +
+      'color:#fff8e1;text-shadow:0 0 18px rgba(232,197,132,.35);' +
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-    '#ps-list-rows{overflow-y:auto;overflow-x:hidden;padding:6px;display:flex;flex-direction:column;gap:4px;}' +
-    '.ps-row{display:flex;align-items:center;width:100%;min-height:38px;padding:7px 10px;cursor:pointer;' +
-      'background:rgba(255,255,255,.05);border:1px solid rgba(142,247,232,.22);border-radius:8px;' +
-      'color:#eaf6ff;font:600 14px "Avenir Next","Segoe UI",Manrope,sans-serif;text-align:left;}' +
-    '.ps-row:hover{background:rgba(142,247,232,.14);}' +
-    '.ps-row.aimed{border-color:#f2b63c;color:#ffe9a8;background:rgba(30,24,8,.9);}' +
-    '.ps-row-name{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-    '@media (max-width:680px){ #ps-list{left:8px;right:8px;width:auto;top:auto;bottom:10px;transform:none;max-height:42vh;} }' +
+    '.ps-list-sub{padding:0 16px 6px;font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;' +
+      'text-align:center;color:rgba(159,216,208,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '#ps-reel{position:relative;overflow-y:auto;overflow-x:hidden;height:230px;padding:92px 0;' +
+      'scroll-snap-type:y mandatory;scrollbar-width:none;' +
+      'mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);' +
+      '-webkit-mask-image:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);}' +
+    '#ps-reel::-webkit-scrollbar{display:none;}' +
+    '.ps-row{display:flex;align-items:center;justify-content:center;width:100%;height:46px;scroll-snap-align:center;' +
+      'padding:0 14px;cursor:pointer;background:transparent;border:0;color:rgba(207,227,239,.62);' +
+      'font:600 14.5px Manrope,"Avenir Next","Segoe UI",sans-serif;text-align:center;}' +
+    '.ps-row-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.ps-row.sel{color:#fff8e1;font-size:16.5px;font-weight:800;text-shadow:0 0 18px rgba(232,197,132,.45);}' +
+    '.ps-row.aimed .ps-row-name{box-shadow:inset 0 -2px 0 #f2b63c;}' +
+    '#ps-visit{margin:10px 16px 16px;cursor:pointer;letter-spacing:.18em;text-transform:uppercase;' +
+      'font:700 13px Manrope,"Avenir Next","Segoe UI",sans-serif;color:#EAF6F3;' +
+      'background:rgba(134,238,228,.08);border:1px solid rgba(134,238,228,.45);border-radius:999px;padding:10px 18px;}' +
+    '#ps-visit:hover{background:rgba(134,238,228,.18);}' +
+    '@media (max-width:680px){ #ps-list{width:min(320px,92vw);} #ps-reel{height:200px;padding:77px 0;} }' +
     '#ps-board{position:absolute;transform:translate(-50%,-50%);pointer-events:none;text-align:center;' +
       'font:600 15px "Avenir Next","Segoe UI",Manrope,sans-serif;color:#eaf6ff;white-space:pre-line;' +
       'background:rgba(9,16,22,.85);border:1px solid rgba(142,247,232,.4);border-radius:10px;padding:10px 16px;max-width:70vw;}' +
@@ -224,34 +267,51 @@
       'background:#8ef7e8;border:0;border-radius:999px;padding:6px 16px;}' +
     '#ps-cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;' +
       'background:rgba(234,246,255,.9);box-shadow:0 0 4px rgba(0,0,0,.8);z-index:11001;pointer-events:none;}' +
-    '#ps-book{position:fixed;inset:0;z-index:12000;display:none;align-items:center;justify-content:center;' +
-      'background:rgba(4,8,11,.45);font-family:"Avenir Next","Segoe UI",Manrope,sans-serif;}' +
-    '#ps-book.open{display:flex;}' +
-    '.ps-frame{position:relative;display:flex;gap:0;width:min(88vw,860px);height:min(76vh,560px);' +
-      'background:linear-gradient(90deg,#f3ead2 0%,#efe3c8 49.6%,#d9c9a3 50%,#efe3c8 50.4%,#f3ead2 100%);' +
-      'border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.6);color:#2c2417;overflow:hidden;}' +
-    '.ps-page{flex:1 1 0;padding:26px 28px;overflow:hidden;display:flex;flex-direction:column;}' +
-    '.ps-page h3{margin:0 0 4px;font-size:clamp(17px,2.6vw,24px);letter-spacing:.02em;}' +
-    '.ps-type{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#8a6d2f;}' +
-    '.ps-intro{margin:12px 0;font-size:14px;line-height:1.65;color:#4c4130;}' +
-    '.ps-bal{margin-top:auto;font-size:15px;font-weight:700;}' +
-    '.ps-bal span{color:#8a6d2f;}' +
-    '.ps-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;}' +
-    '.ps-card{border:1px solid rgba(120,95,40,.35);border-radius:10px;padding:9px;text-align:center;background:rgba(255,252,244,.65);}' +
+    /* the store mini home (Han 2026-12-19): the loading
+       screen's earth / city-div language - deep-space backdrop
+       with an earth-glow horizon, the .city-info dark-glass
+       card, the store name in the warm glowing city-name
+       treatment, link pills in the .city-info-brands form. */
+    '#ps-home{position:fixed;inset:0;z-index:12000;display:none;align-items:center;justify-content:center;' +
+      'background:radial-gradient(130% 95% at 50% 112%,rgba(47,143,110,.30),rgba(1,3,6,0) 55%),' +
+      'radial-gradient(90% 70% at 50% 36%,rgba(13,42,54,.55),rgba(1,3,6,.90) 72%),#010306;' +
+      'font-family:Manrope,"Avenir Next","Segoe UI",sans-serif;}' +
+    '#ps-home.open{display:flex;}' +
+    '.ps-home-card{position:relative;width:min(400px,calc(100vw - 40px));max-height:calc(100vh - 44px);overflow-y:auto;' +
+      'scrollbar-width:thin;border-radius:18px;border:1px solid rgba(134,238,228,.26);text-align:center;color:#EAF6F3;' +
+      'background:linear-gradient(180deg,rgba(1,9,13,.94),rgba(1,5,8,.90));' +
+      'box-shadow:0 0 0 1px rgba(134,238,228,.10),0 24px 60px rgba(0,0,0,.55),0 0 44px rgba(134,238,228,.10);' +
+      'padding:24px 22px 18px;}' +
+    '.ps-home-x{position:absolute;top:8px;right:10px;z-index:3;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;' +
+      'background:rgba(234,246,255,.10);color:#EAF6F3;font-size:20px;line-height:1;}' +
+    '.ps-type{font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#9FD8D0;}' +
+    '.ps-home-name{margin:6px 0 2px;font-size:24px;font-weight:800;letter-spacing:.01em;line-height:1.25;' +
+      'color:#fff8e1;text-shadow:0 0 22px rgba(232,197,132,.40);}' +
+    '.ps-home-where{font-size:12.5px;line-height:1.5;color:rgba(207,227,239,.75);}' +
+    '.ps-home-hours{display:inline-block;margin-top:9px;font-size:12px;font-weight:600;color:#cfe3ef;' +
+      'border:1px solid rgba(134,238,228,.30);border-radius:999px;padding:4px 12px;background:rgba(134,238,228,.07);}' +
+    '.ps-home-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;}' +
+    '.ps-home-links a{font-size:12px;font-weight:700;letter-spacing:.08em;color:#EAF6F3;text-decoration:none;' +
+      'border:1px solid rgba(234,246,255,.28);border-radius:999px;padding:6px 13px;background:rgba(234,246,255,.06);}' +
+    '.ps-home-links a:hover{background:rgba(134,238,228,.16);}' +
+    '.ps-home-sec{margin:18px 0 10px;font-size:11px;font-weight:700;letter-spacing:.22em;' +
+      'text-transform:uppercase;color:#9FD8D0;}' +
+    '.ps-bal{margin-top:16px;font-size:14px;font-weight:700;color:#EAF6F3;}' +
+    '.ps-bal span{color:#f2b63c;}' +
+    '.ps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-content:start;}' +
+    '.ps-card{border:1px solid rgba(134,238,228,.22);border-radius:10px;padding:9px 6px;text-align:center;background:rgba(255,255,255,.05);}' +
     '.ps-tile{height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:21px;}' +
-    '.ps-cname{margin-top:6px;font-size:13.5px;font-weight:600;}' +
-    '.ps-cmeta{font-size:12px;color:#6d5c39;margin-top:2px;}' +
-    '.ps-buy{margin-top:7px;cursor:pointer;font:600 12.5px inherit;color:#fff8e6;background:#7a5c1e;border:0;' +
+    '.ps-cname{margin-top:6px;font-size:13px;font-weight:600;color:#EAF6F3;}' +
+    '.ps-cmeta{font-size:11.5px;color:#9FB8B2;margin-top:2px;}' +
+    '.ps-buy{margin-top:7px;cursor:pointer;font:600 12.5px inherit;color:#06231f;background:#8ef7e8;border:0;' +
       'border-radius:999px;padding:6px 14px;}' +
-    '.ps-buy:disabled{background:#a2936f;cursor:default;}' +
-    '.ps-refuse{font-size:11.5px;color:#b03a1e;min-height:14px;margin-top:4px;font-weight:600;}' +
-    '.ps-empty{margin:auto;text-align:center;font-size:15px;line-height:1.7;color:#4c4130;padding:0 12px;}' +
-    '.ps-x{position:absolute;top:8px;right:10px;z-index:3;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;' +
-      'background:rgba(44,36,23,.12);color:#2c2417;font-size:20px;line-height:1;}' +
-    '.ps-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:38px;height:52px;border:0;cursor:pointer;' +
-      'background:rgba(44,36,23,.10);color:#2c2417;font-size:26px;border-radius:8px;}' +
-    '.ps-prev{left:6px;}.ps-next{right:6px;}' +
-    '.ps-pageno{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;color:#8a6d2f;font-weight:700;}' +
+    '.ps-buy:disabled{background:#5c6f6a;color:#cfe3ef;cursor:default;}' +
+    '.ps-refuse{font-size:11.5px;color:#ff9d7a;min-height:14px;margin-top:4px;font-weight:600;}' +
+    '.ps-empty{text-align:center;font-size:14px;line-height:1.7;color:rgba(207,227,239,.8);padding:6px 4px;}' +
+    '.ps-home-foot{margin-top:12px;font-size:10.5px;font-weight:700;letter-spacing:.2em;' +
+      'text-transform:uppercase;color:rgba(159,216,208,.55);}' +
+    '@media (max-width:680px){ .ps-home-card{width:calc(100vw - 28px);padding:20px 16px 14px;} ' +
+      '.ps-grid{grid-template-columns:repeat(2,1fr);} }' +
     '#ps-video{position:fixed;inset:0;z-index:11500;display:none;align-items:center;justify-content:center;' +
       'background:rgba(4,8,11,.55);font-family:"Avenir Next","Segoe UI",Manrope,sans-serif;}' +
     '#ps-video.open{display:flex;}' +
@@ -271,9 +331,7 @@
     '.psv-caption{flex:1 1 auto;font-size:13px;font-weight:600;color:#cfe3ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
     '.psv-btn{cursor:pointer;font:600 12.5px inherit;color:#0b1116;background:#8ef7e8;border:0;border-radius:999px;padding:6px 14px;}' +
     '.psv-btn.ghost{background:rgba(234,246,255,.14);color:#eaf6ff;}' +
-    '@media (max-width:680px){ .psv-frame{width:94vw;} .psv-bar{flex-wrap:wrap;} }' +
-    '@media (max-width:680px){ .ps-frame{width:94vw;height:82vh;} .ps-page{padding:20px 18px;} ' +
-      '.ps-frame[data-show="intro"] .ps-right{display:none;} .ps-frame[data-show="items"] .ps-left{display:none;} }';
+    '@media (max-width:680px){ .psv-frame{width:94vw;} .psv-bar{flex-wrap:wrap;} }';
   document.head.appendChild(css);
 
   /* ---------------- DOM scaffolding ---------------- */
@@ -283,57 +341,51 @@
   var boardEl = document.createElement('div');
   boardEl.id = 'ps-board'; boardEl.style.display = 'none';
   layer.appendChild(boardEl);
-  /* the lobby store list (Han 2026-11-18): a city-list-form
-     panel inside the layer - it hides with the layer while the
-     book is open and returns with it, like the signs did. */
+  /* the lobby store list (Han 2026-11-18; centred reel form
+     Han 2026-12-19): a city-list-form reel inside the layer - it
+     hides with the layer while the mini home is open and returns
+     with it, like the signs did. */
   var listEl = document.createElement('div');
   listEl.id = 'ps-list';
   var listHead = document.createElement('div');
   listHead.className = 'ps-list-head';
   listEl.appendChild(listHead);
-  var listRows = document.createElement('div');
-  listRows.id = 'ps-list-rows';
-  listEl.appendChild(listRows);
+  var listSub = document.createElement('div');
+  listSub.className = 'ps-list-sub';
+  listEl.appendChild(listSub);
+  var reelEl = document.createElement('div');
+  reelEl.id = 'ps-reel';
+  listEl.appendChild(reelEl);
+  var visitBtn = document.createElement('button');
+  visitBtn.type = 'button'; visitBtn.id = 'ps-visit'; visitBtn.textContent = 'Visit';
+  listEl.appendChild(visitBtn);
   layer.appendChild(listEl);
   var cross = document.createElement('div');
   cross.id = 'ps-cross'; cross.style.display = 'none';
   document.body.appendChild(cross);
-  var bookEl = document.createElement('div');
-  bookEl.id = 'ps-book'; bookEl.setAttribute('aria-hidden', 'true');
-  bookEl.innerHTML =
-    '<div class="ps-frame" data-show="intro">' +
-      '<button type="button" class="ps-x" aria-label="Close">&times;</button>' +
-      '<div class="ps-page ps-left"></div>' +
-      '<div class="ps-page ps-right"></div>' +
-      '<button type="button" class="ps-nav ps-prev" aria-label="Previous page">&#8249;</button>' +
-      '<button type="button" class="ps-nav ps-next" aria-label="Next page">&#8250;</button>' +
-      '<div class="ps-pageno"></div>' +
+  var homeEl = document.createElement('div');
+  homeEl.id = 'ps-home'; homeEl.setAttribute('aria-hidden', 'true');
+  homeEl.innerHTML =
+    '<div class="ps-home-card">' +
+      '<button type="button" class="ps-home-x" aria-label="Close">&times;</button>' +
+      '<div class="ps-home-body"></div>' +
     '</div>';
-  document.body.appendChild(bookEl);
-  var frameEl = bookEl.querySelector('.ps-frame');
-  var leftEl = bookEl.querySelector('.ps-left');
-  var rightEl = bookEl.querySelector('.ps-right');
-  var pagenoEl = bookEl.querySelector('.ps-pageno');
-  bookEl.querySelector('.ps-x').addEventListener('click', closeBook);
-  bookEl.querySelector('.ps-prev').addEventListener('click', function () { turn(-1); });
-  bookEl.querySelector('.ps-next').addEventListener('click', function () { turn(1); });
-  /* page turns by drag / swipe on the book */
-  (function () {
-    var pid = null, sx = 0;
-    frameEl.addEventListener('pointerdown', function (e) { pid = e.pointerId; sx = e.clientX; });
-    frameEl.addEventListener('pointerup', function (e) {
-      if (pid !== e.pointerId) return; pid = null;
-      var dx = e.clientX - sx;
-      if (dx > 48) turn(-1); else if (dx < -48) turn(1);
-    });
-    frameEl.addEventListener('pointercancel', function () { pid = null; });
-  })();
+  document.body.appendChild(homeEl);
+  var homeBody = homeEl.querySelector('.ps-home-body');
+  homeEl.querySelector('.ps-home-x').addEventListener('click', closeHome);
+  visitBtn.addEventListener('click', function () {
+    var b = bays[state.reelIdx];
+    if (b) selectStore(b.store);
+  });
+  reelEl.addEventListener('scroll', onReelScroll, { passive: true });
+  ['wheel', 'pointerdown', 'touchstart'].forEach(function (ev) {
+    reelEl.addEventListener(ev, function () { lastReelTouch = Date.now(); reelProgUntil = 0; }, { passive: true });
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (state.video.open) { e.preventDefault(); e.stopPropagation(); closeVideoToLobby(); return; }
-    if (state.book.open) { e.preventDefault(); e.stopPropagation(); closeBook(); }
+    if (state.home.open) { e.preventDefault(); e.stopPropagation(); closeHome(); }
   }, true);
-  window.addEventListener('resize', function () { if (state.book.open) renderBook(); });
 
   /* ---------------- the entry-video panel scaffolding ------------ */
   var videoEl = document.createElement('div');
@@ -364,7 +416,7 @@
   var vidSkipBtn = document.createElement('button');
   vidSkipBtn.type = 'button'; vidSkipBtn.className = 'psv-btn psv-skip';
   videoEl.querySelector('.psv-x').addEventListener('click', function () { closeVideoToLobby(); });
-  vidSkipBtn.addEventListener('click', function () { settleVideoToBook('skip'); });
+  vidSkipBtn.addEventListener('click', function () { settleVideoToHome('skip'); });
   vidSoundBtn.addEventListener('click', function () {
     vidEl.muted = !vidEl.muted;
     paintVideoControls();
@@ -388,16 +440,16 @@
       vidBarEl.appendChild(vidSkipBtn);
     }
   });
-  vidEl.addEventListener('ended', function () { settleVideoToBook('complete'); });
+  vidEl.addEventListener('ended', function () { settleVideoToHome('complete'); });
   vidEl.addEventListener('error', function () {
-    /* A failed source never holds the book hostage: before
+    /* A failed source never holds the mini home hostage: before
        playback it is the load-abandon path (no counter moves);
-       mid-playback it settles silently to the book the same way. */
+       mid-playback it settles silently to the mini home the same way. */
     if (!state.video.open || state.video.settled) return;
     state.video.settled = true;
     var store = state.video.store;
     closeVideoPanel();
-    if (store) openBook(store);
+    if (store) openHome(store);
   }, true);
 
   /* ---------------- geometry (the building's own record) -------- */
@@ -423,7 +475,7 @@
     if (bailedOut || state.entered) return;
     bailedOut = true;
     state.phase = 'refused';
-    closeBook();
+    closeHome();
     if (state.video.open) { state.video.settled = true; closeVideoPanel(); }
     layer.style.display = 'none'; cross.style.display = 'none';
     listEl.classList.remove('show');
@@ -445,7 +497,7 @@
     /* Known geometry enters even if the API fails. Unknown geometry
        fails closed once both sources have settled, or after a
        bounded wait so an API-known/geometry-absent answer cannot
-       strand the child at street arrival. No list/book/purchase
+       strand the child at street arrival. No list/home/purchase
        surface is shown before entry. */
     if (bakeChecked && apiSettled) {
       failClosedUnknown('This building space is not available.');
@@ -458,18 +510,66 @@
   function resolveGeomFromBake() {
     fetch('assets/osm/' + CITY + '_places.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (doc) {
       bakeChecked = true;
-      if (state.geom || !doc || !Array.isArray(doc.b)) { maybeBailUnknown(); return; }
+      if (!doc || !Array.isArray(doc.b)) { maybeBailUnknown(); return; }
       var canon = canonicalSlugsOf(doc.b);
       for (var i = 0; i < doc.b.length; i++) {
         var rec = doc.b[i];
         if (rec && canon[i] === SLUG) {
-          state.geom = { cx: rec[0], cz: rec[1], w: rec[2], d: rec[3], name: rec[4] || null, addr: rec[5] || null };
-          maybeEnter();
+          /* recIdx is set on the match even when the API answer
+             already supplied the geometry: the extras sidecar
+             join keys off it, and which source wins the geometry
+             race must not decide whether the mini home gets the
+             store's links. */
+          recIdx = i;
+          if (!state.geom) {
+            state.geom = { cx: rec[0], cz: rec[1], w: rec[2], d: rec[3], name: rec[4] || null, addr: rec[5] || null };
+            maybeEnter();
+          }
           return;
         }
       }
       maybeBailUnknown();
     }).catch(function () { bakeChecked = true; maybeBailUnknown(); });
+  }
+
+  /* ---------------- the extras sidecar (store info) ------------- */
+  /* The mini home's store information (Han 2026-12-19): opening
+     hours, website and social links, baked by the map room into
+     assets/osm/<city>_places_extras.json and keyed
+     "recIdx:storeIdx" - the record index of this building in the
+     shipped places file, and the store's index in that record's
+     tenant list (the API answers stores in the same order; the
+     join was spot-verified by store id at the reference
+     building). Loaded lazily in the background - it never gates
+     entry or a store press; when it lands while a mini home is
+     open, the home re-renders with its links. A city or store
+     with no sidecar entry simply renders no link slots: nothing
+     is invented. */
+  function loadExtras() {
+    if (extrasState === 'loading' || extrasState === 'ok') return;
+    extrasState = 'loading';
+    fetch('assets/osm/' + CITY + '_places_extras.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (doc) {
+      if (doc && doc.entries && typeof doc.entries === 'object') { extrasMap = doc.entries; extrasState = 'ok'; }
+      else extrasState = 'error';
+      if (state.home.open) renderHome();
+    }).catch(function () { extrasState = 'error'; });
+  }
+  function extrasFor(store) {
+    if (!extrasMap || recIdx < 0) return null;
+    var idx = state.stores.indexOf(store);
+    if (idx < 0) return null;
+    return extrasMap[recIdx + ':' + idx] || null;
+  }
+  function httpUrl(v) {
+    var s = String(v || '').trim();
+    return /^https?:\/\//i.test(s) ? s : null;
+  }
+  function igUrl(v) {
+    var s = String(v || '').trim();
+    if (!s) return null;
+    if (/^https?:\/\//i.test(s)) return s;
+    s = s.replace(/^@+/, '').replace(/^instagram\.com\//i, '').replace(/\/+$/, '');
+    return s ? 'https://www.instagram.com/' + s : null;
   }
 
   /* ---------------- the API (the only store/goods source) -------- */
@@ -496,10 +596,32 @@
   }
   function loadItems(store, done) {
     if (itemsCache[store.id]) { done(itemsCache[store.id]); return; }
+    if (itemsPending[store.id]) { itemsPending[store.id].push(done); return; }
+    itemsPending[store.id] = [done];
     fetchJson(API_BASE + '/places/' + encodeURIComponent(CITY) + '/' + encodeURIComponent(SLUG) +
       '/stores/' + encodeURIComponent(store.id) + '/items').then(function (d) {
-      itemsCache[store.id] = d; done(d);
-    }, function () { done(null); });
+      itemsCache[store.id] = d;
+      var q = itemsPending[store.id] || []; delete itemsPending[store.id];
+      q.forEach(function (f) { f(d); });
+    }, function () {
+      var q = itemsPending[store.id] || []; delete itemsPending[store.id];
+      q.forEach(function (f) { f(null); });
+    });
+  }
+  /* Warm a store's answers before the press (Han 2026-12-19,
+     the delay fix): the items and video answers are fetched in
+     PARALLEL the moment intent shows - a bay aimed at, a row
+     hovered or centred in the reel - so by the time the store
+     is actually pressed both answers are already here and the
+     press itself carries no serial network wait. Both loaders
+     cache per store for the visit, so a prefetch costs at most
+     one round trip per store, and the press path reuses the
+     exact same functions - no second code path. */
+  function prefetchStore(store) {
+    if (!store) return;
+    loadItems(store, function () {});
+    loadVideo(store, function () {});
+    loadExtras();
   }
 
   /* ---------------- the lobby ---------------- */
@@ -592,13 +714,61 @@
         nm.className = 'ps-row-name'; nm.textContent = store.name;
         nm.setAttribute('title', store.name);
         el.appendChild(nm);
-        el.addEventListener('click', function () { selectStore(store); });
-        listRows.appendChild(el);
-        bays.push({ store: store, ax: ax, ay: 2.55, az: az, el: el });
+        var bay = { store: store, ax: ax, ay: 2.55, az: az, el: el };
+        bays.push(bay);
+        var bayIdx = bays.length - 1;
+        /* the reel's click grammar (the city list's): a click
+           centres the row first; a click on the already-centred
+           row opens the store. Hover / focus is intent - it
+           warms the store's answers (see prefetchStore). */
+        el.addEventListener('click', function () {
+          if (state.reelIdx === bayIdx) selectStore(store);
+          else { centreRow(bayIdx, true); setReelSel(bayIdx); }
+        });
+        el.addEventListener('pointerenter', function () { prefetchStore(store); });
+        el.addEventListener('focus', function () { prefetchStore(store); });
+        reelEl.appendChild(el);
       });
     });
-    if (bays.length) listEl.classList.add('show');
+    if (bays.length) {
+      listEl.classList.add('show');
+      reelEl.scrollTop = 0;
+      setReelSel(0);
+      loadExtras();
+    }
     paintBoard();
+  }
+
+  /* ---------------- the centred reel ----------------------------- */
+  /* Row height is fixed by the stylesheet (46 px); with the
+     reel's symmetric padding, row i sits centred exactly at
+     scrollTop = i * 46. The centred row carries .sel (the warm
+     enlarged treatment) and is the Visit button's store. */
+  var ROW_H = 46;
+  function setReelSel(idx) {
+    if (idx === state.reelIdx) return;
+    state.reelIdx = idx;
+    bays.forEach(function (b, i) { b.el.classList.toggle('sel', i === idx); });
+    var b = bays[idx];
+    if (b) prefetchStore(b.store);
+  }
+  function centreRow(idx, smooth) {
+    if (!bays[idx]) return;
+    /* While a programmatic centre animation runs, the reel's
+       own scroll events report the positions it passes through;
+       the scroll handler must not read them as a new selection
+       (it would snap the selection back to wherever the
+       animation started). A hand on the reel ends the window
+       at once (see the touch listeners). */
+    if (smooth) reelProgUntil = Date.now() + 450;
+    try { reelEl.scrollTo({ top: idx * ROW_H, behavior: smooth ? 'smooth' : 'auto' }); }
+    catch (e) { reelEl.scrollTop = idx * ROW_H; }
+  }
+  function onReelScroll() {
+    if (!bays.length) return;
+    if (Date.now() < reelProgUntil) return;
+    var idx = Math.max(0, Math.min(bays.length - 1, Math.round(reelEl.scrollTop / ROW_H)));
+    setReelSel(idx);
   }
 
   /* ---------------- the status board (signage wall) -------------- */
@@ -621,8 +791,10 @@
                   (state.geom && (state.geom.name || state.geom.addr)) || 'Building';
       listHead.textContent = title;
       listHead.setAttribute('title', title);
-      var line = title + '\n' + state.stores.length + (state.stores.length === 1 ? ' store' : ' stores');
-      if (state.overflow > 0) line += ' \u00B7 +' + state.overflow + ' more';
+      var sub = state.stores.length + (state.stores.length === 1 ? ' store' : ' stores');
+      if (state.overflow > 0) sub += ' \u00B7 +' + state.overflow + ' more';
+      listSub.textContent = sub;
+      var line = title + '\n' + sub;
       boardEl.textContent = line;
     }
   }
@@ -641,7 +813,7 @@
   function labelTick() {
     if (state.phase !== 'in') return;
     requestAnimationFrame(labelTick);
-    if (state.book.open) return;
+    if (state.home.open) return;
     var cam = window.__espilMapCameraObj ? window.__espilMapCameraObj() : null;
     if (!cam || typeof THREE === 'undefined') return;
     if (lobby) project(boardEl, anchor.x, 3.1, anchor.z - lobby.D / 2 + 0.22, cam);
@@ -664,6 +836,18 @@
     if (best !== state.aimed) {
       state.aimed = best;
       bays.forEach(function (b) { b.el.classList.toggle('aimed', !!best && b.store === best); });
+      if (best) {
+        /* aiming is intent: warm the store's answers, and -
+           unless the player is working the reel by hand right
+           now - bring the aimed store to the reel's centre, so
+           the list and the crosshair always agree. */
+        prefetchStore(best);
+        if (Date.now() - lastReelTouch > 1500) {
+          for (var k = 0; k < bays.length; k++) {
+            if (bays[k].store === best) { centreRow(k, true); setReelSel(k); break; }
+          }
+        }
+      }
     }
   }
 
@@ -734,10 +918,17 @@
   }
   function loadVideo(store, done) {
     if (videoCache[store.id]) { done(videoCache[store.id]); return; }
+    if (videoPending[store.id]) { videoPending[store.id].push(done); return; }
+    videoPending[store.id] = [done];
     fetchJson(API_BASE + '/places/' + encodeURIComponent(CITY) + '/' + encodeURIComponent(SLUG) +
       '/stores/' + encodeURIComponent(store.id) + '/video').then(function (d) {
-      videoCache[store.id] = d; done(d);
-    }, function () { done(null); });
+      videoCache[store.id] = d;
+      var q = videoPending[store.id] || []; delete videoPending[store.id];
+      q.forEach(function (f) { f(d); });
+    }, function () {
+      var q = videoPending[store.id] || []; delete videoPending[store.id];
+      q.forEach(function (f) { f(null); });
+    });
   }
   function openVideoPanel(store, video) {
     state.video.open = true; state.video.store = store; state.video.info = video;
@@ -757,14 +948,14 @@
     videoEl.classList.add('open'); videoEl.setAttribute('aria-hidden', 'false');
     videoDuck(true);
     /* If playback has not begun within the draft window, the
-       video is abandoned and the book opens - a slow or missing
+       video is abandoned and the mini home opens - a slow or missing
        file never holds the purchase hostage. Nothing is counted:
        'start' fires only on the 'playing' event. */
     state.video.loadTimer = setTimeout(function () {
       if (!state.video.open || state.video.started || state.video.settled) return;
       state.video.settled = true;
       closeVideoPanel();
-      openBook(store);
+      openHome(store);
     }, VIDEO_LOAD_MS);
     var p = vidEl.play();
     if (p && p.catch) p.catch(function () {});
@@ -776,8 +967,8 @@
     videoEl.classList.remove('open'); videoEl.setAttribute('aria-hidden', 'true');
     videoDuck(false);
   }
-  /* X close (and Esc): the panel closes to the LOBBY - the book
-     does NOT follow - and the instance counts as neither a
+  /* X close (and Esc): the panel closes to the LOBBY - the mini
+     home does NOT follow - and the instance counts as neither a
      completion nor a skip (mid-play abandonment). */
   function closeVideoToLobby() {
     if (!state.video.open) return;
@@ -787,17 +978,17 @@
   }
   /* The end of the video, or the skip control: exactly one of
      complete / skip is beaconed (and only if playback actually
-     started), then the book opens. */
-  function settleVideoToBook(kind) {
+     started), then the mini home opens. */
+  function settleVideoToHome(kind) {
     if (!state.video.open || state.video.settled) return;
     state.video.settled = true;
     var store = state.video.store;
     if (state.video.started && (kind === 'complete' || kind === 'skip')) videoBeacon(store, kind);
     closeVideoPanel();
-    if (store) openBook(store);
+    if (store) openHome(store);
   }
 
-  /* ---------------- the storybook -------------------------------- */
+  /* ---------------- the store mini home ------------------------- */
   function typeLabel(t) {
     var map = {
       convenience_store: 'Convenience store', restaurant: 'Restaurant',
@@ -809,11 +1000,6 @@
     if (map[t]) return map[t];
     var s = String(t || 'store').replace(/_/g, ' ');
     return s.charAt(0).toUpperCase() + s.slice(1);
-  }
-  function spreadsOf(items) {
-    var out = [];
-    for (var i = 0; i < items.length; i += 6) out.push(items.slice(i, i + 6));
-    return out;
   }
   function stockMap() {
     var parsed = null;
@@ -838,120 +1024,131 @@
     return (typeof s[item.name] === 'number') ? s[item.name] : item.initialStock;
   }
 
-  function openBook(store) {
-    state.book.open = true; state.book.store = store; state.book.data = null;
-    state.book.spread = 0; state.book.pageIdx = 0; state.book.failed = false;
-    bookEl.classList.add('open'); bookEl.setAttribute('aria-hidden', 'false');
+  function openHome(store) {
+    state.home.open = true; state.home.store = store; state.home.data = null;
+    state.home.failed = false;
+    homeEl.classList.add('open'); homeEl.setAttribute('aria-hidden', 'false');
     layer.style.display = 'none'; cross.style.display = 'none';
-    renderBookLoading();
+    loadExtras();
+    renderHome();
     loadItems(store, function (d) {
-      if (!state.book.open || state.book.store !== store) return;
-      if (!d) { state.book.failed = true; renderBook(); return; }
-      state.book.data = d; renderBook();
+      if (!state.home.open || state.home.store !== store) return;
+      if (!d) { state.home.failed = true; renderHome(); return; }
+      state.home.data = d; renderHome();
     });
   }
   /* Selecting a store asks about its entry video first (DESIGN
      §1-3): a registered video this visit has not shown plays in
-     the panel, and the book follows its end or skip. No video -
+     the panel, and the mini home follows its end or skip. No video -
      or a failed video lookup, which is treated as no video so
      the lookup never gates the purchase path - and a store this
-     visit already showed go straight to the book, exactly the
-     pre-video behaviour. */
+     visit already showed go straight to the mini home, exactly the
+     pre-video behaviour. The items answer is requested in
+     PARALLEL with the video lookup (Han 2026-12-19, the delay
+     fix): it used to start only after the surface opened, so
+     every first press paid two serial round trips; now the
+     second is already running - and usually already answered,
+     from the aim/hover prefetch - while the first resolves. */
   function selectStore(store) {
-    if (state.phase !== 'in' || state.book.open || state.video.open) return;
-    if (videoSeen(store.id)) { openBook(store); return; }
+    if (state.phase !== 'in' || state.home.open || state.video.open) return;
+    loadItems(store, function () {});
+    if (videoSeen(store.id)) { openHome(store); return; }
     var seq = ++state.video.fetchSeq;
     loadVideo(store, function (d) {
       if (seq !== state.video.fetchSeq) return;
-      if (state.phase !== 'in' || state.book.open || state.video.open) return;
+      if (state.phase !== 'in' || state.home.open || state.video.open) return;
       if (d && d.videoState === 'registered' && d.video && d.video.url) openVideoPanel(store, d.video);
-      else openBook(store);
+      else openHome(store);
     });
   }
-  function closeBook() {
-    if (!state.book.open) return;
-    state.book.open = false; state.book.store = null; state.book.data = null;
-    bookEl.classList.remove('open'); bookEl.setAttribute('aria-hidden', 'true');
+  function closeHome() {
+    if (!state.home.open) return;
+    state.home.open = false; state.home.store = null; state.home.data = null;
+    homeEl.classList.remove('open'); homeEl.setAttribute('aria-hidden', 'true');
     if (state.phase === 'in') { layer.style.display = ''; cross.style.display = ''; }
   }
-  function isSingle() { return window.innerWidth < 680; }
-  function pageCount() {
-    var d = state.book.data;
-    if (!d || d.goodsState !== 'registered') return 1;
-    return spreadsOf(d.items).length;
-  }
-  function turn(dir) {
-    if (!state.book.open || !state.book.data) return;
-    if (isSingle()) {
-      var total = 1 + pageCount();
-      state.book.pageIdx = Math.max(0, Math.min(total - 1, state.book.pageIdx + dir));
-      state.book.spread = Math.max(0, state.book.pageIdx - 1);
-    } else {
-      state.book.spread = Math.max(0, Math.min(pageCount() - 1, state.book.spread + dir));
-    }
-    renderBook();
-  }
-  function renderBookLoading() {
-    leftEl.innerHTML = ''; rightEl.innerHTML = '';
-    var p = document.createElement('div'); p.className = 'ps-empty'; p.textContent = 'Opening the book\u2026';
-    rightEl.appendChild(p); pagenoEl.textContent = '';
-    frameEl.setAttribute('data-show', 'items');
-  }
-  function renderBook() {
-    var store = state.book.store; if (!store) return;
-    var d = state.book.data;
-    if (!d && !state.book.failed) { renderBookLoading(); return; }
-    /* left page: the store itself */
-    leftEl.innerHTML = '';
+  function renderHome() {
+    var store = state.home.store; if (!store) return;
+    var d = state.home.data;
+    homeBody.innerHTML = '';
+    /* the store itself: type, name, where it lives - all from
+       the building's real records, nothing composed. */
     var ty = document.createElement('div'); ty.className = 'ps-type'; ty.textContent = typeLabel(store.type);
-    var h = document.createElement('h3'); h.textContent = store.name;
-    var intro = document.createElement('p'); intro.className = 'ps-intro';
-    intro.textContent = typeLabel(store.type) + ' \u00B7 ' +
-      ((state.place && state.place.address) || (state.geom && state.geom.addr) || '');
-    var bal = document.createElement('div'); bal.className = 'ps-bal';
-    bal.innerHTML = 'Your Leo \u00B7 <span></span>';
-    bal.querySelector('span').textContent = 'Leo ' + leoBalance().toLocaleString('en-US');
-    leftEl.appendChild(ty); leftEl.appendChild(h); leftEl.appendChild(intro); leftEl.appendChild(bal);
-    /* right page: goods, the empty state, or the failure page */
-    rightEl.innerHTML = '';
-    if (state.book.failed) {
+    var h = document.createElement('div'); h.className = 'ps-home-name'; h.textContent = store.name;
+    var where = document.createElement('div'); where.className = 'ps-home-where';
+    var placeName = (state.place && state.place.name) || (state.geom && state.geom.name) || '';
+    var placeAddr = (state.place && state.place.address) || (state.geom && state.geom.addr) || '';
+    where.textContent = [placeName, placeAddr].filter(Boolean).join(' \u00B7 ');
+    homeBody.appendChild(ty); homeBody.appendChild(h); homeBody.appendChild(where);
+    /* the store's own information, from the extras sidecar:
+       hours chip and link pills - only the slots the data
+       actually carries. The store's About lives on its own
+       pages; the pills lead there. */
+    var ex = extrasFor(store);
+    if (ex) {
+      if (ex.h) {
+        var hours = document.createElement('span'); hours.className = 'ps-home-hours';
+        hours.textContent = ex.h;
+        var hw = document.createElement('div'); hw.appendChild(hours);
+        homeBody.appendChild(hw);
+      }
+      var links = [
+        ['Website', httpUrl(ex.w)],
+        ['Facebook', httpUrl(ex.s && ex.s.fb)],
+        ['Instagram', igUrl(ex.s && ex.s.ig)],
+        ['YouTube', httpUrl(ex.s && ex.s.yt)]
+      ].filter(function (p) { return !!p[1]; });
+      if (links.length) {
+        var lr = document.createElement('div'); lr.className = 'ps-home-links';
+        links.forEach(function (p) {
+          var a = document.createElement('a');
+          a.href = p[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.textContent = p[0];
+          lr.appendChild(a);
+        });
+        homeBody.appendChild(lr);
+      }
+    }
+    /* what they sell: the goods surface, the empty state, or
+       the failure state - the same answers the book carried before it. */
+    var sec = document.createElement('div'); sec.className = 'ps-home-sec'; sec.textContent = 'What they sell';
+    homeBody.appendChild(sec);
+    if (state.home.failed) {
       var f = document.createElement('div'); f.className = 'ps-empty';
       f.textContent = 'The goods could not be loaded.';
       var rb = document.createElement('button');
       rb.type = 'button'; rb.className = 'ps-buy'; rb.textContent = 'Retry'; rb.disabled = false;
       rb.addEventListener('click', function () {
-        state.book.failed = false; renderBookLoading();
+        state.home.failed = false; renderHome();
         loadItems(store, function (dd) {
-          if (!state.book.open || state.book.store !== store) return;
-          if (!dd) { state.book.failed = true; renderBook(); return; }
-          state.book.data = dd; renderBook();
+          if (!state.home.open || state.home.store !== store) return;
+          if (!dd) { state.home.failed = true; renderHome(); return; }
+          state.home.data = dd; renderHome();
         });
       });
       f.appendChild(document.createElement('br')); f.appendChild(rb);
-      rightEl.appendChild(f);
-      pagenoEl.textContent = '';
+      homeBody.appendChild(f);
     } else if (!d) {
-      var e2 = document.createElement('div'); e2.className = 'ps-empty'; e2.textContent = 'Opening the book\u2026';
-      rightEl.appendChild(e2); pagenoEl.textContent = '';
+      var e2 = document.createElement('div'); e2.className = 'ps-empty'; e2.textContent = 'Opening the mini home\u2026';
+      homeBody.appendChild(e2);
     } else if (d.goodsState !== 'registered' || !d.items.length) {
       var e = document.createElement('div'); e.className = 'ps-empty';
       e.textContent = (lang() === 'ko')
         ? '\uC544\uC9C1 \uBB3C\uAC74\uC774 \uB4F1\uB85D\uB418\uC9C0 \uC54A\uC740 \uAC00\uAC8C\uC785\uB2C8\uB2E4'
         : 'This store has no goods registered yet.';
-      rightEl.appendChild(e);
-      pagenoEl.textContent = '';
+      homeBody.appendChild(e);
     } else {
-      var spreads = spreadsOf(d.items);
-      var sp = spreads[Math.min(state.book.spread, spreads.length - 1)];
       var grid = document.createElement('div'); grid.className = 'ps-grid';
-      sp.forEach(function (item) { grid.appendChild(itemCard(store, item)); });
-      rightEl.appendChild(grid);
-      pagenoEl.textContent = isSingle()
-        ? (state.book.pageIdx === 0 ? 'Cover' : (state.book.spread + 1) + ' / ' + spreads.length)
-        : (state.book.spread + 1) + ' / ' + spreads.length;
+      d.items.forEach(function (item) { grid.appendChild(itemCard(store, item)); });
+      homeBody.appendChild(grid);
     }
-    frameEl.setAttribute('data-show', isSingle() && state.book.pageIdx > 0 ? 'items' : 'intro');
-    if (!isSingle()) frameEl.setAttribute('data-show', 'both');
+    var bal = document.createElement('div'); bal.className = 'ps-bal';
+    bal.innerHTML = 'Your Leo \u00B7 <span></span>';
+    bal.querySelector('span').textContent = 'Leo ' + leoBalance().toLocaleString('en-US');
+    homeBody.appendChild(bal);
+    var foot = document.createElement('div'); foot.className = 'ps-home-foot';
+    foot.textContent = 'Espil Online \u00B7 Mini Home';
+    homeBody.appendChild(foot);
   }
   function itemCard(store, item) {
     var n = stockOf(item);
@@ -973,7 +1170,7 @@
     el.textContent = msg;
     setTimeout(function () { if (el.textContent === msg) el.textContent = ''; }, 2600);
   }
-  /* One purchase, inside the book, through the existing pipeline:
+  /* One purchase, inside the mini home, through the existing pipeline:
      Leo debit -> stock decrement -> the espil-guide 'bought' event
      (the bag grant in panels.js listens for it) -> the purchase
      bridge emit. On a refusal NOTHING moves. */
@@ -989,7 +1186,7 @@
     bridgeEmit(store, item);
     metaEl.textContent = 'Leo ' + item.priceLeo + ' \u00B7 Stock ' + (cur - 1);
     if (cur - 1 <= 0) { buyEl.textContent = 'Sold out'; buyEl.disabled = true; }
-    var balEl = leftEl.querySelector('.ps-bal span');
+    var balEl = homeBody.querySelector('.ps-bal span');
     if (balEl) balEl.textContent = 'Leo ' + leoBalance().toLocaleString('en-US');
     toast('Bought ' + item.name + ' for Leo ' + item.priceLeo);
   }
@@ -1042,10 +1239,10 @@
       yaw: 0
     }) : null;
     if (!entered) {
-      /* Refused direct entry: no list, board, book or purchase
+      /* Refused direct entry: no list, board, home or purchase
          surface opens over the map arrival. */
       state.entered = false; state.phase = 'refused';
-      closeBook();
+      closeHome();
       layer.style.display = 'none'; cross.style.display = 'none';
       listEl.classList.remove('show');
       boardEl.style.display = 'none';
@@ -1064,7 +1261,7 @@
   function exitToStreet() {
     state.phase = 'exited';
     if (state.video.open) { state.video.settled = true; closeVideoPanel(); }
-    closeBook();
+    closeHome();
     layer.style.display = 'none'; cross.style.display = 'none';
     if (lobby && lobby.group && lobby.group.parent) lobby.group.parent.remove(lobby.group);
     try { sessionStorage.removeItem('espil_store_space_v1'); } catch (e) {}
@@ -1089,9 +1286,9 @@
   /* hooks the monolith's interact path calls (door + Use key) */
   window.__espilPlaceSpaceExit = exitSpace;
   window.__espilPlaceSpaceUse = function () {
-    if (state.phase !== 'in' || state.book.open || state.video.open) return;
+    if (state.phase !== 'in' || state.home.open || state.video.open) return;
     if (state.aimed) selectStore(state.aimed);
-    else toast('Look at a store, then press Space - or click its name in the store list.');
+    else toast('Look at a store, then press Space - or find its name in the store list.');
   };
   window.__espilPlaceSpace = {
     state: function () {
@@ -1106,8 +1303,17 @@
         api: state.api,
         stores: state.stores.map(function (s) { return s.name; }),
         bays: bays.length, overflow: state.overflow,
-        bookOpen: state.book.open,
-        bookStore: state.book.store ? state.book.store.name : null,
+        homeOpen: state.home.open,
+        homeStore: state.home.store ? state.home.store.name : null,
+        /* legacy aliases: the surface was the storybook before
+           Han 2026-12-19; probes written against it keep reading
+           the same truth under the old names. */
+        bookOpen: state.home.open,
+        bookStore: state.home.store ? state.home.store.name : null,
+        reelIdx: state.reelIdx,
+        reelStore: (bays[state.reelIdx] && bays[state.reelIdx].store) ? bays[state.reelIdx].store.name : null,
+        recIdx: recIdx,
+        extras: extrasState,
         videoOpen: state.video.open,
         videoStore: state.video.store ? state.video.store.name : null,
         videoStarted: state.video.started,
@@ -1121,7 +1327,8 @@
       var s = state.stores.filter(function (x) { return x.name === name; })[0];
       if (s) selectStore(s);
     },
-    closeBook: closeBook,
+    closeHome: closeHome,
+    closeBook: closeHome,
     exit: exitSpace
   };
 

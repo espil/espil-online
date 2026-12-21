@@ -1011,7 +1011,7 @@
        through __espilLang(); Korean values are the exact strings
        that shipped before this package. */
     var ESPIL_TAIL_STR={
-      en:{charAlreadySet:'Your character is already set. Entering with your saved character.',lunarisDesignated:'Lunaris · The designated character for this account',bodyLockSuffix:' · Appearance changes are available with an Appearance Change Ticket from the shop',ticketBadge:'{n} Appearance Change Ticket(s) available - changing and confirming uses 1',firstSetupHint:'The first setup is free. Later appearance changes are available at the shop.',villageClosed:'This building is outside the village and cannot be entered. Create an account to roam the whole city.',villageEdge:'This is the edge of the village. Create an account to roam the whole city.',noFood:'You have nothing to eat - you can buy food at a shop in the village',lmButton:'Landmark activities',photoTake:'Take a photo',photoClose:'Close',lmEat:'Eat food',lmSwim:'Swim',swimNotice:'You can enter the water at the edge of the dock',lmBoat:'Ride the boat',boatAutoDeploy:'The boat comes out on its own when you enter the water',lmArena:'Go to the arena',lmLogin:'Have an account? Log in',accountFallback:'Create an account to roam the whole city',lmFish:'Go fishing',fishGuideNotice:'Tap USE at the waterside to start fishing'}};
+      en:{charAlreadySet:'Your character is already set. Entering with your saved character.',lunarisDesignated:'Lunaris · The designated character for this account',bodyLockSuffix:' · Appearance changes are available with an Appearance Change Ticket from the shop',ticketBadge:'{n} Appearance Change Ticket(s) available - changing and confirming uses 1',firstSetupHint:'The first setup is free. Later appearance changes are available at the shop.',villageClosed:'This building is outside the village and cannot be entered. Create an account to roam the whole city.',noFood:'You have nothing to eat - you can buy food at a shop in the village',lmButton:'Landmark activities',photoTake:'Take a photo',photoClose:'Close',lmEat:'Eat food',lmSwim:'Swim',swimNotice:'You can enter the water at the edge of the dock',lmBoat:'Ride the boat',boatAutoDeploy:'The boat comes out on its own when you enter the water',lmArena:'Go to the arena',lmLogin:'Have an account? Log in',accountFallback:'Create an account to roam the whole city',lmFish:'Go fishing',fishGuideNotice:'Tap USE at the waterside to start fishing'}};
     function espilTailT(k,vars){ var c='en'; try{ c=window.__espilLang()||'en'; }catch(e){} var l=ESPIL_TAIL_STR[c]||ESPIL_TAIL_STR.en; var s=l[k]||ESPIL_TAIL_STR.en[k]||k; if(vars)for(var key in vars)s=s.split('{'+key+'}').join(vars[key]); return s; }
     function espilCharServerSync(prev,gender,bodyChoice){
       if(espilGuestNow())return;
@@ -1307,7 +1307,8 @@
     }
     var walkPlayer=null,walkColliders=[];
     var walkKeys={};
-    var walkCamYaw=0,walkCamPitch=.84,walkCamDist=9; /* default follow distance 9.0 m (Han 2026-12-01 item 7, real city proportions - supersedes the 5.5 m of the 2026-11-23 tuning verdict for this default; the arena place child still raises its own via __espilSetFollowDist) */ /* Cauldron style: 48° pitch; default follow distance 5.5 m (Han 2026-11-23 tuning verdict - screen too far: back to his 2026-11-09 proportion default; the 7.0 m zoom-out of 2026-11-10, and the 6.2 m, 2.95 m and 14 m defaults before it, are all superseded) */
+    var ESPIL_FOLLOW_DIST=4.0; /* DEFAULT FOLLOW DISTANCE (Han 2026-12-19: the character reads too small on screen - zoom in a lot more). One constant drives every default-framing site: this initial value, both arrival easings and their landings, the enterWalkMap reset, and the P1 follow zoom target (espilFollowZoomT = espilP1ZoomFromDist(ESPIL_FOLLOW_DIST) = 20.96). Supersedes the 9.0 m of Han 2026-12-01 item 7 for the DEFAULT only: the avatar's world size is unchanged (ESPIL_AVATAR_F = 1, real proportions stand), the wheel/pinch ranges are unchanged, and the arena place child still raises its own via __espilSetFollowDist. */
+    var walkCamYaw=0,walkCamPitch=.84,walkCamDist=ESPIL_FOLLOW_DIST; /* default follow distance = ESPIL_FOLLOW_DIST (Han 2026-12-19; was 9.0 m, Han 2026-12-01 item 7) */ /* Cauldron style: 48° pitch; default follow distance 5.5 m (Han 2026-11-23 tuning verdict - screen too far: back to his 2026-11-09 proportion default; the 7.0 m zoom-out of 2026-11-10, and the 6.2 m, 2.95 m and 14 m defaults before it, are all superseded) */
     /* QA #15 (2026-10-06): sprint is a Ctrl toggle, not hold-Shift. */
     var sprintOn=false;
     function updateSprintUI(){
@@ -1600,6 +1601,84 @@
       }
       return m;
     }
+    /* STORE ENTRANCE GLOW (Han 2026-12-20: make the store
+       entrance shine). The marked population is UNCHANGED - the
+       same espilMarkMarked predicate, the same 80 m cull, the
+       same hide-inside-the-Use-range rule - but at each marked
+       entrance the flat ground disc is joined by a lit doorway:
+       (1) a doorway FRAME: a vertical plane 2.4 m wide x 3.2 m
+       tall standing on the wall face at the label anchor, turned
+       along the wall's outward normal (espilPolyProbe at the
+       anchor), carrying a canvas texture of a gold doorway
+       outline (top + two sides, gold #ffd97a family, bloom-stroked
+       twice) over a soft warm wash that pools at the step;
+       (2) a POOL OF LIGHT: an elliptical radial-gradient plane
+       3.6 m across x 5.2 m deep on the ground, centred 1.7 m out
+       from the wall, under the doorway. Both meshes share ONE
+       frame material, ONE pool material, two canvas textures and
+       two geometries across the whole pool, so the per-entrance
+       cost is two mesh draws. The pulse is a single shared phase
+       for every doorway: opacity factor from sin(Date.now()/1600),
+       period ~10 s - frame 0.82..1.00, pool 0.50..0.66 - a slow
+       breath, never a strobe. The frame renders with depthTest
+       ON: it is painted on the facade itself at street level, so
+       the tall-building player-occlusion case does not apply to
+       it, and a building in front of the door hides the glow like
+       it hides the door. The name labels float at head height
+       (2.2 m) on the same anchor as DOM elements; the frame tops
+       out at 3.2 m on the wall and the pool lies on the ground,
+       so label and glow never overlap. */
+    var ESPIL_GLOW_W=2.4, ESPIL_GLOW_H=3.2, ESPIL_GLOW_POOL_W=3.6, ESPIL_GLOW_POOL_D=5.2, ESPIL_GLOW_POOL_OFF=1.7;
+    var espilGlowGroup=null, espilGlowPool=[], espilGlowVisible=0;
+    var espilGlowFrameTex=null, espilGlowPoolTex=null, espilGlowFrameMat=null, espilGlowPoolMat=null, espilGlowFrameGeo=null, espilGlowPoolGeo=null;
+    function espilGlowAnchor(rec){
+      if(rec._espilGlowAnchor)return rec._espilGlowAnchor;
+      var pr=espilPolyProbe(rec,rec.cx,rec.cz);
+      rec._espilGlowAnchor={x:pr.cx, z:pr.cz, nx:pr.nx, nz:pr.nz}; /* wall point + OUTWARD wall normal */
+      return rec._espilGlowAnchor;
+    }
+    function espilGlowEnsurePool(){
+      if(espilGlowGroup)return true;
+      var sc=(typeof mapScene!=='undefined'&&mapScene)?mapScene:null;
+      if(!sc||typeof THREE==='undefined')return false;
+      var cv=document.createElement('canvas'); cv.width=128; cv.height=176;
+      var c=cv.getContext('2d');
+      var wg=c.createLinearGradient(0,176,0,0);
+      wg.addColorStop(0,'rgba(255,205,92,0.30)'); wg.addColorStop(0.55,'rgba(255,205,92,0.10)'); wg.addColorStop(1,'rgba(255,205,92,0)');
+      c.fillStyle=wg; c.fillRect(10,6,108,170);
+      c.strokeStyle='rgba(255,217,122,0.95)'; c.lineWidth=7; c.shadowColor='rgba(255,190,60,0.9)'; c.shadowBlur=16;
+      c.beginPath(); c.moveTo(12,176); c.lineTo(12,14); c.quadraticCurveTo(12,6,20,6); c.lineTo(108,6); c.quadraticCurveTo(116,6,116,14); c.lineTo(116,176); c.stroke();
+      c.stroke();
+      espilGlowFrameTex=new THREE.CanvasTexture(cv);
+      var pv=document.createElement('canvas'); pv.width=pv.height=128;
+      var pc=pv.getContext('2d');
+      var pg=pc.createRadialGradient(64,64,2,64,64,64);
+      pg.addColorStop(0,'rgba(255,240,190,0.95)'); pg.addColorStop(0.4,'rgba(255,214,110,0.42)'); pg.addColorStop(1,'rgba(255,190,60,0)');
+      pc.fillStyle=pg; pc.fillRect(0,0,128,128);
+      espilGlowPoolTex=new THREE.CanvasTexture(pv);
+      espilGlowFrameMat=new THREE.MeshBasicMaterial({map:espilGlowFrameTex,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
+      espilGlowPoolMat=new THREE.MeshBasicMaterial({map:espilGlowPoolTex,transparent:true,opacity:.58,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
+      espilGlowFrameGeo=new THREE.PlaneGeometry(ESPIL_GLOW_W,ESPIL_GLOW_H);
+      espilGlowPoolGeo=new THREE.PlaneGeometry(ESPIL_GLOW_POOL_W,ESPIL_GLOW_POOL_D);
+      espilGlowGroup=new THREE.Group();
+      sc.add(espilGlowGroup);
+      return true;
+    }
+    function espilGlowUnit(i){
+      var g=espilGlowPool[i];
+      if(!g){
+        g=new THREE.Group();
+        var f=new THREE.Mesh(espilGlowFrameGeo,espilGlowFrameMat);
+        f.position.set(0,ESPIL_GLOW_H/2,0.07); f.renderOrder=4;
+        g.add(f);
+        var p=new THREE.Mesh(espilGlowPoolGeo,espilGlowPoolMat);
+        p.rotation.x=-Math.PI/2; p.position.set(0,0.22,ESPIL_GLOW_POOL_OFF); p.renderOrder=3;
+        g.add(p);
+        g.visible=false;
+        espilGlowGroup.add(g); espilGlowPool[i]=g;
+      }
+      return g;
+    }
     function espilStoreMarksRefresh(px,pz,uiOpen,labelEntries){
       var vis=[];
       var on=false;
@@ -1631,11 +1710,25 @@
         }
         for(var k=vis.length;k<espilMarkPool.length;k++){ if(espilMarkPool[k])espilMarkPool[k].visible=false; }
       }
+      if(espilGlowGroup||(vis.length&&espilGlowEnsurePool())){
+        var gs=0.5+0.5*Math.sin(Date.now()/1600);
+        if(espilGlowFrameMat)espilGlowFrameMat.opacity=0.82+0.18*gs;
+        if(espilGlowPoolMat)espilGlowPoolMat.opacity=0.50+0.16*gs;
+        for(var gi=0;gi<vis.length;gi++){
+          var ga=espilGlowAnchor(vis[gi].rec);
+          var gu=espilGlowUnit(gi);
+          gu.position.set(ga.x,0,ga.z);
+          gu.rotation.y=Math.atan2(ga.nx,ga.nz);
+          gu.visible=true;
+        }
+        for(var gk=vis.length;gk<espilGlowPool.length;gk++){ if(espilGlowPool[gk])espilGlowPool[gk].visible=false; }
+        espilGlowVisible=vis.length;
+      } else espilGlowVisible=0;
       espilMarkVisible=vis;
     }
     window.__espilStoreMarksState=function(){
       var on=false; try{ on=espilVillageActive(); }catch(e){}
-      return { gate:on, sidecar:espilMarkSidecar.status, cull:ESPIL_MARK_CULL, size:ESPIL_MARK_SIZE,
+      return { gate:on, sidecar:espilMarkSidecar.status, cull:ESPIL_MARK_CULL, size:ESPIL_MARK_SIZE, glows:espilGlowVisible,
         discs:espilMarkVisible.map(function(v){ return {x:+v.ax.toFixed(1),z:+v.az.toFixed(1),d:+v.d.toFixed(1)}; }) };
     };
     function espilLabelLayerGet(){
@@ -2037,7 +2130,7 @@
        one home. Raw coordinates enter; a world point (or a
        judgement) leaves; nothing is stored and nothing leaves
        the device. */
-    var ESPIL_GEO_MAX_ACCURACY_M=5000; /* a fix coarser than this is not a precise fix (design 2.3) */
+    var ESPIL_GEO_MAX_ACCURACY_M=100; /* PRECISE LOCATION (Han 2026-12-19): one city block - a fix coarser than this is not a precise fix and takes the gate's inaccurate fallback (was 5000, design 2.3) */
     var ESPIL_GEO_CLAMP_MAX_M=25000; /* boundary clamp reach: the same living area, not another continent (design 3.4) */
     window.__espilGeoMaxAccuracyM=ESPIL_GEO_MAX_ACCURACY_M;
     function espilGeoCityPoint(key,lat,lng){
@@ -2143,11 +2236,10 @@
       if(espilStyleDone)return; espilStyleDone=true;
       var st=document.createElement('style'); st.id='espil-bridge-style';
       st.textContent=
-        '#minimap-wrap,#map-hint{transition:transform 1s cubic-bezier(.22,.9,.26,1),opacity 1s cubic-bezier(.22,.9,.26,1);}' +
-        'body.espil-ui-pre #minimap-wrap{transform:translateY(30px);opacity:0;pointer-events:none;}' +
+        '#map-hint{transition:transform 1s cubic-bezier(.22,.9,.26,1),opacity 1s cubic-bezier(.22,.9,.26,1);}' +
         'body.espil-ui-pre #map-hint{transform:translateY(30px);opacity:0;pointer-events:none;transition-delay:.26s;}' +
-        'body.espil-store-space #minimap-wrap,body.espil-store-space #map-hint,body.espil-store-space #interact-prompt,body.espil-store-space #espil-store-labels{display:none !important;}' +
-        '@media (prefers-reduced-motion: reduce){#minimap-wrap,#map-hint{transition:none;}}';
+        'body.espil-store-space #map-hint,body.espil-store-space #interact-prompt,body.espil-store-space #espil-store-labels{display:none !important;}' +
+        '@media (prefers-reduced-motion: reduce){#map-hint{transition:none;}}';
       document.head.appendChild(st);
     }
     function espilUiRise(){
@@ -2203,7 +2295,7 @@
       p.pos.y=base;
       p.velY=0; p.onGround=true; p.jumps=0;
       p._espilArrive={surf:base,probeAt:0,startedAt:performance.now(),dur:1900};
-      walkCamDist=60; /* wide sky framing; the step eases it to 5.5 */
+      walkCamDist=60; /* wide sky framing; the step eases it to ESPIL_FOLLOW_DIST */
       if(typeof espilP1!=='undefined'&&espilP1)espilP1.zoomDrive=false; /* the arrival envelope leads the map zoom for this entry */
     }
     function espilArrivalStep(p,dt){
@@ -2216,18 +2308,18 @@
             if(typeof walkAvatar!=='undefined'&&walkAvatar&&walkAvatar.playLand)walkAvatar.playLand(); }
         }
         var td=Math.max(0,Math.min(1,(nowD-a.startedAt)/a.dur));
-        var fd=1-td; walkCamDist=9+51*fd*fd;
-        if(td>=1){ p._espilArrive=null; walkCamDist=9; }
+        var fd=1-td; walkCamDist=ESPIL_FOLLOW_DIST+(60-ESPIL_FOLLOW_DIST)*fd*fd;
+        if(td>=1){ p._espilArrive=null; walkCamDist=ESPIL_FOLLOW_DIST; }
         return;
       }
       var now=performance.now();
       if(now-a.probeAt>150){ a.probeAt=now; var y=espilTileBase(p.pos.x,p.pos.z); if(y===null)y=espilOwnSurfaceY(p.pos.x,p.pos.z); if(y!==null&&y!==undefined)a.surf=y; }
       if(a.surf!==null&&a.surf!==undefined){ p.pos.y=a.surf; p.onGround=true; }
       var t=Math.max(0,Math.min(1,(now-a.startedAt)/a.dur));
-      var f=1-t; walkCamDist=5.5+54.5*f*f;
+      var f=1-t; walkCamDist=ESPIL_FOLLOW_DIST+(60-ESPIL_FOLLOW_DIST)*f*f;
       if(t>=1){
         p._espilArrive=null;
-        walkCamDist=5.5;
+        walkCamDist=ESPIL_FOLLOW_DIST;
         espilUiRise();
         /* GUIDE HOOKS (joint guide project, 2026-10-21): the guide
            layer watches ACTIONS, not clicks, so the build reports the
@@ -2303,13 +2395,26 @@
       return !!(espilP1.ready&&espilP1.layerLive&&espilP1.buildingsAdded);
     }
     function espilCityProgress(){
-      var f=0;
+      /* Also publishes __espilCityStage for the loader's status line
+         (Han 2026-12-19): the first stage in this function's own
+         accounting order that is still incomplete, or '' once the
+         city side is fully loaded. The weights are unchanged; the
+         Mapbox signal stays separate (__espilMapProgress01). */
+      var f=0, stage='';
       if(walkPlayer&&walkPlayer.av&&walkPlayer.av.ready)f+=.25;
-      if(!espilCityCfg().core){ if(espilDistrictBuilt)f+=.45; if(window.__espilDistrictMeshesBuilt)f+=.30; return Math.min(1,f); }
+      else stage='Loading your character';
+      if(!espilCityCfg().core){
+        if(espilDistrictBuilt)f+=.45; else if(!stage)stage='Loading district data';
+        if(window.__espilDistrictMeshesBuilt)f+=.30; else if(!stage)stage='Building the district';
+        window.__espilCityStage=stage;
+        return Math.min(1,f);
+      }
       if(typeof osmCityBuilt!=='undefined'&&osmCityBuilt)f+=.3;
-      else if(typeof osmChunks!=='undefined'&&osmChunks)f+=.15;
-      if(espilDistrictBuilt)f+=.3;
-      if(window.__espilDistrictMeshesBuilt)f+=.15;
+      else if(typeof osmChunks!=='undefined'&&osmChunks){ f+=.15; if(!stage)stage='Building the city'; }
+      else if(!stage)stage='Loading city data';
+      if(espilDistrictBuilt)f+=.3; else if(!stage)stage='Loading district data';
+      if(window.__espilDistrictMeshesBuilt)f+=.15; else if(!stage)stage='Building the district';
+      window.__espilCityStage=stage;
       return Math.min(1,f);
     }
     /* The game's OWN ground law at a point: 0 plus the highest
@@ -2604,14 +2709,16 @@
       if(espilVillageSuspended)return false;
       if(!espilGuestNow())return false;
       if(!espilLandmark())return false;
+      if(window.__espilInside&&window.__espilInside.dungeon)return false;
       try{ var mk=JSON.parse(sessionStorage.getItem('espil_store_space_v1')||'null'); if(mk&&mk.city&&mk.slug)return false; }catch(e){}
       return true;
     }
     function espilVillageDist(x,z){ var lm=espilLandmark(); if(!lm)return 0; var dx=x-lm.x,dz=z-lm.z; return Math.sqrt(dx*dx+dz*dz); }
-    /* I18N GUESTBTN PACKAGE: the two village messages were
-       load-time constants in Korean; their call sites now read
-       espilTailT('villageClosed') / espilTailT('villageEdge')
-       at notice time, in the language then in force. */
+    /* I18N GUESTBTN PACKAGE: the village messages were load-time
+       constants in Korean; the remaining call site reads
+       espilTailT('villageClosed') at notice time, in the language
+       then in force. The edge-of-village message was REMOVED
+       entirely (Han 2026-12-19): the ring clamp below is silent. */
     function espilVillageNotice(msg){
       if(window.__espilToast){ window.__espilToast(msg); return; }
       var t=document.getElementById('toast');
@@ -2625,8 +2732,6 @@
       if(d>lm.radius){
         var s=lm.radius/d;
         p.pos.x=lm.x+dx*s; p.pos.z=lm.z+dz*s;
-        var nowV=performance.now();
-        if(p.moving&&nowV-(p._espilVillageNoteAt||0)>8000){ p._espilVillageNoteAt=nowV; espilVillageNotice(espilTailT('villageEdge')); }
       }
     }
     /* ---- Landmark activities (NAME-ONLY ENTRY, Han 2026-11-24) ----
@@ -3236,6 +3341,7 @@
         espilPreloading=true;
         espilLoaderShownAt=Date.now();
         window.__espilCityProgress01=0; window.__espilCitySettledFlag=false;
+        window.__espilCityStage=undefined; /* loader status line resets with the other indicators */
         if(ESPIL_P1)window.__espilMapProgress01=0; /* UI-room loader contract (2026-10-17): the map signal resets with the other indicators */
         if(ESPIL_P1)espilP1Preload(); /* map preload (Han, 2026-10-17): Mapbox init runs parallel to the city preload from here */
       }
@@ -3794,7 +3900,7 @@
        place-space child raises its own document's default to the
        9.5 m draft through __espilSetFollowDist below; the street
        window never calls it and keeps 20.39 exactly. */
-    var espilFollowZoomT=19.50; /* REVISION (Han 2026-12-01, item 7): the street default widens with the true-size character - ZoomFromDist(9.0) = 19.50 on the standing bridge (was 20.39 = ZoomFromDist(5.5), the 2026-11-23 tuning; Han's new proportion order supersedes it for the street window) */
+    var espilFollowZoomT=espilP1ZoomFromDist(ESPIL_FOLLOW_DIST); /* Han 2026-12-19: the default framing zooms in a lot more - ZoomFromDist(4.0) = 20.96 on the standing bridge (was 19.50 = ZoomFromDist(9.0), Han 2026-12-01 item 7; 20.39 = ZoomFromDist(5.5) before that) */
     espilP1.envReady=false;
     (window.__ESPIL_ENV_READY__||Promise.resolve()).then(function(){espilP1.envReady=true;},function(){espilP1.envReady=true;});
     function espilP1Token(){
@@ -4155,6 +4261,77 @@
        plain basic material would draw its bind pose instead of
        the posed figure (measured 2026-11-27: no silhouette at
        all without the flag, at any depth setting). */
+    /* CHAR2D REPAIR (Han 2026-12-19: passing a tall building still
+       hides the character - fix it again): the pass below was built
+       for the GLB avatar and collects only isMesh objects from the
+       avatar group. Since the char2d switch (Han 2026-12-12,
+       shipped 2026-12-17) the local avatar is THREE.Sprite objects
+       (body + weapon in espilMakeSprite), so the collection came
+       back EMPTY and the pass silently drew nothing - no error, no
+       silhouette, the character simply stayed behind the wall. The
+       pass now ALSO covers the sprite parts: each visible sprite
+       part's material is swapped for the pass to a GreaterDepth
+       sprite material carrying the part's CURRENT frame texture
+       (so the silhouette keeps the character's shape), tinted the
+       same cyan-white, and restored afterwards - the exact
+       swap/render/restore the mesh path already used. The mesh
+       path is untouched, so a GLB body (Lunaris) keeps its
+       silhouette as before. __espilXrayState reports what the last
+       pass actually covered, so an empty pass can never again pass
+       as a working one. */
+    var espilXrayLast={meshes:0,sprites:0,at:0};
+    window.__espilXrayState=function(){ return {meshes:espilXrayLast.meshes,sprites:espilXrayLast.sprites,at:espilXrayLast.at}; };
+    function espilXraySpriteMaterial(sp){
+      if(sp.__espilXrayMat)return sp.__espilXrayMat;
+      var m=new THREE.SpriteMaterial({color:0x9fe4ff,transparent:true,opacity:0.88,depthTest:true,depthWrite:false});
+      m.depthFunc=THREE.GreaterDepth;
+      sp.__espilXrayMat=m;
+      return m;
+    }
+    var espilXraySil=null;
+    function espilXraySilMesh(){
+      if(espilXraySil)return espilXraySil;
+      /* The silhouette follows the NAMEPLATE idiom exactly (Han
+         2026-11-26, item 10 - the one scene-level surface proven to
+         draw on both render paths): a Mesh on the plates' shared unit
+         geometry, oriented per frame by copying mapCamera's
+         quaternion. Sprites never face the real camera in the Mapbox
+         custom layer (the layer camera's matrixWorldInverse is the
+         identity - measured in 2026-11), and the material carries
+         userData.espilAvatarMat, the exemption flag the paint/curvature
+         sweep respects for avatar surfaces. The shader takes ONLY the
+         frame texture's alpha, so the silhouette is the standing flat
+         cyan-white in the character's shape, depthTest off so the
+         normal render draws it over the building. */
+      var m=new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0.88,depthTest:false,depthWrite:false,side:THREE.DoubleSide});
+      m.userData.espilAvatarMat=true;
+      var mesh=new THREE.Mesh(__espilPlateGeo(),m);
+      mesh.visible=false;
+      mesh.frustumCulled=false;
+      mesh.renderOrder=999;
+      espilXraySil=mesh;
+      return mesh;
+    }
+    /* Is the local player actually behind a building from the follow
+       camera right now? Sprites do not draw at all in the Mapbox custom
+       layer's extra render pass (the 2026-10-26 finding - and re-proven
+       by this package's rig runs: the GreaterDepth sprite swap collected
+       the parts, swapped every frame, and produced zero silhouette
+       pixels in verified occlusion geometry), so the sprite silhouette
+       cannot ride the depth test the mesh path uses. Instead the pass
+       asks the game's own camera-segment judge (espilCamSegAllowed -
+       the building march built for the old boom clamp, still in place
+       uncalled): if a building record blocks the player-to-camera
+       segment, the sprite parts are drawn with depthTest off (the
+       silhouette lands over the building); if nothing blocks, the pass
+       draws no sprite silhouette at all and the normal sprite shows. */
+    function espilXrayPlayerOccluded(){
+      try{
+        if(typeof espilCamSegAllowed!=='function'||typeof walkPlayer==='undefined'||!walkPlayer||!walkPlayer.pos)return false;
+        var allowed=espilCamSegAllowed(walkPlayer);
+        return typeof allowed==='number'&&allowed<walkCamDist-0.05;
+      }catch(e){ return false; }
+    }
     var espilXrayMat=null;
     function espilXrayMaterial(){
       if(espilXrayMat)return espilXrayMat;
@@ -4176,7 +4353,34 @@
       var meshes=_espilXrayMeshes, saved=_espilXraySaved, hidden=_espilXrayHidden;
       meshes.length=0; saved.length=0; hidden.length=0;
       grp.traverse(function(o){ if(o.isMesh)meshes.push(o); });
-      if(!meshes.length)return;
+      var spr=null;
+      try{ spr=(typeof walkPlayer!=='undefined'&&walkPlayer&&walkPlayer.av&&walkPlayer.av.__spr)?walkPlayer.av.__spr:null; }catch(e){}
+      var sprSaved=[];
+      var proxyOn=false;
+      if(espilXraySil)espilXraySil.visible=false; /* re-decided below, every pass */
+      if(spr&&spr.body&&spr.body.visible&&espilXrayPlayerOccluded()){
+        /* Sprites do not draw in this pass's own extra render (the
+           2026-10-26 finding), so the silhouette is NOT drawn here: it
+           is a scene-level sprite (nameplate pattern) whose state this
+           pass sets each frame, and the NORMAL scene render that
+           follows draws it over the building. This pass's sibling
+           hiding covers it for the extra render (its saved state is
+           restored), so it appears exactly once, in the main render. */
+        var sil=espilXraySilMesh();
+        if(sil.parent!==mapScene)mapScene.add(sil);
+        var wp=new THREE.Vector3(), ws=new THREE.Vector3();
+        spr.body.getWorldPosition(wp);
+        spr.body.getWorldScale(ws);
+        sil.position.copy(wp);
+        sil.scale.set(Math.abs(ws.x),Math.abs(ws.y),1);
+        if(typeof mapCamera!=='undefined'&&mapCamera)sil.quaternion.copy(mapCamera.quaternion); /* the plate idiom: face the rendering camera */
+        sil.material.map=spr.body.material?spr.body.material.map:null;
+        sil.material.opacity=0.88*(spr.body.material&&typeof spr.body.material.opacity==='number'?spr.body.material.opacity:1);
+        sil.visible=true;
+        proxyOn=true;
+      }
+      if(!meshes.length&&!proxyOn)return;
+      espilXrayLast.meshes=meshes.length; espilXrayLast.sprites=proxyOn?1:0; espilXrayLast.at=Date.now();
       var mat=espilXrayMaterial();
       try{
         for(var i=0;i<meshes.length;i++){ saved.push([meshes[i],meshes[i].material]); meshes[i].material=mat; }
@@ -4373,7 +4577,7 @@
            both surfaces stay scale-locked. During descent the descent
            envelope leads the zoom (and the target tracks it), unless
            the player has taken the zoom over with the wheel. */
-        if(espilP1.zoom===null){ espilP1.zoom=20.39; espilP1.zoomT=20.39; } /* default framing: 19.3 until 2026-11-08 (Han PC QA 2026-10-18), 21.5 during the 2026-11-08 close framing; Han 2026-11-09 corrected the proportion (MapleStory-like: character ~0.30 of viewport height, never screen-filling) at 20.39 = 5.5 m, then asked for a small step farther the same evening - 20.17 via the bridge = 6.2 m; Han 2026-11-10 asked to zoom out a little again - 19.95 via the bridge = the same 7.0 m physical distance as the overlay default; Han 2026-11-23 returns the default to 20.39 = 5.5 m (tuning verdict: screen too far) */
+        if(espilP1.zoom===null){ espilP1.zoom=espilFollowZoomT; espilP1.zoomT=espilFollowZoomT; } /* default framing = espilFollowZoomT (Han 2026-12-19: 20.96 = ZoomFromDist(4.0); history: 19.50 = 9.0 m (2026-12-01), 20.39 = 5.5 m (2026-11-23), 19.95 = 7.0 m (2026-11-10), 20.17 = 6.2 m and 20.39 (2026-11-09), 21.5 (2026-11-08), 19.3 before) */
         var kbFpv=(typeof espilKbFpvActive==='function')&&espilKbFpvActive();
         if(kbFpv){
           /* KONBINIYA FPV (P1 path): while the Konbiniya FPV is
@@ -5930,10 +6134,12 @@
     var ESPIL_FLY_V_SPEED=9;     /* m/s vertical */
     var ESPIL_FLY_MAX_ALT=300;   /* m (the 2026-10-10 vehicle's own cap) */
     var ESPIL_FLY_HOVER=1.2;     /* m - descended feet rest this far above the support (the ride's body hangs below the feet datum) */
+    var ESPIL_FLY_DISABLED=true; /* INPUT-MODES FIX (Han 2026-12-19): fly/ride DISABLED - "useless right now". Every entry point is removed below and in mmo-hud.js, and summonVehicle() itself refuses while this flag stands, so no surviving or future caller can enter the mode. The flight code stays dormant in place (disabled, not deleted); clearing this one flag and restoring the entry points is the whole re-enable. */
     var ESPIL_FALL_SAFE_M=6;     /* m of fall that never damages */
     var ESPIL_FALL_DMG_PER_M=6;  /* HP per metre fallen beyond the safe height */
     var espilLastFallDamage=0;
     function summonVehicle(){
+      if(ESPIL_FLY_DISABLED)return; /* INPUT-MODES FIX (Han 2026-12-19): fly/ride disabled - see ESPIL_FLY_DISABLED */
       if(!walkPlayer||!mapScene)return;
       if(window.__espilInside)return; /* no summoning indoors (Batch G) */
       if(walkPlayer.flying){
@@ -6623,8 +6829,11 @@
         walkPlayer.pos.set(3,.05,31);
       }
       walkPlayer.velY=0;walkPlayer.onGround=true;
+      /* INPUT-MODES FIX (Han 2026-12-19): fly/ride disabled - an entry never carries a fly state: any vehicle/_fall residue on the walker is cleared here so a player saved mid-flight lands in normal walking, never in a broken fly state. */
+      if(walkPlayer.flying||walkPlayer.vehicle||walkPlayer._fall)espilFlyClear();
+      walkPlayer.flying=false;walkPlayer.vehicle=null;walkPlayer._fall=null;
       walkPlayer.jumps=0;walkPlayer.faceY=.5;walkPlayer.bobT=0;
-      walkCamPitch=.84;walkCamDist=5.5; /* Cauldron 48°; distance = the 2026-11-23 tuning default (5.5 m; 7.0 m before, 6.2 m before that) */
+      walkCamPitch=.84;walkCamDist=ESPIL_FOLLOW_DIST; /* Cauldron 48°; distance = the standing default (ESPIL_FOLLOW_DIST, Han 2026-12-19; 5.5 m before, from the 2026-11-23 tuning) */
       walkPlayer.av.group.position.copy(walkPlayer.pos);
       walkPlayer.av.group.rotation.y=.5;
       /* Snap the follow camera behind the player on entry. */
@@ -7151,6 +7360,257 @@
          the recovery and revive paths call it. */
     }
     function updateSkillFx(dt){ espilGameT+=dt; }
+    /* ================================================================
+       MONSTERS RETURN (Han 2026-12-19): huntable monsters and skill
+       use return to the web main game, reversing the 2026-11-30
+       pivot removal D-1 on Han's explicit order. The Leo game
+       payout path (D-8) stays removed: kills grant nothing.
+       DAMAGE HAS ONE DOOR: window.__espilDealDamage (the
+       DAMAGE-MANAGER-DESIGN contract, Body A = the shipped fixed
+       math). Player -> monster delegates to the monsters module's
+       registered resolver (__espilMonsterResolve - mitigation
+       lives there, as it did pre-removal); monster -> player is
+       resolved HERE, where skillState and the death/revive complex
+       live, and it CAN kill: hp reaching 0 enters the standing
+       death/revive flow (espilEnterDeath). Fall damage is NOT
+       routed through the door - espilChargeFallDamage keeps its
+       own never-kill clamp at 1 HP, so the split the old build ran
+       stands: combat can kill, falling cannot.
+       Skills are the 2026-11-26 confirmed patterns (ASDF + R
+       Defense), restored at their shipped values; they come with
+       the equipped weapon's family and element, and work unarmed.
+       The skill trees stay removed - nothing here reads alloc or
+       Knowledge. Cooldowns are keyed by pattern slot.
+       ================================================================ */
+    var ESPIL_CRIT_CHANCE=0.15, ESPIL_CRIT_MULT=1.5;
+    var ESPIL_ART_MOVES={
+      sword:{name:'Crescent Slash',dmg:22,range:4.8,cd:2.0,arc:2.6},
+      bow:{name:'Piercing Shot',dmg:20,range:18,cd:2.2,proj:1},
+      staff:{name:'Quote Burst',dmg:24,range:6.3,cd:2.4,arc:6.3},
+      dagger:{name:'Flurry',dmg:18,range:3.6,cd:1.4,arc:1.9},
+      gun:{name:'Aimed Shot',dmg:9,range:30,cd:0.35,proj:1} /* FPS MODE (Han 2026-12-20, D3): the Service Pistol's art - proj, so the FPS camera-ray test aims it in the mode and the bow branch's facing ray aims it outside it */
+    };
+    var ESPIL_MOVES={
+      a:{name:'Punch',dmg:8,range:3.3,cd:0.45,arc:1.9},
+      s:{name:'Kick',dmg:13,range:4.2,cd:0.65,arc:1.9},
+      d:{name:'Dash Strike',dmg:11,range:5.1,cd:0.8,arc:1.9,dash:1},
+      defense:{name:'Defense',dmg:0,range:0,cd:2.5,guard:1.2}
+    };
+    var espilMoveReadyAt={a:0,s:0,d:0,f:0,defense:0};
+    var espilGuardUntil=0;
+    function espilEquippedItem(){
+      try{
+        var eq=JSON.parse(window.localStorage.getItem('espil_equipped')||'null');
+        if(!eq||!eq.weapon)return null;
+        if(window.__espilGearWindow&&window.__espilGearWindow.itemOf)return window.__espilGearWindow.itemOf(eq.weapon)||null;
+      }catch(e){}
+      return null;
+    }
+    function espilWeaponFactor(){
+      var it=espilEquippedItem(); if(!it)return 1;
+      var r=it.atk||it.matk; if(!r)return 1;
+      var f=((r[0]+r[1])/2)/5;
+      return Math.max(0.8,Math.min(3.0,f));
+    }
+    function espilWeaponElement(){ var it=espilEquippedItem(); return (it&&it.element)||'neutral'; }
+    function espilMoveDef(id){
+      if(id==='f'){
+        var fam=espilFamilyEquipped();
+        if(fam&&ESPIL_ART_MOVES[fam])return ESPIL_ART_MOVES[fam];
+        return {name:'Weapon Art',dmg:6,range:3.3,cd:2.0,arc:1.9};
+      }
+      return ESPIL_MOVES[id]||null;
+    }
+    function espilPlayerDefValue(){
+      var def=0;
+      try{
+        var eq=JSON.parse(window.localStorage.getItem('espil_equipped')||'null');
+        if(eq&&window.__espilGearWindow&&window.__espilGearWindow.itemOf){
+          for(var k in eq){ var it=window.__espilGearWindow.itemOf(eq[k]); if(it&&typeof it.def==='number')def+=it.def; }
+        }
+      }catch(e){}
+      return def;
+    }
+    window.__espilDealDamage=function(target,source,opts){
+      opts=opts||{};
+      if(!target)return {applied:0,ignored:true};
+      if(target.side==='monster'){
+        if(typeof window.__espilMonsterResolve!=='function')return {applied:0,ignored:true};
+        return window.__espilMonsterResolve(target.id,opts.raw||0,{
+          crit:!!opts.crit, element:opts.element||'neutral',
+          fromX:opts.fromX, fromZ:opts.fromZ,
+          scripted:!!(opts.flags&&opts.flags.scriptedKill)});
+      }
+      if(target.side==='player'){
+        var n=Math.max(0,+opts.raw||0);
+        if(espilDead)return {applied:0,ignored:true,dead:true};
+        if(espilGameT<espilGraceEnd)return {applied:0,ignored:true,grace:true};
+        var guarded=espilGameT<espilGuardUntil;
+        var applied=guarded?Math.max(0,Math.round(n-espilPlayerDefValue())):Math.round(n);
+        espilLastHit={t:espilGameT,raw:n,applied:applied,guarded:guarded,fromX:opts.fromX,fromZ:opts.fromZ};
+        if(applied>0){
+          skillState.hp-=applied;
+          if(walkPlayer&&walkPlayer.av&&walkPlayer.av.playOneShot)walkPlayer.av.playOneShot('hit');
+          if(skillState.hp<=0){
+            skillState.hp=0; saveSkills(); paintStatus();
+            espilEnterDeath();
+            return {applied:applied,guarded:guarded,dead:true};
+          }
+          saveSkills(); paintStatus();
+        }
+        return {applied:applied,guarded:guarded,dead:false};
+      }
+      return {applied:0,ignored:true};
+    };
+    /* The pre-removal caller surface, kept as a thin adapter into
+       the one door (the DAMAGE-MANAGER-DESIGN adapter rule). */
+    window.__espilPlayerDamage=function(n,sx,sz){
+      return window.__espilDealDamage({side:'player'},{type:'monster'},{raw:n,fromX:sx,fromZ:sz});
+    };
+    function espilApplyMoveHit(id,def){
+      if(typeof window.__espilMonsterTargets!=='function')return 0;
+      if(!walkPlayer)return 0;
+      var p=walkPlayer;
+      var fx=-Math.sin(p.faceY), fz=-Math.cos(p.faceY);
+      var targets=[];
+      try{ targets=window.__espilMonsterTargets()||[]; }catch(e){}
+      var hits=[],i,t;
+      if(def.proj&&typeof espilFpsActive==='function'&&espilFpsActive()){
+        /* FPS MODE (Han 2026-12-20, D2): the ray is the CAMERA's
+           ray - origin at the eye (pos + ESPIL_KB_EYE), direction
+           from walkCamYaw and the FPV look pitch (the interior
+           branch's own formula, clamp(0.84 - walkCamPitch, -1.2,
+           1.2)). The bow branch's geometry computed in 3D: the
+           nearest target whose centre passes within target radius
+           + 0.45 of the line, along-distance inside the art's
+           range. Walls end the ray: the footprint judge is sampled
+           along it at the movement system's own 0.8 m step, and
+           the first blocked sample caps the reach. (The facing
+           ray below has no wall check and no pitch - both are
+           this mode's, per the approved design.) */
+        var flp=Math.max(-1.2,Math.min(1.2,.84-walkCamPitch)), fcp=Math.cos(flp);
+        var rdx=-Math.sin(walkCamYaw)*fcp, rdy=Math.sin(flp), rdz=-Math.cos(walkCamYaw)*fcp;
+        var rox=p.pos.x, roy=p.pos.y+ESPIL_KB_EYE, roz=p.pos.z;
+        var rayEnd=def.range;
+        for(var rs=.8;rs<=def.range;rs+=.8){
+          if(espilPolyPointBlocked(rox+rdx*rs,roz+rdz*rs,p.pos.y,0)){ rayEnd=rs; break; }
+        }
+        var fbest=null,fbestAlong=1e12;
+        for(i=0;i<targets.length;i++){
+          t=targets[i];
+          var cvx=t.x-rox, cvy=((typeof t.cy==='number')?t.cy:(p.pos.y+.6))-roy, cvz=t.z-roz;
+          var calong=cvx*rdx+cvy*rdy+cvz*rdz;
+          if(calong<0||calong>rayEnd)continue;
+          var cex=cvx-rdx*calong, cey=cvy-rdy*calong, cez=cvz-rdz*calong;
+          if(Math.sqrt(cex*cex+cey*cey+cez*cez)<=t.r+.45&&calong<fbestAlong){ fbestAlong=calong; fbest=t; }
+        }
+        if(fbest)hits.push(fbest);
+      }else if(def.proj){
+        var best=null,bestAlong=1e12;
+        for(i=0;i<targets.length;i++){
+          t=targets[i];
+          var vx=t.x-p.pos.x, vz=t.z-p.pos.z;
+          var along=vx*fx+vz*fz;
+          if(along<0||along>def.range)continue;
+          var ox=t.x-(p.pos.x+fx*along), oz=t.z-(p.pos.z+fz*along);
+          if(Math.sqrt(ox*ox+oz*oz)<=t.r+.45&&along<bestAlong){bestAlong=along;best=t;}
+        }
+        if(best)hits.push(best);
+      }else{
+        var cosLim=Math.cos((def.arc||1.9)/2+.3);
+        for(i=0;i<targets.length;i++){
+          t=targets[i];
+          var wx=t.x-p.pos.x, wz=t.z-p.pos.z;
+          var d=Math.sqrt(wx*wx+wz*wz);
+          if(d>def.range+t.r)continue;
+          if(d<.01||(wx*fx+wz*fz)/d>=cosLim)hits.push(t);
+        }
+      }
+      var factor=espilWeaponFactor(), element=espilWeaponElement();
+      for(i=0;i<hits.length;i++){
+        var crit=Math.random()<ESPIL_CRIT_CHANCE;
+        var raw=def.dmg*factor*(crit?ESPIL_CRIT_MULT:1);
+        var _dr=null;
+        try{ _dr=window.__espilDealDamage({side:'monster',id:hits[i].id},{type:'move',moveId:id,family:espilFamilyEquipped()},{raw:raw,crit:crit,element:element,fromX:p.pos.x,fromZ:p.pos.z}); }catch(e){}
+        /* FPS MODE: the crosshair's hit / kill feedback reads the
+           door's own return values (design 2.2) - no new plumbing. */
+        if(_dr&&typeof espilFpsNoteFx==='function'){ if(_dr.killed)espilFpsNoteFx(true); else if(_dr.applied>0)espilFpsNoteFx(false); }
+      }
+      return hits.length;
+    }
+    function espilDoMove(id){
+      if(id!=='a'&&id!=='s'&&id!=='d'&&id!=='f'&&id!=='defense')return;
+      if(!walkPlayer||espilDead)return;
+      if(typeof espilKbFpvActive==='function'&&espilKbFpvActive())return; /* store FPV: attack inputs inert */
+      if(window.__espilInside)return; /* no combat indoors / in store spaces */
+      if(espilGameT<(espilMoveReadyAt[id]||0))return;
+      var def=espilMoveDef(id); if(!def)return;
+      espilMoveReadyAt[id]=espilGameT+def.cd;
+      var p=walkPlayer;
+      if(def.guard){
+        espilGuardUntil=espilGameT+def.guard;
+        espilDefenseAt=espilGameT;
+        if(p.av&&p.av.playOneShot)p.av.playOneShot('attack');
+        return;
+      }
+      if(def.dash){
+        var dfx=-Math.sin(p.faceY), dfz=-Math.cos(p.faceY), dleft=def.range*.8;
+        while(dleft>0){
+          var step=Math.min(.3,dleft), nx=p.pos.x+dfx*step, nz=p.pos.z+dfz*step;
+          if(espilPolyPointBlocked(nx,nz,p.pos.y))break;
+          p.pos.x=nx; p.pos.z=nz; dleft-=step;
+        }
+      }
+      if(p.av&&p.av.playOneShot)p.av.playOneShot('attack');
+      espilApplyMoveHit(id,def);
+    }
+    window.__espilSkills={state:skillState,move:espilDoMove};
+    window.__espilCombat={moves:ESPIL_MOVES,art:ESPIL_ART_MOVES,def:espilMoveDef,readyAt:espilMoveReadyAt};
+    /* ---- skill bar (compact; the flask gauges stay retired) ----
+       Five pattern buttons + slim HP/MP readouts, created lazily
+       once the player is in the map. Pointer presses call the same
+       espilDoMove the keys call; #map-attack fires the A pattern. */
+    var espilSkillBarEl=null;
+    function espilEnsureSkillBar(){
+      if(espilSkillBarEl)return espilSkillBarEl;
+      var bar=document.createElement('div');
+      bar.id='espil-skillbar';
+      bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;display:none;flex-direction:column;gap:4px;align-items:center;';
+      bar.innerHTML=
+        '<div style="width:270px;height:8px;background:rgba(0,0,0,.55);border:1px solid #8a6a44;border-radius:4px;overflow:hidden"><div id="espil-sb-hp" style="height:100%;width:100%;background:#c93b2e"></div></div>'+
+        '<div style="width:270px;height:5px;background:rgba(0,0,0,.55);border:1px solid #8a6a44;border-radius:3px;overflow:hidden"><div id="espil-sb-mp" style="height:100%;width:100%;background:#3a7bd5"></div></div>'+
+        '<div style="display:flex;gap:6px">'+
+        ['a','s','d','f','defense'].map(function(id){
+          var key=id==='defense'?'R':id.toUpperCase();
+          return '<button type="button" data-move="'+id+'" style="pointer-events:auto;min-width:52px;padding:7px 4px 5px;background:linear-gradient(180deg,#3a2a1c,#241a10);border:2px solid #8a6a44;border-radius:8px;color:#f5e9c9;font:600 11px sans-serif;cursor:pointer"><span style="display:block;font-size:13px;color:#ffd23c">'+key+'</span><span class="espil-sb-name">-</span><span class="espil-sb-cd" style="display:block;color:#ff9d5c;font-size:10px"></span></button>';
+        }).join('')+
+        '</div>';
+      document.body.appendChild(bar);
+      bar.addEventListener('pointerdown',function(e){
+        var b=e.target&&e.target.closest?e.target.closest('[data-move]'):null;
+        if(b){ e.preventDefault(); espilDoMove(b.getAttribute('data-move')); }
+      });
+      espilSkillBarEl=bar;
+      return bar;
+    }
+    setInterval(function(){
+      var inMap=document.body&&document.body.classList.contains('in-map');
+      var bar=espilEnsureSkillBar();
+      bar.style.display=inMap?'flex':'none';
+      if(!inMap)return;
+      var hp=document.getElementById('espil-sb-hp'), mp=document.getElementById('espil-sb-mp');
+      if(hp)hp.style.width=Math.max(0,Math.min(100,100*skillState.hp/skillState.maxhp))+'%';
+      if(mp)mp.style.width=Math.max(0,Math.min(100,100*skillState.mp/skillState.maxmp))+'%';
+      var btns=bar.querySelectorAll('[data-move]');
+      for(var i=0;i<btns.length;i++){
+        var id=btns[i].getAttribute('data-move'), def=espilMoveDef(id);
+        var nm=btns[i].querySelector('.espil-sb-name'), cd=btns[i].querySelector('.espil-sb-cd');
+        if(nm&&def)nm.textContent=def.name;
+        var left=(espilMoveReadyAt[id]||0)-espilGameT;
+        if(cd)cd.textContent=left>0?left.toFixed(1):'';
+      }
+    },150);
+
     /* QA #14 (UI room, 2026-10-06): I/M/H/P hotkeys. K already bound above. */
     var inventoryOpen=false,characterOpen=false;
     function toggleInventory(force){
@@ -7627,6 +8087,37 @@
     function stallEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
     var stallEditIdx=-1; /* the grid slot loaded in the editor (-1 = none) */
     var STALL_SLOTS=10; /* the classic stall window: a 5 x 2 grid */
+    function stallOwnedCounts(){
+      var counts={};
+      try{ var a=JSON.parse(localStorage.getItem('espil_owned_items')||'[]');
+        if(Array.isArray(a))a.forEach(function(n){ if(typeof n==='string'&&n)counts[n]=(counts[n]||0)+1; });
+      }catch(_){}
+      return counts;
+    }
+    function stallRenderInvRow(){
+      var row=document.getElementById('stall-inv-row'); if(!row)return;
+      var quick=document.getElementById('stall-quick');
+      if(quick)quick.style.display=(stallLoad()&&!stallVisitor)?'':'none';
+      row.innerHTML='';
+      var counts=stallOwnedCounts(); var names=Object.keys(counts);
+      if(!names.length){
+        var none=document.createElement('span');
+        none.className='st-foot'; none.textContent='You have no items yet - type a title in the form below.';
+        row.appendChild(none); return;
+      }
+      names.forEach(function(nm){
+        var chip=document.createElement('button');
+        chip.type='button'; chip.className='pill-btn';
+        chip.textContent=counts[nm]>1?(nm+' \u00D7'+counts[nm]):nm;
+        chip.addEventListener('click',function(){
+          stallEditSlot(-1);
+          var t=document.getElementById('stall-title'); if(t)t.value=nm;
+          var pr=document.getElementById('stall-price'); if(pr)pr.focus();
+          stallToast('Title filled - set a price and press Add to stall');
+        });
+        row.appendChild(chip);
+      });
+    }
     function stallRender(){
       var s=stallLoad();
       var status=document.getElementById('stall-status');
@@ -7638,9 +8129,10 @@
       var nameEl=document.getElementById('stall-name');
       if(!status||!board)return;
       var posts=(s&&s.posts)||[];
-      status.textContent=s?('Your stall is open in this city. '+posts.length+' of '+STALL_SLOTS+' slots filled.'):'No stall open yet.';
+      status.textContent=s?('Your stall is open here. '+posts.length+' of '+STALL_SLOTS+' posts live - tap a post to edit it, or use its buttons below.'):'No stall open yet - press "Open stall here" and it opens where you stand.';
       if(nameEl&&document.activeElement!==nameEl)nameEl.value=(s&&s.name)||'';
       if(placeBtn)placeBtn.textContent=s?'Move stall here':'Open stall here';
+      if(removeBtn)removeBtn.textContent='Take down stall';
       if(removeBtn)removeBtn.style.display=s?'':'none';
       if(viewBtn){viewBtn.style.display=s?'':'none';viewBtn.textContent=stallVisitor?'Back to manage':'View as visitor';}
       if(form)form.style.display=(s&&!stallVisitor)?'':'none';
@@ -7648,6 +8140,7 @@
       board.innerHTML='';
       if(!s){
         board.innerHTML='<p class="st-foot" style="grid-column:1/-1;">Open a stall to fill its grid with Selling and Buying posts.</p>';
+        var q0=document.getElementById('stall-quick'); if(q0)q0.style.display='none';
         return;
       }
       if(stallVisitor){
@@ -7678,10 +8171,37 @@
         return el;
       }
       var n=stallVisitor?posts.length:STALL_SLOTS;
-      for(var i2=0;i2<n;i2++)board.appendChild(slotEl(i2));
+      for(var i2=0;i2<n;i2++){
+        var slotNode=slotEl(i2);
+        if(!stallVisitor&&posts[i2]){
+          var wrap=document.createElement('div');
+          wrap.style.cssText='display:flex;flex-direction:column;gap:6px;';
+          slotNode.style.flex='1';
+          wrap.appendChild(slotNode);
+          var acts=document.createElement('div');
+          acts.style.cssText='display:flex;gap:6px;align-items:stretch;';
+          var pin=document.createElement('input');
+          pin.type='text'; pin.inputMode='numeric'; pin.value=posts[i2].price||'';
+          pin.placeholder='Leo price'; pin.setAttribute('data-stall-price',String(i2));
+          pin.setAttribute('aria-label','Price in Leo');
+          pin.style.cssText='flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid rgba(134,238,228,.3);background:rgba(0,0,0,.3);color:#ddfffc;';
+          var psv=document.createElement('button');
+          psv.type='button'; psv.className='pill-btn'; psv.textContent='Save price';
+          psv.setAttribute('data-stall-act','price'); psv.setAttribute('data-stall-idx',String(i2));
+          var pdn=document.createElement('button');
+          pdn.type='button'; pdn.className='pill-btn'; pdn.textContent='Take down';
+          pdn.setAttribute('data-stall-act','down'); pdn.setAttribute('data-stall-idx',String(i2));
+          acts.appendChild(pin); acts.appendChild(psv); acts.appendChild(pdn);
+          wrap.appendChild(acts);
+          board.appendChild(wrap);
+        }else{
+          board.appendChild(slotNode);
+        }
+      }
+      stallRenderInvRow();
       var ft=document.getElementById('stall-form-title');
-      if(ft)ft.textContent=stallEditIdx>=0?('Editing slot '+(stallEditIdx+1)+' - change the fields and Save, or Delete the post'):('Add a post - pick an empty slot, fill this in, and Post');
-      var addB=document.getElementById('stall-add-btn'); if(addB)addB.textContent=stallEditIdx>=0?'Save':'Post';
+      if(ft)ft.textContent=stallEditIdx>=0?('Editing post '+(stallEditIdx+1)+' - change the fields, then press Save changes. Take down this post removes it.'):('New post - tap one of your items above, or type a title, set a price, and press Add to stall.');
+      var addB=document.getElementById('stall-add-btn'); if(addB)addB.textContent=stallEditIdx>=0?'Save changes':'Add to stall';
       var delB=document.getElementById('stall-del-btn'); if(delB)delB.style.display=stallEditIdx>=0?'':'none';
     }
     function stallEditSlot(i){
@@ -7710,6 +8230,33 @@
       if(nameEl)nameEl.addEventListener('change',function(){
         var s=stallLoad(); if(!s)return;
         s.name=nameEl.value.trim(); stallSave(s); stallRefreshSign(); stallToast('Stall name saved');
+      });
+      var nameSave=document.getElementById('stall-name-save');
+      if(nameSave)nameSave.addEventListener('click',function(){
+        var s=stallLoad(); if(!s){stallToast('Open a stall first');return;}
+        var ne=document.getElementById('stall-name');
+        s.name=(ne?ne.value:'').trim(); stallSave(s); stallRefreshSign(); stallRender(); stallToast('Stall name saved');
+      });
+      var clr=document.getElementById('stall-clear-btn');
+      if(clr)clr.addEventListener('click',function(){
+        stallEditSlot(-1); stallToast('Form cleared - ready for a new post');
+      });
+      var boardEl2=document.getElementById('stall-board');
+      if(boardEl2)boardEl2.addEventListener('click',function(e){
+        var btn=(e.target&&e.target.closest)?e.target.closest('[data-stall-act]'):null;
+        if(!btn)return;
+        var idx=parseInt(btn.getAttribute('data-stall-idx'),10);
+        var s=stallLoad(); if(!s||!s.posts||!s.posts[idx])return;
+        if(btn.getAttribute('data-stall-act')==='price'){
+          var inp=boardEl2.querySelector('[data-stall-price="'+idx+'"]');
+          s.posts[idx].price=inp?(inp.value||'').trim():'';
+          stallSave(s); stallRefreshSign(); stallRender(); stallToast('Price saved');
+        }else if(btn.getAttribute('data-stall-act')==='down'){
+          var gone=s.posts[idx].title;
+          s.posts.splice(idx,1);
+          if(stallEditIdx===idx)stallEditIdx=-1; else if(stallEditIdx>idx)stallEditIdx--;
+          stallSave(s); stallRefreshSign(); stallRender(); stallToast('Took down '+(gone||'the post'));
+        }
       });
       var del=document.getElementById('stall-del-btn');
       if(del)del.addEventListener('click',function(){
@@ -8206,6 +8753,199 @@
         zoomT:(typeof espilP1!=='undefined'&&espilP1)?espilP1.zoomT:null,
         walkCamDist:(typeof walkCamDist==='number')?Math.round(walkCamDist*100)/100:null };
     };
+    /* ================================================================
+       FPS MODE (Han 2026-12-20): a first-person shooter mode ADDED
+       to the street game - it replaces nothing. The design stands
+       on the ZOOM-FPV camera above (the street eye with combat
+       live) and adds exactly three things: a new activation source
+       (the FPS button), an input law of its own (pointer-lock
+       mouse-look + WASD strafe - the interior FPV's own-law
+       precedent), and a camera-ray hit test for projectile arts.
+       The approved defaults (Han 2026-12-20): D1 the kb-menu
+       button (and the mmo-hud sheet row, which is never built on
+       coarse pointers); D2 left click fires the F pattern through
+       espilDoMove; D5 desktop-first (no touch law in this slice -
+       both button surfaces are fine-pointer only, and the enter
+       path itself refuses a coarse pointer); D6 WASD with A/D
+       strafe, R stays Defense, the remaining patterns stay on the
+       skill bar; D8 the arts' shipped cooldowns govern the click
+       rate. The mode's avatar ownership is the ZOOM source's: the
+       mode drives espilZoomFpv.on directly and leaves through the
+       tick's own release branch (push = -1), so the avatar hide /
+       restore and the fixed restore point (zoomT 22.60 / 2.30 m)
+       are the zoom-FPV's, never a second copy. The player's own
+       body and weapon are not drawn - no view-model exists in any
+       FPV surface of this game.
+       ================================================================ */
+    var espilFps={on:false,pending:false,lockTimer:0,flashUntil:0,killUntil:0,cross:null,ring:null,xEl:null};
+    function espilFpsActive(){ return espilFps.on; }
+    function espilFpsCanvas(){ return document.getElementById('globe-canvas'); }
+    /* Crosshair feedback, fed by the damage door's own return
+       values captured in espilApplyMoveHit: a hit flashes the ring
+       gold for 120 ms; a kill shows the X for 250 ms (design 2.2). */
+    function espilFpsNoteFx(killed){
+      if(!espilFps.on)return;
+      var now=performance.now();
+      if(killed){ espilFps.killUntil=now+250; espilFps.flashUntil=now+250; }
+      else espilFps.flashUntil=now+120;
+    }
+    function espilFpsBuildCross(){
+      if(espilFps.cross)return espilFps.cross;
+      var st=document.createElement('style');
+      st.id='espil-fps-style';
+      st.textContent=
+        '#espil-fps-cross{position:fixed;left:50%;top:50%;width:0;height:0;z-index:58;pointer-events:none;display:none}'+
+        '#espil-fps-cross.on{display:block}'+
+        '#espil-fps-cross .fx-dot{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#f5e9c9}'+
+        '#espil-fps-cross .fx-ring{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(245,233,201,.7);box-sizing:border-box}'+
+        '#espil-fps-cross .fx-ring.hit{border-color:#ffd23c;box-shadow:0 0 8px rgba(255,210,60,.85)}'+
+        '#espil-fps-cross .fx-x{position:absolute;left:-9px;top:-9px;width:18px;height:18px;display:none}'+
+        '#espil-fps-cross .fx-x:before,#espil-fps-cross .fx-x:after{content:"";position:absolute;left:0;top:8px;width:18px;height:2px;background:#ffd23c}'+
+        '#espil-fps-cross .fx-x:before{transform:rotate(45deg)}'+
+        '#espil-fps-cross .fx-x:after{transform:rotate(-45deg)}'+
+        '#espil-kb-fps.fps-on{outline:2px solid #ffd23c;outline-offset:-2px}';
+      document.head.appendChild(st);
+      var c=document.createElement('div');
+      c.id='espil-fps-cross';
+      c.setAttribute('aria-hidden','true');
+      c.innerHTML='<span class="fx-ring"></span><span class="fx-dot"></span><span class="fx-x"></span>';
+      document.body.appendChild(c);
+      espilFps.cross=c;
+      espilFps.ring=c.querySelector('.fx-ring');
+      espilFps.xEl=c.querySelector('.fx-x');
+      return c;
+    }
+    function espilFpsPaintBtn(){
+      var b=document.getElementById('espil-kb-fps');
+      if(b){ b.classList.toggle('fps-on',espilFps.on); b.setAttribute('aria-pressed',espilFps.on?'true':'false'); }
+    }
+    function espilFpsReleaseZoom(){
+      /* Leave through the zoom tick's OWN release branch: with the
+         source on, push <= -1 runs it (fixed restore point +
+         blend-out + the avatar restore law). */
+      if(espilZoomFpv.on)espilZoomFpv.push=-1;
+    }
+    function espilFpsAbort(){
+      /* The lock never landed (refused, Esc at the prompt, or the
+         2 s wait ran out): the mode never turned on - the camera
+         eases back out through the release branch and the street
+         is exactly as it was (design 2.1: no half-state). */
+      if(!espilFps.pending)return;
+      espilFps.pending=false;
+      if(espilFps.lockTimer){ clearTimeout(espilFps.lockTimer); espilFps.lockTimer=0; }
+      espilFpsReleaseZoom();
+    }
+    function espilFpsExit(){
+      if(!espilFps.on&&!espilFps.pending)return;
+      espilFps.pending=false;
+      if(espilFps.lockTimer){ clearTimeout(espilFps.lockTimer); espilFps.lockTimer=0; }
+      espilFps.on=false;
+      if(espilFps.cross)espilFps.cross.classList.remove('on');
+      espilFpsPaintBtn();
+      if(document.pointerLockElement){ try{ document.exitPointerLock(); }catch(e){} }
+      /* The mouse path below ranges walkCamPitch over the FPV
+         formula's full span; hand it back inside the drag's own
+         [0.12, 1.15] band so the restored follow camera resumes
+         at a legal pitch. */
+      walkCamPitch=Math.max(.12,Math.min(1.15,walkCamPitch));
+      espilFpsReleaseZoom();
+    }
+    function espilFpsEnter(){
+      if(espilFps.on||espilFps.pending)return;
+      if(!document.body.classList.contains('in-map'))return;
+      if(typeof walkPlayer==='undefined'||!walkPlayer||espilDead)return;
+      if(window.__espilInside)return;
+      if(espilKbFpvActive())return;
+      if(espilZoomFpvBlocked())return; /* arrival / landing / climb / store pause / flight / driving / interior / no-city */
+      try{ if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)return; }catch(e){} /* D5: desktop-first - no touch law in this slice */
+      var cv=espilFpsCanvas(); if(!cv)return;
+      espilFpsBuildCross();
+      espilFps.pending=true;
+      espilZoomFpv.on=true; espilZoomFpv.push=0; /* drive the zoom-FPV eye: its tick blends in over 220 ms */
+      espilFps.lockTimer=setTimeout(function(){ espilFpsAbort(); },2000);
+      try{
+        var pr=cv.requestPointerLock();
+        if(pr&&pr.catch)pr.catch(function(){ espilFpsAbort(); });
+      }catch(e){ espilFpsAbort(); }
+    }
+    function espilFpsToggle(){
+      if(espilFps.on||espilFps.pending)espilFpsExit();
+      else espilFpsEnter();
+    }
+    window.__espilFpsToggle=espilFpsToggle;
+    document.addEventListener('pointerlockchange',function(){
+      if(document.pointerLockElement===espilFpsCanvas()){
+        if(espilFps.pending){
+          espilFps.pending=false;
+          if(espilFps.lockTimer){ clearTimeout(espilFps.lockTimer); espilFps.lockTimer=0; }
+          espilFps.on=true;
+          if(espilFps.cross)espilFps.cross.classList.add('on');
+          espilFpsPaintBtn();
+        }
+      }else{
+        if(espilFps.on){
+          /* Esc under pointer lock: the browser leaves the lock
+             and fires ONLY this event (the Esc keydown is never
+             delivered), so the mode reads it as its exit signal
+             and consumes the press exactly once - the timestamp
+             stands the game's ESC-back branch down if a keydown
+             for the same press ever does arrive (design 2.5). */
+          window.__espilFpsEscAt=performance.now();
+          espilFpsExit();
+        }else if(espilFps.pending)espilFpsAbort();
+      }
+    });
+    document.addEventListener('pointerlockerror',function(){ espilFpsAbort(); });
+    document.addEventListener('mousemove',function(e){
+      if(!espilFps.on)return;
+      if(document.pointerLockElement!==espilFpsCanvas())return;
+      /* The drag-look's own rates and directions, fed by the
+         lock's movement deltas instead of client deltas (design
+         2.3). The pitch ranges over the FPV look formula's full
+         span (look pitch = clamp(0.84 - walkCamPitch, -1.2, 1.2),
+         i.e. +/-69 deg), wider than the drag's boom band;
+         espilFpsExit hands the pitch back inside the drag band
+         on the way out. */
+      walkCamYaw-=e.movementX*.0052;
+      walkCamPitch=Math.max(-.36,Math.min(2.04,walkCamPitch+e.movementY*.004));
+    });
+    document.addEventListener('mousedown',function(e){
+      if(!espilFps.on||e.button!==0)return;
+      if(document.pointerLockElement!==espilFpsCanvas())return;
+      espilDoMove('f'); /* D2: the click fires the equipped weapon's art (Punch unarmed) through the one caller path */
+    });
+    /* Per-frame, from updateWalkMap beside the other camera
+       machines: the mode's force-off set is the zoom-FPV's, plus
+       the two states that need the mouse back (the death choice,
+       the store pause). A force-off exits the mode and releases
+       the lock; the zoom side folds or releases on its own law. */
+    function espilFpsTick(dt){
+      if(!espilFps.on)return;
+      var p=(typeof walkPlayer!=='undefined')?walkPlayer:null;
+      var off=false;
+      if(!p||espilDead)off=true;
+      else if(espilKbFpvActive())off=true; /* an interior takes the camera - its own FPV law runs there */
+      else if(p.flying)off=true;
+      else if(window.__espilInside||window.__espilStorePaused)off=true;
+      else if(typeof cityPhaseActive!=='undefined'&&!cityPhaseActive)off=true;
+      if(!off){ try{ if(window.__espilVehicles&&window.__espilVehicles.state&&window.__espilVehicles.state().driving)off=true; }catch(e){} }
+      if(off){ espilFpsExit(); return; }
+      p.faceY=walkCamYaw; /* facing follows the aim: melee arcs point where the player looks, and other players see the sprite turn with the aim */
+      var now=performance.now();
+      if(espilFps.ring)espilFps.ring.classList.toggle('hit',now<espilFps.flashUntil);
+      if(espilFps.xEl)espilFps.xEl.style.display=now<espilFps.killUntil?'block':'none';
+    }
+    window.__espilFpsState=function(){
+      var lp=Math.max(-1.2,Math.min(1.2,.84-walkCamPitch));
+      return { on:espilFps.on, pending:espilFps.pending,
+        locked:document.pointerLockElement===espilFpsCanvas(),
+        cross:!!(espilFps.cross&&espilFps.cross.classList.contains('on')),
+        yaw:Math.round(walkCamYaw*1000)/1000, pitch:Math.round(walkCamPitch*1000)/1000,
+        lookPitch:Math.round(lp*1000)/1000,
+        faceY:(typeof walkPlayer!=='undefined'&&walkPlayer&&typeof walkPlayer.faceY==='number')?Math.round(walkPlayer.faceY*1000)/1000:null,
+        zoomFpv:{on:espilZoomFpv.on,blend:Math.round(espilZoomFpv.blend*1000)/1000} };
+    };
+
     /* CAR FIRST-PERSON (Han 2026-11-25 17:27 item 5 + the 17:28
        supplement; census + design: car-firstperson/CENSUS.md
        route B): while vehicles.js reports a drive whose viewMode
@@ -8326,6 +9066,7 @@
     }
     function espilLeaveBuilding(){
       var p=walkPlayer; if(!p)return;
+      if(window.__espilInside&&window.__espilInside.dungeon){ if(window.__espilDungeonExitSpace)window.__espilDungeonExitSpace(); return; }
       /* PLACE SPACE (Han 2026-11-16): leaving from inside a
          building's own space is the place exit (the window closes,
          or the same-window street return) - never the street
@@ -8556,6 +9297,54 @@
         if(p.av&&p.av.group){ p.av.group.position.copy(p.pos); p.av.group.visible=true; }
         if(p.av&&p.av.shadow){ p.av.shadow.position.set(p.pos.x,.08,p.pos.z); p.av.shadow.visible=true; }
       }
+    };
+    /* DUNGEON SEAMS (app-dungeons v1): the dungeon module's entry,
+       exit, combat one-shots and in-space transport. The dungeon
+       record deliberately does NOT touch the monolith-internal
+       espilInsideDoor / espilInsideRec vars, so tryInteract's
+       inside branch (which requires espilInsideDoor) can never
+       open shop/store surfaces for a {dungeon:true} record. */
+    var espilDungeonStreet=null;
+    window.__espilDungeonEnterSpace=function(info){
+      var p=walkPlayer; if(!p||!info||!info.street||!info.door||!info.spawn)return null;
+      espilDungeonStreet={x:info.street.x, z:info.street.z};
+      espilFadeThrough(function(){
+        p.pos.set(info.spawn.x,0.05,info.spawn.z); p.velY=0; p.onGround=true; p.jumps=0; p.swimming=false;
+        window.__espilInside={name:info.name||'Dungeon',dungeon:true,door:info.door,x:info.street.x,z:info.street.z};
+        window.__espilDungeonDoor={x:info.door.x, z:info.door.z};
+      });
+      return {local:true};
+    };
+    window.__espilDungeonExitSpace=function(){
+      var p=walkPlayer; if(!p)return;
+      var out=espilDungeonStreet;
+      espilDungeonStreet=null;
+      window.__espilInside=null;
+      window.__espilDungeonRect=null;
+      window.__espilDungeonWalls=null;
+      window.__espilDungeonDoor=null;
+      espilInsideHint=false;
+      if(out){
+        var ep=(typeof espilResumeEdgePoint==='function')?espilResumeEdgePoint(out.x,out.z):null;
+        var fx=ep?ep.x:out.x, fz=ep?ep.z:out.z;
+        p.pos.set(fx,0.05,fz); p.velY=0; p.onGround=true; p.jumps=0; p.swimming=false;
+        if(p.av&&p.av.group){ p.av.group.position.copy(p.pos); p.av.group.visible=true; }
+        if(p.av&&p.av.shadow){ p.av.shadow.position.set(p.pos.x,.08,p.pos.z); p.av.shadow.visible=true; }
+      }
+    };
+    window.__espilDungeonAttack=function(){
+      if(walkPlayer&&walkPlayer.av&&walkPlayer.av.playOneShot)return walkPlayer.av.playOneShot('attack');
+      return false;
+    };
+    window.__espilDungeonHit=function(){
+      if(walkPlayer&&walkPlayer.av&&walkPlayer.av.playOneShot)return walkPlayer.av.playOneShot('hit');
+      return false;
+    };
+    /* In-space transport for the dungeon module (and the rig):
+       a raw position set inside the dungeon interior. */
+    window.__espilDungeonWarp=function(x,z){
+      if(!walkPlayer||!walkPlayer.pos)return;
+      walkPlayer.pos.x=x; walkPlayer.pos.z=z; walkPlayer.pos.y=0.05;
     };
     /* D-7 (removal package 3g): the HOME SPACE block is cut -
        the ESPIL_HOME_* constants, the identity/slot derivation,
@@ -8831,6 +9620,36 @@
         if(_pdd>=1.8)espilInsideHint=false;
         return;
       }
+      /* DUNGEON (app-dungeons v1): inside a dungeon interior the
+         player is held inside the rectangle the dungeon module
+         published, pushed out of its published solid wall rects,
+         and the door hint names the dungeon exit. */
+      if(window.__espilInside.dungeon){
+        var _dr=window.__espilDungeonRect;
+        if(_dr){
+          if(p.pos.x<_dr.x0+0.6)p.pos.x=_dr.x0+0.6;
+          if(p.pos.x>_dr.x1-0.6)p.pos.x=_dr.x1-0.6;
+          if(p.pos.z<_dr.z0+0.6)p.pos.z=_dr.z0+0.6;
+          if(p.pos.z>_dr.z1-0.6)p.pos.z=_dr.z1-0.6;
+        }
+        var _dw=window.__espilDungeonWalls;
+        if(_dw){
+          for(var _wi=0;_wi<_dw.length;_wi++){
+            var _wr=_dw[_wi], _rr=0.35;
+            if(p.pos.x>_wr.x0-_rr&&p.pos.x<_wr.x1+_rr&&p.pos.z>_wr.z0-_rr&&p.pos.z<_wr.z1+_rr){
+              var _pl=p.pos.x-(_wr.x0-_rr), _pr2=(_wr.x1+_rr)-p.pos.x, _pt=p.pos.z-(_wr.z0-_rr), _pb=(_wr.z1+_rr)-p.pos.z;
+              var _pm=Math.min(_pl,_pr2,_pt,_pb);
+              if(_pm===_pl)p.pos.x=_wr.x0-_rr; else if(_pm===_pr2)p.pos.x=_wr.x1+_rr;
+              else if(_pm===_pt)p.pos.z=_wr.z0-_rr; else p.pos.z=_wr.z1+_rr;
+            }
+          }
+        }
+        var _ddr=window.__espilDungeonDoor;
+        var _ddd=_ddr?Math.sqrt((p.pos.x-_ddr.x)*(p.pos.x-_ddr.x)+(p.pos.z-_ddr.z)*(p.pos.z-_ddr.z)):99;
+        if(_ddd<1.8&&!espilInsideHint){ espilInsideHint=true; if(window.__espilToast)window.__espilToast('Tap USE to leave the dungeon'); }
+        if(_ddd>=1.8)espilInsideHint=false;
+        return;
+      }
       /* Store separate-space correction: a stale non-place,
          non-arena interior record is released instead of being
          clamped in the legacy ESPIL_INT coordinate interior. */
@@ -9021,20 +9840,6 @@
     window.addEventListener('espil-chat-recv',function(e){
       if(e&&e.detail)addChatMsg(e.detail.who||'',e.detail.text||'',!!e.detail.sys);
     });
-    var __espilRemoteMarkers={};
-    window.__espilMinimapSet=function(id,x,z,info){
-      if(typeof L==='undefined'||!leafletMap||typeof gameToLatLng!=='function')return;
-      var ll=gameToLatLng(x,z);
-      var mk=__espilRemoteMarkers[id];
-      if(!mk){
-        var nm=((info&&info.name)||'Guest').replace(/[<>&"']/g,'');
-        var col=(info&&info.gender==='f')?'#e77fc0':'#7fc97f';
-        mk=L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:'<div style="text-align:center;"><div style="width:12px;height:12px;margin:0 auto;border-radius:50%;background:'+col+';border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5);"></div><div style="font-size:9px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;">'+nm+'</div></div>',iconSize:[42,26],iconAnchor:[21,6]})}).addTo(leafletMap);
-        __espilRemoteMarkers[id]=mk;
-      } else mk.setLatLng(ll);
-    };
-    window.__espilMinimapRemove=function(id){ var mk=__espilRemoteMarkers[id]; if(mk){ try{ leafletMap.removeLayer(mk); }catch(_){} delete __espilRemoteMarkers[id]; } };
-    window.__espilMinimapClear=function(){ for(var k in __espilRemoteMarkers)window.__espilMinimapRemove(k); };
     window.__espilPlayerPose=function(){ if(typeof walkPlayer==='undefined'||!walkPlayer||!walkPlayer.pos)return null; return {x:walkPlayer.pos.x,y:walkPlayer.pos.y,z:walkPlayer.pos.z,a:(typeof walkPlayer.faceY==='number'?walkPlayer.faceY:0)}; };
     /* ============ INTERIOR CAMERA + FACING + GRAFFITI + OWNER (Han 2026-10-26, UI-room spec W2-W5) ============ */
     window.__espilOpenShop=function(){ espilOpenShop(); }; /* HUD hook for the UI bridge */
@@ -9363,7 +10168,6 @@
       }
     }
 
-    window.__espilMinimapCount=function(){ return Object.keys(__espilRemoteMarkers).length; };
     /* __espilRemoteAvatars v2 - in-world avatars for other connected
        users (Han's decision, 2026-10-24; perf revision 2026-10-24,
        live feedback item 1). Fed by the presence client:
@@ -9782,17 +10586,19 @@
       var kbm=document.getElementById('kb-menu');
       if(kbm&&!kbm.children.length){
         var menus=[
-          {icon:'\uD83D\uDDFA\uFE0F',label:'MAP',aria:'Map',fn:function(){cycleMapStage();}},
           {icon:'\uD83C\uDF92',label:'INV',aria:'Inventory',fn:function(){toggleInventory();}},
           {icon:'\uD83D\uDC64',label:'CHAR',aria:'Character',fn:function(){toggleCharacterPanel();}},
           {icon:'\uD83E\uDDFA',label:'STALL',aria:'Stall',fn:function(){toggleStallPanel();}},
           {icon:'\uD83D\uDC65',label:'FRIENDS',aria:'Friends',fn:function(){window.__espilButtons.friends();}},
-          {icon:'\u2708\uFE0F',label:'FLY',aria:'Fly',fn:function(){summonVehicle();}},
-          {icon:'\u2699\uFE0F',label:'SET',aria:'Settings',fn:function(){toggleSettingsPanel();}}
+          /* INPUT-MODES FIX (Han 2026-12-19): the FLY menu button is removed - fly/ride is disabled; summonVehicle stays dormant below. */
+          {icon:'\u2699\uFE0F',label:'SET',aria:'Settings',fn:function(){toggleSettingsPanel();}},
+          /* FPS MODE (Han 2026-12-20, D1): one press toggles the mode (espilFpsToggle). The kb-menu is display:none on coarse pointers (pair.css), so this button is desktop-only by construction - D5. */
+          {kbId:'espil-kb-fps',icon:'\uD83C\uDFAF',label:'FPS',aria:'FPS mode',fn:function(){espilFpsToggle();}}
         ];
         menus.forEach(function(m){
           var b=document.createElement('button');
           b.type='button';b.className='move-slot';
+          if(m.kbId)b.id=m.kbId;
           b.setAttribute('aria-label',m.aria);
           b.innerHTML='<span class="sicon">'+m.icon+'</span><span class="mn">'+m.label+'</span>';
           b.addEventListener('pointerdown',function(e){e.preventDefault();m.fn();});
@@ -11705,9 +12511,9 @@
           if(window.__espilSocialToggleFriends)window.__espilSocialToggleFriends();
           else toggleFriendsPanel();
         },
-        map:function(){cycleMapStage();},
-        fly:function(){summonVehicle();},
+        /* INPUT-MODES FIX (Han 2026-12-19): no fly hook - fly/ride is disabled (ESPIL_FLY_DISABLED). pressButton('fly') callers in mmo-hud guard on typeof, and their fly entries are removed in that file too. */
         settings:function(){toggleSettingsPanel();},
+        fps:function(){espilFpsToggle();}, /* FPS MODE (Han 2026-12-20): the mmo-hud sheet row's route (pressButton('fps')) */
         interact:function(){if(!espilSpaceWallJump())tryInteract();}
       };
       /* QA #14 (UI room): inventory + character panel close handlers. */
@@ -11737,20 +12543,6 @@
         if(inp)inp.value='';
         if(window.__espilToast)window.__espilToast(name+' added locally. Server sync coming.');
       });
-      /* QA #7 (UI room, 2026-10-09): map zoom buttons. */
-      /* Han 2026-10-11 #9: +/- adjusts SIZE (stage), not zoom. */
-      var mzi=document.getElementById('map-zoom-in');
-      if(mzi)mzi.addEventListener('click',function(e){e.stopPropagation();setMapStage(mapStage+1);});
-      var mzo=document.getElementById('map-zoom-out');
-      if(mzo)mzo.addEventListener('click',function(e){e.stopPropagation();setMapStage(mapStage-1);});
-      /* Init Leaflet map when entering map mode. */
-      var _origEnter=window.enterMapMode;
-      if(typeof initLeafletMap==='function'){
-        /* Defer: init on first in-map frame via updateLeafletMap guard. */
-        setInterval(function(){
-          if(document.body.classList.contains('in-map'))initLeafletMap();
-        },1000);
-      }
     }());
     /* Camera-look drag + pinch/wheel zoom, only while the map is open. */
     function mapPointerDown(e){
@@ -11787,9 +12579,10 @@
     var gameDragId=null,gameDragX=0,gameDragY=0;
     function gameDragBlocked(t){
       if(!t||!t.closest)return true;
-      return !!t.closest('button,input,textarea,select,a,[role="dialog"],.modal-backdrop,.joystick,#minimap-wrap,#espil-custmerge');
+      return !!t.closest('button,input,textarea,select,a,[role="dialog"],.modal-backdrop,.joystick,#espil-custmerge');
     }
     document.addEventListener('pointerdown',function(e){
+      if(typeof espilFpsActive==='function'&&espilFpsActive())return; /* FPS MODE: the pointer is captured by the lock - no drag state starts */
       if(gameDragId!==null)return;
       if(!document.body.classList.contains('in-map'))return;
       var t=e.target;
@@ -11808,6 +12601,7 @@
       gameDragId=e.pointerId;gameDragX=e.clientX;gameDragY=e.clientY;
     });
     document.addEventListener('pointermove',function(e){
+      if(typeof espilFpsActive==='function'&&espilFpsActive())return; /* FPS MODE: look is the lock's mousemove path, never the drag */
       if(e.pointerId!==gameDragId)return;
       var dx=e.clientX-gameDragX,dy=e.clientY-gameDragY;
       gameDragX=e.clientX;gameDragY=e.clientY;
@@ -11831,8 +12625,9 @@
          translated through a curve. Outside Mapbox mode the legacy
          distance behaviour is unchanged. */
       if(espilCarFpvWanted())return; /* CAR FP: zoom input is ignored in first person (census 5.5) - the eye is fixed; third person resumes at the player's own zoom */
+      if(typeof espilFpsActive==='function'&&espilFpsActive())return; /* FPS MODE (Han 2026-12-20): zoom input is ignored while the mode is on - the eye is fixed, the car-FP precedent */
       if(ESPIL_P1&&typeof espilP1!=='undefined'&&espilP1&&espilP1.map&&espilP1.ready&&!espilP1.failed){
-        if(espilP1.zoomT===null)espilP1.zoomT=20.39;
+        if(espilP1.zoomT===null)espilP1.zoomT=espilFollowZoomT;
         /* ZOOM-FPV push (Han 2026-11-17): the part of a zoom-in
            input the 23 cap absorbs is banked as push (in notch
            units - overshoot zoom / 0.28); a zoom-out input bleeds
@@ -11887,6 +12682,13 @@
          open does nothing. See the branch. */
       if(k==='Escape'&&!e.repeat){
         e.preventDefault();
+        /* FPS MODE (Han 2026-12-20): an Esc that left pointer lock
+           was spent exiting the mode (the pointerlockchange handler
+           stamps __espilFpsEscAt) - it must not ALSO back a layer
+           here. Browsers do not deliver that Esc as a keydown at
+           all; this stands the branch down if one ever arrives for
+           the same press. */
+        if(window.__espilFpsEscAt&&performance.now()-window.__espilFpsEscAt<400){ window.__espilFpsEscAt=0; return; }
         /* ESC = BACK (Han 2026-11-26, item 3): close exactly
            ONE layer, innermost first among this branch's own
            surfaces, and do nothing when nothing is open - the
@@ -11933,7 +12735,15 @@
          Shift jumps (ascend while flying), Enter chats, ESC backs.
          Every panel/function action is a button - I/P/Y/O/M/B/F and
          Space-interact handlers are removed, not rebound. */
+      /* MONSTERS RETURN (Han 2026-12-19): ASDF are the attack patterns, R is Defense
+         (the 2026-11-26 confirmed combat spec, restored). A/D still turn the
+         camera while held (the 2026-12-06 core-input rule) - a tap swings,
+         a hold turns; the overlap is recorded in the build report for Han. */
+      if(!e.repeat&&!window.__espilInside){ var _mk={a:'a',s:'s',d:'d',f:'f',r:'defense'}[k.toLowerCase()]; if(_mk&&!(typeof espilFpsActive==='function'&&espilFpsActive()&&_mk!=='defense'))espilDoMove(_mk); }
+      /* FPS MODE (Han 2026-12-20, D6): while the mode is on, A/S/D are movement (strafe / back) and F is the mouse's - the dispatch above lets only R (Defense) through. The patterns stay live on the skill bar's buttons, which call espilDoMove directly. */
       if(k==='Shift'&&!e.repeat&&!(walkPlayer&&walkPlayer.flying))tryJump();
+      /* INPUT-MODES FIX (Han 2026-12-19: "some of the shortcut keys are not working"): Space was the dead key - the handler above swallowed it (preventDefault, no walkKeys entry) while its action had been removed in the 2026-12-06 buttons package, leaving espilSpaceWallJump with no keyboard caller at all and tryInteract reachable only by the USE button. Space is core input (the climb wall jump's own trigger since 2026-10-19): one press offers the wall jump first, then interact - the exact order the USE button uses. */
+      if(k===' '&&!e.repeat){ if(!espilSpaceWallJump())tryInteract(); }
     });
     document.addEventListener('keyup',function(e){
       /* IME fix (2026-11-23): the SAME normalization as keydown,
@@ -11944,6 +12754,8 @@
     });
     var jumpBtn=document.getElementById('map-jump');
     if(jumpBtn)jumpBtn.addEventListener('pointerdown',function(e){e.preventDefault();tryJump();});
+    var atkBtn=document.getElementById('map-attack');
+    if(atkBtn)atkBtn.addEventListener('pointerdown',function(e){e.preventDefault();espilDoMove('a');}); /* MONSTERS RETURN: the touch attack button fires the A pattern */
     /* QRF WALLS (Han 2026-10-17, CarInMap collision method): the wall
        judgment reads the RENDERED footprint layer - the candidate next
        position is projected to a screen point and queried with
@@ -12311,6 +13123,7 @@
       espilCamClampUpdate(dt); /* Batch 5 item 8: occlusion-capped camera distance for this frame */
       espilZoomFpvTick(dt); /* ZOOM-FPV (Han 2026-11-17): the state machine runs before EVERY camera path in this function, the flight branch included - its force-off for flight/driving/interior can only bite if it runs before those branches take the frame (the home is deliberately NOT a force-off - Han Q1 = ALLOW, 2026-11-17) */
       espilCarFpvTick(dt); /* CAR FIRST-PERSON: the blend + look-offset spring ride the same pre-branch slot as the zoom-FPV machine */
+      espilFpsTick(dt); /* FPS MODE (Han 2026-12-20): force-offs + facing-follows-aim + crosshair feedback paint, in the same pre-branch slot */
       /* Fly/ride mode (Batch G): the flight update owns movement;
          the follow camera below uses the ground tail's own math (the
          updateWalkCamera this branch used to call never existed). */
@@ -12348,6 +13161,19 @@
       if(walkKeys['arrowleft'])ix-=1;
       if(walkKeys['arrowright'])ix+=1;
       if(window.__joyVec){ix+=window.__joyVec.x;iz+=window.__joyVec.y;}
+      /* FPS MODE (Han 2026-12-20, D6): WASD moves while the mode
+         is on - the mode's own input law, the interior FPV
+         precedent. W/S run along the LOOK yaw (the movement frame
+         below reads walkCamYaw; the pitch never lifts the body),
+         A/D strafe. The keydown skill dispatch is gated on the
+         mode for these keys (R alone still fires Defense), so a
+         strafe can never swing. */
+      if(typeof espilFpsActive==='function'&&espilFpsActive()){
+        if(walkKeys['w'])iz-=1;
+        if(walkKeys['s'])iz+=1;
+        if(walkKeys['a'])ix-=1;
+        if(walkKeys['d'])ix+=1;
+      }
       if(p._espilLanding){ix=0;iz=0;} /* ESPIL TILES BRIDGE: the land clip owns input until it settles */
       if(p._espilClimb){ix=0;iz=0;} /* ESPIL CLIMB: the climb step owns movement while attached */
       if(espilDead){ix=0;iz=0;} /* SURVIVAL S1: input frozen while the death choice is open */
@@ -12400,7 +13226,7 @@
           p.pos.x*=s;p.pos.z*=s;
         }
       }
-      espilVillageClamp(p); /* NAME-ONLY ENTRY (Han 2026-11-24): the village ring - radial clamp + slide at the landmark radius, cadence-limited notice, no rendered wall (the helper carries the population + exemption tests) */
+      espilVillageClamp(p); /* NAME-ONLY ENTRY (Han 2026-11-24): the village ring - radial clamp + slide at the landmark radius, no rendered wall (the helper carries the population + exemption tests) */
       espilPlayerCollide(p); /* player-player collision (2026-10-27) */
       espilInsideTick(p); /* IN-PLACE INTERIOR (Han batch 5 #1): footprint clamp + door state while inside a building */
       /* 5km city: stream chunks around the player. Throttle to every ~0.25s. */
@@ -12757,6 +13583,12 @@
         var marker=markers[i],pin=marker.userData.pin;
         if(!pin)continue;
         if(!marker.visible||window.__espilIntroActive){pin.style.display='none';continue;}
+        /* Not-yet-open cities (Han 2026-12-20, superseding the
+           2026-11-27 inactive pin form for the globe): a pin for a
+           city outside ESPIL_SELECTABLE_CITIES is never shown at
+           all - the dimmed is-inactive pins read as black, dead
+           cities on the globe. Only the six open cities ever show. */
+        if(!ESPIL_SELECTABLE_CITIES[marker.userData.name]){pin.style.display='none';continue;}
         marker.getWorldPosition(pinV);
         /* Far-side occlusion (Han 2026-10-20): a pin whose city sits
            on the back of the globe must be hidden BY the globe - the
@@ -12771,6 +13603,13 @@
         var x=rect.left+(pinV.x*.5+.5)*rect.width;
         var y=rect.top+(-pinV.y*.5+.5)*rect.height;
         pin.style.display='flex';
+        /* Limb fade (Han 2026-12-20): instead of popping out at the
+           0.03 cut, an open city's pin fades across the band from
+           full opacity at facing 0.25 (about 75.5 degrees) down to
+           zero at the 0.03 cut (about 88.3 degrees), smoothstepped
+           so it softens into the limb at both ends of the band. */
+        if(facing>=0.25){ if(pin.style.opacity)pin.style.opacity=''; }
+        else{ var pinFadeT=(facing-0.03)/0.22; pin.style.opacity=(pinFadeT*pinFadeT*(3-2*pinFadeT)).toFixed(3); }
         pin.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-100%)';
         pin.classList.toggle('is-active',marker===selected);
       }
@@ -13152,17 +13991,12 @@
     function showCityInfo(marker){
       infoShown=true;approachSlow=false;
       var facts=cityFacts[marker.userData.name]||{pop:'—',brands:[],img:''};
-      var canEnter=espilPlayableCity(marker.userData.name);
-      if(infoEnter){
-        infoEnter.disabled=!canEnter;
-        infoEnter.classList.toggle('is-disabled',!canEnter);
-        /* W2 (Han 2026-11-03 round 3 #1): the coming-soon label
-           follows the site language via the language module's
-           dictionary (data-i18n re-renders it on a language
-           switch while the panel is open). */
-        if(canEnter){ infoEnter.removeAttribute('data-i18n'); infoEnter.innerHTML='DIVE'; }
-        else{ infoEnter.setAttribute('data-i18n','comingSoon'); infoEnter.innerHTML=(window.__espilT?window.__espilT('comingSoon'):'COMING SOON'); }
-      }
+      /* DIVE BUTTON REMOVED (Han 2026-12-19): the panel is a
+         facts panel only - it paints for a city that cannot be
+         entered and as the resting state the entry cancels back
+         to. A playable city's approach arrival starts the entry
+         itself (see the arrival branch in the render loop); no
+         button stands on that path any more. */
       if(infoImg){infoImg.src=facts.img;infoImg.alt=marker.userData.landmark;}
       if(infoName)infoName.textContent=marker.userData.name;
       if(infoPop)infoPop.textContent='Metro population · approx '+facts.pop;
@@ -13172,31 +14006,79 @@
       try{ if(!(history.state&&history.state.espilCityInfo))history.pushState({espilCityInfo:1},''); }catch(e){}
       updateModelCredit(marker);
       status.textContent=marker.userData.name+' — '+marker.userData.landmark;
-      if(infoEnter)try{infoEnter.focus({preventScroll:true});}catch(e){}
     }
     function hideCityInfo(){ infoShown=false; if(infoPanel)infoPanel.setAttribute('aria-hidden','true'); var csEl=document.getElementById('city-status'); if(csEl)csEl.classList.remove('gate-hidden'); /* text div back on */ }
-    var infoEnter=document.getElementById('city-info-enter'),infoBack=document.getElementById('city-info-back');
+    var infoBack=document.getElementById('city-info-back');
     /* City entry sequence (2026-10-06 QA #4): ENTER CITY starts a slow zoom toward the
        city while its name types out like the intro logo, then "press any key to enter". */
     var entryEl=document.getElementById('city-entry'),entryTyped=document.getElementById('city-entry-typed'),
         entryCaret=document.getElementById('city-entry-caret'),entrySub=document.getElementById('city-entry-sub');
     var entryActive=false,entryTypedDone=false,entrySubShown=false,entryTimers=[];
-    function clearEntryTimers(){entryTimers.forEach(function(t){clearTimeout(t);});entryTimers=[];}
+    function clearEntryTimers(){entryTimers.forEach(function(t){clearTimeout(t);});entryTimers=[];clearGateBeat();}
     var loginGateNext=null;
-    function openLoginGate(prod){
-      /* The login screen is an interaction, not a loading segment:
-         the Dive-segment glass fades out and its driver sleeps until
-         the character-confirm segment (Han 2026-10-19 #2). */
-      var ldB=document.getElementById('loader');
-      if(ldB&&ldB.classList.contains('seg-a')){ ldB.classList.remove('show'); ldB.classList.remove('seg-a'); ldB.classList.add('done'); }
-      if(window.__espilSuspendMapLoader)window.__espilSuspendMapLoader();
-      loginGateNext=function(){ entrySubShown=true; finishCityEntry(); }; /* Han 2026-10-28: no mid-flow loading bar on any host - gender follows sign-in directly; the single glass loading sequence runs at the end, after the location pick */
+    /* ENTRY STAGING (Han 2026-12-19): the login choices are the
+       stage after the dive and the glass - the gate must not simply
+       already be there when the covering glass lifts. When the gate
+       is actually going to be SEEN, its presentation waits for the
+       glass stage to complete (the loader's done signal, then its
+       600ms fade - pair.css #loader transition) and rests one held
+       beat (600ms) before the modal appears, so the entry reads as
+       stages: dive, glass, beat, login choices. If the glass is
+       already gone when the gate is reached, the beat alone (600ms)
+       applies. Only the modal's APPEARANCE moved: arming
+       (loginGateNext), the seg-a glass close and the loader suspend
+       in openLoginGate stay synchronous, so the gate's own logic,
+       the AUTH ONCE pass (which keys off the presentation) and the
+       login bypass keep their contracts - the bypass's immediate
+       completion clears the pending presentation through
+       clearEntryTimers, so a passed gate can never pop up late.
+       A handoff arrival's gate is consumed invisibly by the AUTH
+       ONCE pass before a frame can paint, so it presents at once
+       exactly as today: no beat is added to a stage nobody sees.
+       Failsafe: if the loader's done signal never lands within 4s
+       of the call, the gate presents anyway (it then simply waits
+       under the glass until the glass lifts) - the beat can never
+       trap the gate. */
+    var gateBeatTimers=[];
+    function clearGateBeat(){ gateBeatTimers.forEach(function(t){ clearTimeout(t); clearInterval(t); }); gateBeatTimers=[]; }
+    function presentLoginGate(){
+      clearGateBeat();
       /* The entry overlay (z 26) sits above the modal (z 20) and would
          swallow every click - hide it while the login gate is up. */
       if(entryEl)entryEl.setAttribute('aria-hidden','true');
       var m=document.getElementById('signin-modal');
       if(m)m.setAttribute('aria-hidden','false');
       var cs=document.getElementById('city-status'); if(cs)cs.classList.add('gate-hidden');
+    }
+    function scheduleLoginGatePresentation(loaderJustDone){
+      clearGateBeat();
+      if(document.documentElement.classList.contains('espil-handoff')){ presentLoginGate(); return; }
+      var calledAt=Date.now();
+      if(loaderJustDone){ gateBeatTimers.push(setTimeout(presentLoginGate,1200)); return; } /* the fade this call just started (600ms) + the beat (600ms) */
+      var l0=document.getElementById('loader');
+      if(!l0||l0.classList.contains('done')){ gateBeatTimers.push(setTimeout(presentLoginGate,600)); return; } /* glass already gone: the beat alone */
+      var iv=setInterval(function(){
+        var l=document.getElementById('loader');
+        if(!l||l.classList.contains('done')){
+          clearInterval(iv);
+          gateBeatTimers.push(setTimeout(presentLoginGate,1200)); /* fade 600ms + beat 600ms */
+        }else if(Date.now()-calledAt>=4000){
+          clearInterval(iv);
+          presentLoginGate(); /* failsafe: never trap the gate */
+        }
+      },100);
+      gateBeatTimers.push(iv);
+    }
+    function openLoginGate(prod){
+      /* The login screen is an interaction, not a loading segment:
+         the Dive-segment glass fades out and its driver sleeps until
+         the character-confirm segment (Han 2026-10-19 #2). */
+      var ldB=document.getElementById('loader');
+      var loaderJustDone=false;
+      if(ldB&&ldB.classList.contains('seg-a')){ ldB.classList.remove('show'); ldB.classList.remove('seg-a'); ldB.classList.add('done'); loaderJustDone=true; }
+      if(window.__espilSuspendMapLoader)window.__espilSuspendMapLoader();
+      loginGateNext=function(){ entrySubShown=true; finishCityEntry(); }; /* Han 2026-10-28: no mid-flow loading bar on any host - gender follows sign-in directly; the single glass loading sequence runs at the end, after the location pick */
+      scheduleLoginGatePresentation(loaderJustDone);
     }
     window.__espilLoginGatePending=function(){ return !!loginGateNext; };
     window.__espilLoginGateDone=function(){
@@ -13475,7 +14357,9 @@
         else{e.preventDefault();e.stopPropagation();finishCityEntry();}
       });
     }
-    if(infoEnter)infoEnter.addEventListener('click',function(){startCityEntry();});
+    /* The DIVE button that called startCityEntry() from here is
+       removed (Han 2026-12-19); the approach arrival below is
+       the entry trigger now. */
     if(infoBack)infoBack.addEventListener('click',function(){if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop();clearSelection(true);});
     /* Han 2026-10-16 #3: the browser back button also restores the text div. */
     window.addEventListener('popstate',function(){ if(infoShown){ if(window.EspilAudio&&window.EspilAudio.pop)window.EspilAudio.pop(); clearSelection(true); } });
@@ -13552,224 +14436,6 @@
 
     var worldPoint=new THREE.Vector3(),cameraDirection=new THREE.Vector3();
     function shortestAngle(from,to){return Math.atan2(Math.sin(to-from),Math.cos(to-from));}
-    /* QA #7 (2026-10-09): minimap draw — player-centered, buildings from mapBuildings. */
-    /* QA #7 (2026-10-09, Han): 3-stage Leaflet map — minimap → district → fullscreen.
-       OSM tiles, +/- zoom, M key cycles stages. Game units = meters, center 49.2827,-123.1207. */
-    var leafletMap=null,playerMarker=null,mapStage=1,lastMapCenter=0;
-    var MAP_CENTER_LAT=49.2827,MAP_CENTER_LNG=-123.1207;
-    /* Han 2026-10-10: Cauldron minimap (Mapbox) — replaces Leaflet */
-    var mapboxMinimap=null, mapboxMarker=null;
-    var CAULDRON_MINIMAP_LEVELS=[
-      {label:'50m', zoom:18.35},
-      {label:'100m', zoom:17.35},
-      {label:'500m', zoom:15.05},
-      {label:'1km', zoom:14.05},
-      {label:'5km', zoom:11.75},
-    ];
-    var minimapLevelIdx=1; // 100m default
-    function gameToLatLng(x,z){
-      var lat=MAP_CENTER_LAT+(-z/111320);
-      var lng=MAP_CENTER_LNG+(x/(111320*Math.cos(MAP_CENTER_LAT*Math.PI/180)));
-      return [lat,lng];
-    }
-    /* ==== MINIMAP THEME (Mapbox navigation day/night) - BEGIN ====
-       Han 2026-11-25 15:39 (option 1, decided): the minimap follows
-       the game's clock - Mapbox NAVIGATION DAY tiles by day,
-       NAVIGATION NIGHT tiles by night. Route B (census
-       minimap-theme/CENSUS.md): the Leaflet map, its markers,
-       stages and zoom ladder are untouched; only the TILE SUPPLY
-       changes. The 2026-10-12 move to Leaflet + OSM happened
-       because the in-code token was a placeholder; the token now
-       arrives through the same channel the world map uses
-       (window.__ESPIL_ENV__, read via espilP1Token() once
-       __ESPIL_ENV_READY__ resolves), so the OSM layer stays as
-       the permanent no-token floor: the minimap opens on OSM
-       exactly as today, and if the token is empty, errors or
-       never lands, OSM is what ships - never a blank box.
-       Driver: window.__espilNightState().factor ONLY (the same
-       hemisphere-derived state the night glow and the ground
-       tint read; 0 = day, 1 = night plateau, forced 0 indoors).
-       The swap is binary, so it borrows the glow pattern's
-       hysteresis pair verbatim: night tiles at factor >= 0.45,
-       day tiles back at factor <= 0.30 - between the two the
-       current tiles stay, so dawn/dusk shimmer cannot flap the
-       layer. The check rides updateLeafletMap's existing 200 ms
-       cadence; a swap adds the new tile layer before removing
-       the old one, so the frame is never empty, and markers
-       (player dot, peer dots, the Konbiniya badge) live in the
-       marker pane above the tile pane and are never touched.
-       Tiles: the styles v1 endpoint serves 512 px tiles on the
-       bare /tiles/{z}/{x}/{y} form (measured 2026-11-25), so the
-       layers use the standard tileSize 512 + zoomOffset -1 pair -
-       the ground scale on screen is exactly today's 256 px OSM
-       read, only sharper. Attribution: the map was created with
-       attributionControl:false and the tiles carried none; the
-       theme adds Leaflet's attribution control (prefix off) and
-       drives its string manually on every swap - Leaflet's own
-       per-layer attribution tracking was measured in the rig to
-       keep a removed layer's credit on the control (both credits
-       showed after a swap), so the layers carry no attribution
-       option and espilMinimapSetTiles moves the string itself:
-       the frame credits exactly the ACTIVE source (Mapbox + OSM
-       on Mapbox tiles, OSM alone on the fallback). */
-    var ESPIL_MINIMAP_STYLE_DAY='navigation-day-v1', ESPIL_MINIMAP_STYLE_NIGHT='navigation-night-v1';
-    var ESPIL_MINIMAP_NIGHT_ON=0.45, ESPIL_MINIMAP_NIGHT_OFF=0.30;
-    var ESPIL_MINIMAP_ATTR_OSM='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
-    var ESPIL_MINIMAP_ATTR_MB='&copy; <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-    var espilMinimapTheme={mode:'osm',layer:null,osm:null,mbDay:null,mbNight:null,mbReady:false,armed:false,f:-1,swaps:0,attr:null,attrCtl:null};
-    function espilMinimapTilesUrl(style,tok){
-      return 'https://api.mapbox.com/styles/v1/mapbox/'+style+'/tiles/{z}/{x}/{y}?access_token='+tok;
-    }
-    function espilMinimapSetTiles(layer,mode){
-      var T=espilMinimapTheme;
-      if(!leafletMap||!layer||T.layer===layer)return;
-      layer.addTo(leafletMap); /* new layer first: no blank frame while it loads */
-      if(T.layer)leafletMap.removeLayer(T.layer);
-      T.layer=layer; T.mode=mode; T.swaps++;
-      if(T.attrCtl){
-        var wantAttr=(mode==='osm')?ESPIL_MINIMAP_ATTR_OSM:ESPIL_MINIMAP_ATTR_MB;
-        if(T.attr&&T.attr!==wantAttr)T.attrCtl.removeAttribution(T.attr);
-        if(T.attr!==wantAttr)T.attrCtl.addAttribution(wantAttr);
-        T.attr=wantAttr;
-      }
-    }
-    function espilMinimapThemeTick(force){
-      var T=espilMinimapTheme;
-      if(!leafletMap||!T.mbReady)return;
-      var st=null;
-      try{ st=window.__espilNightState?window.__espilNightState():null; }catch(e){}
-      if(!st||typeof st.factor!=='number'||st.factor<0)return;
-      var f=st.factor; if(f>1)f=1;
-      T.f=f;
-      var night=(T.mode==='night')?(f>ESPIL_MINIMAP_NIGHT_OFF):(f>=ESPIL_MINIMAP_NIGHT_ON);
-      var want=night?'night':'day';
-      if(!force&&want===T.mode)return;
-      espilMinimapSetTiles(night?T.mbNight:T.mbDay,want);
-    }
-    function espilMinimapThemeArm(){
-      var T=espilMinimapTheme;
-      if(T.armed)return;
-      T.armed=true;
-      var build=function(){
-        if(T.mbReady||!leafletMap)return;
-        var tok='';
-        try{ tok=(typeof espilP1Token==='function')?String(espilP1Token()||''):''; }catch(e){}
-        if(!tok)return; /* no token: OSM stays - the fallback IS the shipped behaviour */
-        T.mbDay=L.tileLayer(espilMinimapTilesUrl(ESPIL_MINIMAP_STYLE_DAY,tok),{tileSize:512,zoomOffset:-1,maxZoom:19});
-        T.mbNight=L.tileLayer(espilMinimapTilesUrl(ESPIL_MINIMAP_STYLE_NIGHT,tok),{tileSize:512,zoomOffset:-1,maxZoom:19});
-        T.mbReady=true;
-        espilMinimapThemeTick(true);
-      };
-      try{ (window.__ESPIL_ENV_READY__||Promise.resolve()).then(build,build); }catch(e){}
-      build(); /* the env may already be populated - init can run after it landed */
-    }
-    window.__espilMinimapThemeState=function(){
-      var T=espilMinimapTheme;
-      var url=(T.layer&&T.layer._url)?String(T.layer._url):null;
-      if(url)url=url.replace(/access_token=[^&]+/,'access_token=*');
-      return {mode:T.mode,mbReady:T.mbReady,f:T.f,swaps:T.swaps,url:url};
-    };
-    /* ==== MINIMAP THEME - END ==== */
-    function initLeafletMap(){
-      /* 2026-10-12 fix (Han): the Mapbox minimap never rendered — the access
-         token in code was the '__PUT_YOUR_MAPBOX_TOKEN_HERE__' placeholder
-         (build_inject_tokens.py only patches cauldron/static-config.js, not
-         this file), so the style request failed and the box stayed blank.
-         The minimap now uses Leaflet + OpenStreetMap tiles: free, no token. */
-      if(leafletMap||typeof L==='undefined')return;
-      var el=document.getElementById('minimap');
-      if(!el)return;
-      leafletMap=L.map('minimap',{zoomControl:false,attributionControl:false,doubleClickZoom:false,scrollWheelZoom:false});
-      /* MINIMAP THEME (2026-11-25): the OSM layer is created exactly
-         as before and stays the floor - the Mapbox navigation pair
-         replaces it only once the token lands (espilMinimapThemeArm),
-         and any token failure leaves this layer up for good. */
-      espilMinimapTheme.osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
-      espilMinimapTheme.osm.addTo(leafletMap);
-      espilMinimapTheme.layer=espilMinimapTheme.osm;
-      espilMinimapTheme.attrCtl=L.control.attribution({prefix:false}).addTo(leafletMap);
-      espilMinimapTheme.attrCtl.addAttribution(ESPIL_MINIMAP_ATTR_OSM);
-      espilMinimapTheme.attr=ESPIL_MINIMAP_ATTR_OSM;
-      espilMinimapThemeArm();
-      var ll0=gameToLatLng(3,31);
-      leafletMap.setView(ll0,CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].zoom);
-      playerMarker=L.marker(ll0,{interactive:false,icon:L.divIcon({className:'',
-        html:'<div style="width:16px;height:16px;border-radius:50%;background:#4f7ed9;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);"></div>',
-        iconSize:[16,16],iconAnchor:[8,8]})}).addTo(leafletMap);
-      /* Batch D9 (Han 2026-11-03): the Konbiniya carries a distinct
-         "?" marker on the map - this one Leaflet map serves the
-         small minimap stages and the fullscreen stage alike, so the
-         marker shows on both, at every zoom. Placed with the
-         world's own gameToLatLng transform of the Konbiniya anchor
-         (lat 49.2827 + (-z)/111320, lng -123.1207 + x/(111320 *
-         cos(49.2827 deg))). */
-      try{
-        var kbLL=gameToLatLng(ESPIL_KONBINIYA.x,ESPIL_KONBINIYA.z);
-        L.marker(kbLL,{interactive:false,icon:L.divIcon({className:'espil-kb-q',html:'<div style="width:22px;height:22px;border-radius:50%;background:#ffb020;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.55);color:#5a3200;font:800 14px/18px Manrope,sans-serif;text-align:center;">?</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(leafletMap);
-      }catch(e){}
-      var zin=document.getElementById('map-zoom-in');
-      var zout=document.getElementById('map-zoom-out');
-      if(zin)zin.onclick=function(){
-        minimapLevelIdx=Math.min(CAULDRON_MINIMAP_LEVELS.length-1,minimapLevelIdx+1);
-        if(leafletMap)leafletMap.setZoom(CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].zoom);
-      };
-      if(zout)zout.onclick=function(){
-        minimapLevelIdx=Math.max(0,minimapLevelIdx-1);
-        if(leafletMap)leafletMap.setZoom(CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].zoom);
-      };
-      /* The wrap is display:none until in-map; Leaflet needs a size refresh
-         once it becomes visible. */
-      setTimeout(function(){if(leafletMap)leafletMap.invalidateSize();},350);
-      setTimeout(function(){if(leafletMap)leafletMap.invalidateSize();},1500);
-    }
-    function updateLeafletMap(){
-      if(!leafletMap||!walkPlayer||!walkPlayer.pos)return;
-      var now=performance.now();
-      if(now-lastMapCenter<200)return;
-      lastMapCenter=now;
-      espilMinimapThemeTick(false); /* MINIMAP THEME: day/night tile check on the same 200 ms cadence */
-      var ll=gameToLatLng(walkPlayer.pos.x,walkPlayer.pos.z);
-      leafletMap.setView(ll,leafletMap.getZoom(),{animate:false});
-      if(playerMarker)playerMarker.setLatLng(ll);
-    }
-    /* Orientation is NEVER forced (Han 2026-11-05, correcting the
-       2026-10-12 landscape lock): the old tryLandscapeLock() requested
-       fullscreen plus an orientation lock to landscape on the ENTER
-       CITY (DIVE) tap - the screen rotated on the tap and released
-       again on the /vancouver navigation. It is removed outright:
-       portrait stays portrait, landscape stays landscape, both pages. */
-    function espilMinimapResize(){
-      if(leafletMap){ try{ leafletMap.invalidateSize(); }catch(e){} }
-    }
-    var espilMinimapResizeT=null;
-    window.addEventListener('resize',function(){
-      if(espilMinimapResizeT)clearTimeout(espilMinimapResizeT);
-      espilMinimapResizeT=setTimeout(espilMinimapResize,200);
-    });
-    function setMapStage(s){
-      mapStage=Math.max(1,Math.min(3,s));
-      var wrap=document.getElementById('minimap-wrap');
-      if(wrap)wrap.setAttribute('data-stage',String(mapStage));
-      if(leafletMap){
-        /* Resize fix (2026-10-17, Han PC round 2 item 3): the single 320 ms
-           call raced the .3 s CSS size transition - any main-thread jank
-           made Leaflet lock in a mid-transition size and nothing ever
-           re-measured, so the fullscreen stage stayed small. Re-measure on
-           transition end plus a short ladder, and on window resize. A
-           correct measure is also what makes Leaflet fetch the tiles the
-           bigger stage needs. */
-        if(wrap)wrap.addEventListener('transitionend',espilMinimapResize,{once:true});
-        setTimeout(espilMinimapResize,60);
-        setTimeout(espilMinimapResize,350);
-        setTimeout(espilMinimapResize,800);
-      }
-    }
-    function cycleMapStage(){
-      /* Mobile revert (Han 2026-11-04): the Batch E coarse-pointer
-         1<->3 toggle, the tap-to-expand handler and the minimize
-         button are REMOVED - one stage ladder for every pointer. */
-      setMapStage(mapStage>=3?1:mapStage+1);
-    }
     var lastFrameT=performance.now();
     function animate(){
       requestAnimationFrame(animate);
@@ -13799,7 +14465,6 @@
         updateProps();
         updateTraffic(dt);
         if(typeof updateTrafficLightVisuals==='function')updateTrafficLightVisuals();
-        updateLeafletMap();
         if(espilP1.layerLive&&espilP1.map&&!espilP1.failed){ /* CUSTOM LAYER: mapScene is drawn inside the map's render pass this frame - the game's own context stays idle (CarInMap conversion, 2026-10-17) */ }
         else renderer.render(mapScene,mapCamera);
         return;
@@ -13814,7 +14479,13 @@
       }
       markers.forEach(function(marker,index){
         marker.getWorldPosition(worldPoint);
-        var facing=worldPoint.clone().normalize().dot(cameraDirection)>.08;
+        /* Click-proxy cut in step with the pin rule (Han 2026-12-20):
+           the proxy stays raycast-visible over exactly the facing
+           range where updateCityPins can show an open city's pin
+           (fading from 0.25, gone below 0.03). The old .08 cut left
+           a band (about 85.4 to 88.3 degrees) where the pin could
+           show while its proxy was already invisible. */
+        var facing=worldPoint.clone().normalize().dot(cameraDirection)>0.03;
         marker.visible=!cityPhaseActive&&facing;
         /* Constant landmark size regardless of zoom; half size while its city is zoomed. No hover scaling. */
         marker.scale.setScalar(marker.userData.baseScale*(marker===selected?.5:1));
@@ -13825,10 +14496,14 @@
         /* ENTRY CONFIRMATION (Han 2026-11-26, directive 1): when the
            entry flow has armed a confirmed zoom-in, the approach's
            arrival IS the entry - spend the arm on startCityEntry
-           instead of painting the info panel. Unarmed arrivals keep
-           the panel exactly as before (native reel picks, the
-           direct-entry and handoff paths). */
-        if(window.__espilZoomEnterArmed){ window.__espilZoomEnterArmed=false; startCityEntry(); }
+           instead of painting the info panel.
+           DIVE BUTTON REMOVED (Han 2026-12-19): the arrival is now
+           the entry for EVERY playable city, armed or not - native
+           reel picks, pin picks, the direct-entry and handoff paths
+           all enter here, and no DIVE button stands anywhere on the
+           path. startCityEntry spends the arm at its own head. The
+           panel still paints for a city that cannot be entered. */
+        if(espilPlayableCity(selected.userData.name)){ startCityEntry(); }
         else showCityInfo(selected);
       }
       renderer.render(scene,camera);

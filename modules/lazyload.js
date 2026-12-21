@@ -1,7 +1,7 @@
 /* __espilLazyLoad v1 - Batch W (2026-11-03): first-use loader for
    the post-entry feature modules. The pair no longer ships eager
-   script tags for social / stall2 / tutorial / panels / store /
-   map-search; this loader dynamic-imports each at the seam that
+   script tags for social / stall2 / tutorial / panels / store;
+   this loader dynamic-imports each at the seam that
    first needs it:
    - tutorial: the espil-dive-start event when the flow emits it,
      and in any case the arrival bundle below. Its own boot watcher
@@ -51,8 +51,6 @@
      must exist before the first buy).
      After it lands, an already-open panel is nudged (aria-hidden
      flip) so the module's open-watchers render it.
-   - map-search: the map key or a click on the minimap wrap; the
-     module's own build poll creates the search form from there.
    - npcs: arrival in a city or the in-map backstop poll - the
      walking pedestrians are a world feature, so they arm with the
      same seams as the arrival bundle; the module self-gates on
@@ -72,6 +70,12 @@
      from the character window in the map, so it arms with the
      arrival bundle. Place-space children never load it: the
      branch above returns before any seam exists there.
+   - comm-portal (PAGE child): a community page child (the
+     espil_community_v1 mark, Han 2026-12-20) arms the presence
+     bundle + comm-portal in its own branch below - the page's
+     visit box and market buy ride the room connection, so
+     this child DOES join, unlike a place child. The street
+     seams never register there either.
    - story: the same seams as npcs - the downtown story quest
      chain (Han decisions rounds 3-4, 2026-11-09/10) is a world
      feature whose NPCs stand in the city from arrival on, so it
@@ -164,8 +168,11 @@
   try { placeMark = JSON.parse(sessionStorage.getItem('espil_store_space_v1') || 'null'); } catch (e) {}
   var placeChild = !!placeMark;
   var arenaChild = !!(placeMark && placeMark.slug === 'arena');
+  var dungeonChild = !!(placeMark && /^dungeon-/.test(placeMark.slug || ''));
   if (placeChild) {
-    if (arenaChild) {
+    if (dungeonChild) {
+      load('panels.js'); load('dungeon-grotto.js');
+    } else if (arenaChild) {
       load('panels.js'); load('cashshop.js');
     } else {
       load('place-space.js'); load('panels.js');
@@ -173,13 +180,37 @@
     window.__espilLazyState = function () {
       var out = {};
       Object.keys(loaded).forEach(function (k) { out[k] = true; });
-      return { loaded: out, loading: Object.keys(loading).filter(function (k) { return !loaded[k]; }), placeChild: true, arenaChild: arenaChild };
+      return { loaded: out, loading: Object.keys(loading).filter(function (k) { return !loaded[k]; }), placeChild: true, arenaChild: arenaChild, dungeonChild: dungeonChild };
+    };
+    return;
+  }
+  /* COMMUNITY PAGE branch (Han 2026-12-20): in a community
+     page child window (the boot shell's espil_community_v1
+     mark in this window's sessionStorage) the arming set is
+     the presence bundle - social.js (the room join the visit
+     box and the chat state read), stall2.js (the market buy
+     settlement), panels.js (the bag + the gear icon seam) -
+     and comm-portal.js itself, which presents the page. No
+     street seam below runs in such a window, and the
+     place-child allowlist above is untouched: this child
+     carries no place mark, and presence.js (an eager tag)
+     connects it to the street room on its own rule, exactly
+     as the page's functions require. */
+  var commMark = null;
+  try { commMark = JSON.parse(sessionStorage.getItem('espil_community_v1') || 'null'); } catch (e) {}
+  if (commMark && commMark.city) {
+    socialBundle();
+    load('comm-portal.js');
+    window.__espilLazyState = function () {
+      var out = {};
+      Object.keys(loaded).forEach(function (k) { out[k] = true; });
+      return { loaded: out, loading: Object.keys(loading).filter(function (k) { return !loaded[k]; }), communityChild: true };
     };
     return;
   }
   window.addEventListener('espil-guide', function (e) {
     var d = e && e.detail; if (!d) return;
-    if (d.type === 'arrival') { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('billboard-video.js'); }
+    if (d.type === 'arrival') { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('billboard-video.js'); load('dungeon-grotto.js'); load('dungeons.js'); load('monsters.js'); }
     if (d.type === 'interior') { storePair(); load('panels.js'); }
   });
   window.addEventListener('espil-party-frame', socialBundle);
@@ -226,7 +257,6 @@
         load('panels.js');
       } else if (label === 'INV') load('panels.js');
       else if (label === 'FRIENDS') socialBundle();
-      else if (label === 'MAP') load('map-search.js');
       return;
     }
     var row = t.closest('[data-sheet], [data-book-go]');
@@ -234,13 +264,11 @@
       var id = row.getAttribute('data-sheet') || row.getAttribute('data-book-go');
       if (id === 'bag') load('panels.js');
       else if (id === 'friends') socialBundle();
-      else if (id === 'map') load('map-search.js');
     }
   }, true);
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('#minimap-wrap')) load('map-search.js');
     if (t.closest('#bldg-panel, #bldg-opts')) storePair();
   }, true);
   /* Backstop poll: being in the map arms the presence-adjacent
@@ -250,7 +278,7 @@
      interception must be resident before the Enter click. 600 ms,
      and each arm is a no-op once loaded. */
   setInterval(function () {
-    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('billboard-video.js'); }
+    if (document.body && document.body.classList.contains('in-map')) { socialBundle(); load('cashshop.js'); load('comm-portal.js'); load('billboard-video.js'); load('monsters.js'); }
     if (window.__espilInside) storePair();
     var bp = document.getElementById('bldg-panel');
     if (bp && bp.getAttribute('aria-hidden') === 'false') load('store-page-link.js');

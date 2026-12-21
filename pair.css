@@ -522,69 +522,6 @@
     .ms-hp > i { background:linear-gradient(90deg,#ff5f6d,#ff9a5a); width:100%; }
     .ms-mp > i { background:linear-gradient(90deg,#3fa7ff,#7dfce6); width:100%; }
     .ms-exp > i { background:linear-gradient(90deg,#a3e635,#4ade80); width:0%; }
-    /* QA #7 (2026-10-09): minimap top-right, player-centered. */
-    /* Han 2026-10-09: 3-stage map (minimap → district → fullscreen), OSM tiles, +/- zoom, M key cycles. */
-    #minimap-wrap {
-      /* Han 2026-10-16 #15: minimap copies the cauldron-test frame -
-         wood border, gold inner ring, cream outer ring (stages unchanged). */
-      position:fixed; z-index:30; top:calc(64px + env(safe-area-inset-top)); right:14px;
-      width:140px; height:140px; border-radius:50%; overflow:hidden;
-      border:4px solid #3a2416;
-      background:#07130e;
-      box-shadow:inset 0 0 0 3px #d9b678, 0 12px 28px rgba(0,0,0,.45), 0 0 0 2px rgba(255,244,207,.24);
-      transition:width .3s, height .3s, border-radius .3s;
-    }
-    #minimap-wrap[data-stage="2"] {
-      /* Batch A10 (Han 2026-11-02 #10): stage 2 was a 430x330 rounded
-         rectangle that read as an ellipse. It is now a true circle -
-         one shared min() for width and height, so the two can never
-         diverge - at 400px, slightly larger than the old average
-         dimension (380px). */
-      width:min(400px,calc(100vw - 32px),calc(100vh - 32px)); height:min(400px,calc(100vw - 32px),calc(100vh - 32px)); border-radius:50%; transform:none;
-    }
-    #minimap-wrap[data-stage="3"] {
-      top:0; right:0; width:100vw; height:100vh; border-radius:0; border:none; z-index:70;
-    }
-    #minimap { width:100%; height:100%; }
-    /* Minimap attribution - minimum form (Han 2026-11-26 item 5):
-       the credit is a licence obligation and stays - full text,
-       both links, legible at all times - but the stock Leaflet
-       strip (white 80% box, 12px, margin 0) spanned the full
-       width of the stage-1 disc (100% wide, 25.5% high on the
-       132px desktop frame; 30.5% high on mobile landscape) and
-       in mobile portrait its box ran 4.7px past the frame's
-       left edge (94.7px on a 90px frame). Minimum form: 9px
-       cream on the frame's own dark green at half alpha,
-       right-aligned, wrapped inside the frame; the Leaflet
-       corner and the control are both capped at the frame
-       width so the box can never exceed it. Mapbox permits
-       adjusting the attribution's font color and size to
-       match the theme while it stays legible
-       (docs.mapbox.com/help/dive-deeper/attribution). */
-    #minimap .leaflet-bottom.leaflet-right { max-width:100%; }
-    #minimap .leaflet-control-attribution {
-      background:rgba(7,19,14,.55);
-      color:rgba(246,240,224,.94);
-      font-size:9px; line-height:1.35;
-      padding:1px 5px;
-      max-width:100%; box-sizing:border-box;
-      white-space:normal; text-align:right;
-      border-radius:7px 0 0 0;
-    }
-    #minimap .leaflet-control-attribution a { color:inherit; text-decoration:none; }
-    #minimap .leaflet-control-attribution a:hover,
-    #minimap .leaflet-control-attribution a:focus { text-decoration:underline; }
-    #minimap-wrap[data-stage="1"] .map-zoom-controls { display:none; }
-    .map-zoom-controls {
-      position:absolute; z-index:10; right:8px; top:8px; display:flex; gap:6px;
-    }
-    .map-zoom-btn {
-      width:32px; height:32px; border-radius:50%; border:2px solid #d9b678;
-      background:rgba(8,8,12,.66); color:#fff4cf; font:700 18px/1 "Manrope",sans-serif;
-      cursor:pointer; display:grid; place-items:center;
-    }
-    .map-zoom-btn:hover { background:rgba(60,44,20,.8); }
-    body:not(.in-map) #minimap-wrap { display:none !important; }
     /* QA hotbar (2026-10-08): desktop = keyboard layout (1234/QWER/ASDF) + menu keys on right. */
     /* Han 2026-10-09: left/right split — keyboard left, menu right (center clear for interact UI). */
     /* Han 2026-10-11 #8: 10% more space from border. */
@@ -665,24 +602,6 @@
         0 8px 24px rgba(0,0,0,.5),
         0 16px 40px rgba(0,0,0,.3);
     }
-    /* 3D minimap */
-    #minimap-wrap {
-      box-shadow:
-        0 0 18px rgba(80,232,220,.15),
-        inset 0 2px 6px rgba(0,0,0,.4),
-        0 10px 30px rgba(0,0,0,.5),
-        0 20px 50px rgba(0,0,0,.3);
-      transform:perspective(800px) rotateY(3deg);
-    }
-    .map-zoom-btn {
-      box-shadow:
-        inset 0 2px 3px rgba(255,255,255,.15),
-        inset 0 -2px 4px rgba(0,0,0,.4),
-        0 4px 8px rgba(0,0,0,.4);
-      transition:transform .15s ease;
-    }
-    .map-zoom-btn:hover { transform:translateZ(4px) scale(1.1); }
-    .map-zoom-btn:active { transform:translateZ(-1px) scale(.95); }
     /* 3D pill buttons (topbar) */
     .pill-btn {
       box-shadow:
@@ -754,14 +673,14 @@
     .set-card .set-note{margin:10px 0 0;font:500 .66rem/1.6 "Manrope",sans-serif;color:rgba(220,255,238,.5);}
     .kb-main { display:flex; flex-direction:column; gap:5px; }
     #item-row { display:flex; gap:5px; }
-    #move-row { display:grid; grid-template-columns:repeat(4, 44px); gap:5px; }
-    .kb-menu { display:grid; grid-template-columns:repeat(2, 44px); gap:5px; }
+    #move-row { display:grid; grid-template-columns:repeat(4, 48px); gap:5px; }
+    .kb-menu { display:grid; grid-template-columns:repeat(2, 48px); gap:5px; }
     /* Han re-check 2026-10-17 #5: the quickbar copies the cauldron-test
        layout - bottom-right, 5-column grid of 42px square gold slots.
        (The cauldron hotkey strip is display:none there, so it is not used.) */
     #quickbar {
       position:fixed; z-index:30; right:16px; bottom:calc(18px + env(safe-area-inset-bottom));
-      display:grid; grid-template-columns:repeat(5,42px); gap:6px; padding:7px;
+      display:grid; grid-template-columns:repeat(5,52px); gap:7px; padding:8px;
       border-radius:12px; background:rgba(8,8,12,.3);
       border:2px solid rgba(255,221,140,.42);
       backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
@@ -770,38 +689,43 @@
     }
     body:not(.in-map) #quickbar { display:none !important; }
     #quickbar .kb-main, #quickbar .kb-menu, #quickbar .kb-row { display:contents; }
+    /* BUTTON PACKAGE (Han 2026-12-19): the bottom row grows
+       to 52 px and takes the shared game face - warm wood
+       gradient, wood-brown border with a gold inner line,
+       cream label - one treatment for every slot in the
+       row, the Zealandia cream/wood grammar. */
     #quickbar .move-slot {
-      position:relative; width:42px; height:42px; display:block; padding:0;
-      border-radius:8px; border:1px solid rgba(255,221,140,.45);
-      background:rgba(0,0,0,.36); color:#fff2bf;
-      box-shadow:inset 0 0 14px rgba(255,210,110,.14);
+      position:relative; width:52px; height:52px; display:block; padding:0;
+      border-radius:10px; border:2px solid #6b4a2f;
+      background:linear-gradient(180deg,rgba(84,56,31,.93),rgba(36,22,8,.95)); color:#fff2bf;
+      box-shadow:inset 0 0 0 1px rgba(255,217,122,.5), inset 0 0 14px rgba(255,210,110,.14), 0 3px 8px rgba(0,0,0,.35);
       font-weight:950; text-shadow:0 2px 4px rgba(0,0,0,.9);
     }
     #quickbar .move-slot .key {
       position:absolute; left:4px; top:2px; transform:none;
-      font-size:9px; font-weight:950; color:rgba(255,244,207,.72); text-shadow:none;
+      font-size:10px; font-weight:950; color:rgba(255,244,207,.72); text-shadow:none;
     }
     #quickbar .move-slot .sicon {
-      position:absolute; inset:0; display:grid; place-items:center; font-size:17px; line-height:1;
+      position:absolute; inset:0; display:grid; place-items:center; font-size:21px; line-height:1;
     }
-    #quickbar .move-slot .sicon img { width:24px; height:24px; }
+    #quickbar .move-slot .sicon img { width:30px; height:30px; }
     #quickbar .move-slot .mn {
-      position:absolute; right:4px; bottom:2px; font-size:8px; font-weight:700; color:#ffe8a0; letter-spacing:0;
+      position:absolute; right:4px; bottom:2px; font-size:10px; font-weight:700; color:#ffe8a0; letter-spacing:0;
     }
     #quickbar .move-slot.is-locked { opacity:.5; border-style:dashed; }
     @media (pointer:coarse) {
-      #quickbar { grid-template-columns:repeat(5,38px); right:12px; }
+      #quickbar { grid-template-columns:repeat(5,48px); right:12px; }
     }
     /* Mobile: keep pre-hotbar layout (not keyboard, not single-row hotbar). */
     @media (pointer:coarse) {
       .skill-bar { display:block; left:12px; right:auto; transform:none; bottom:calc(12px + env(safe-area-inset-bottom)); padding:0; }
-      #move-row { display:grid; grid-template-columns:repeat(4, 44px); gap:5px; }
+      #move-row { display:grid; grid-template-columns:repeat(4, 48px); gap:5px; }
       #item-row { display:flex; gap:5px; margin-top:5px; }
       .kb-menu { display:none; }
     }
     /* QA skill theme (2026-10-08, Han): Tree/Nature — living tree, branches, leaves, growth rings. */
     .move-slot {
-      position:relative; width:44px; height:44px; appearance:none; cursor:pointer;
+      position:relative; width:48px; height:48px; appearance:none; cursor:pointer;
       border:2px solid #6b4a2f; border-radius:50%;
       background:radial-gradient(circle at 50% 40%, #2d4a2f 0%, #1a2e1c 70%, #0f1d10 100%);
       box-shadow:0 0 12px rgba(63,125,68,.35), inset 0 0 8px rgba(107,74,47,.3);
@@ -1228,12 +1152,11 @@
       }
       #quickbar { display:flex; flex-wrap:wrap; align-items:flex-end; left:31vw; right:auto; bottom:calc(3.5vh + min(11vh,16vw) + 1.2vmin); width:calc(4 * 5.4vmin + 3 * 0.8vmin); padding:0; background:none; border:none; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
       #quickbar .kb-menu, #quickbar #item-row { display:none; }
-      #quickbar #move-row { display:grid; grid-template-columns:repeat(4, 5.4vmin); gap:0.8vmin; order:1; }
-      #quickbar .move-slot { width:5.4vmin; height:5.4vmin; }
+      #quickbar #move-row { display:grid; grid-template-columns:repeat(4, max(48px,5.4vmin)); gap:0.8vmin; order:1; }
+      #quickbar .move-slot { width:max(48px,5.4vmin); height:max(48px,5.4vmin); }
       #quickbar .move-slot .sicon { font-size:.8rem; }
       #quickbar .move-slot .mn { font-size:.34rem; }
       .map-status { width:30vw; }
-      #minimap-wrap { width:20vh; height:20vh; }
       .chat-window { left:2vw; bottom:3vh; width:27vw; padding:8px; }
       .chat-head { display:none; }
       .chat-log { min-height:0; max-height:24vh; gap:2px; padding:0 0 4px; font-size:.68rem; }
@@ -1286,17 +1209,6 @@
       background:linear-gradient(180deg,#fffaf0,#f1e6cd);
       box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 2px 6px rgba(59,47,40,.18);
     }
-    .city-info-enter {
-      display:block; width:100%; padding:14px; border-radius:12px; cursor:pointer;
-      border:1px solid rgba(134,238,228,.45); background:linear-gradient(180deg,rgba(10,36,42,.9),rgba(3,16,20,.9));
-      color:#eafffd; font:800 .9rem/1 "Manrope",sans-serif; letter-spacing:.3em; text-indent:.3em;
-      box-shadow:0 3px 12px rgba(0,0,0,.45),0 0 18px rgba(81,217,208,.12);
-      transition:border-color .18s,box-shadow .18s,transform .12s,background .18s;
-    }
-    .city-info-enter:hover { border-color:rgba(134,238,228,.8); background:linear-gradient(180deg,rgba(14,48,56,.95),rgba(4,20,26,.95)); box-shadow:0 3px 14px rgba(0,0,0,.5),0 0 26px rgba(81,217,208,.35); transform:translateY(-1px); }
-    .city-info-enter:active { transform:none; }
-    .city-info-enter.is-disabled { opacity:.35; cursor:not-allowed; filter:grayscale(.6); }
-    .city-info-enter.is-disabled:hover { transform:none; box-shadow:none; }
     .city-info-credit { margin:12px 0 0; font:500 .6rem/1.6 "Manrope",sans-serif; letter-spacing:.03em; color:rgba(199,225,225,.5); text-align:center; }
     @media (max-width:640px) {
       .city-info {
@@ -1566,6 +1478,41 @@
       from{background-position:0 0, 0 0, 0 0, 0 0, 115% 0}
       to{background-position:0 0, 0 0, 0 0, 0 0, -35% 0}
     }
+    /* Loading presentation (Han 2026-12-19): the glass is now a
+       decorative mark only - the loading meaning is carried by this
+       panel under it. Title, a left-to-right bar and a percentage
+       driven by the same --p the driver publishes, and a status line
+       naming the real stage currently loading. Cream/wood grammar
+       and values from the espil-ui-theme tokens, as in the sign-in
+       modal block above. */
+    #loader .espil-load-panel{
+      width:min(340px,84vw); box-sizing:border-box; text-align:left;
+      background:linear-gradient(180deg,#fffbf0,#fff3dc);
+      border:2px solid #d9b380; border-radius:14px;
+      box-shadow:0 18px 44px rgba(0,0,0,.45), inset 0 -3px 0 rgba(207,169,111,.35);
+      color:#5a4020; padding:14px 18px 13px;
+    }
+    #loader .espil-load-title{
+      font:800 .82rem/1 "Manrope",sans-serif; letter-spacing:.34em;
+      text-transform:uppercase; color:#6b4a1f; margin-bottom:10px;
+    }
+    #loader .espil-load-bar{
+      height:14px; border-radius:999px; background:#ffedcb;
+      border:2px solid #cfa96f; overflow:hidden;
+      box-shadow:inset 0 2px 4px rgba(90,64,32,.25);
+    }
+    #loader .espil-load-fill{
+      height:100%; width:calc(var(--p,0)*1%);
+      background:linear-gradient(180deg,#ffb84d,#f08c1a);
+      box-shadow:inset 0 -3px 0 rgba(217,127,16,.55);
+      transition:width .12s linear;
+    }
+    #loader .espil-load-row{
+      display:flex; justify-content:space-between; align-items:baseline;
+      gap:12px; margin-top:9px;
+    }
+    #loader .espil-load-status{font:600 .78rem/1.25 "Manrope",sans-serif; color:#8a6a3b}
+    #loader .espil-load-pct{font:800 .95rem/1 "Manrope",sans-serif; color:#5a4020; font-variant-numeric:tabular-nums}
     body.loading{overflow:hidden}
     @media (prefers-reduced-motion: reduce){
       #loader .wave, #loader .bubble, #loader .swirl i, #loader .slosh, #loader .surface, #loader .water::after, #loader .glass-shine{animation:none}
@@ -1579,7 +1526,7 @@
     html, body { height:100dvh; }
     .earth-frame { height:100dvh; min-height:0; }
     .joystick { position:fixed; left:auto; right:max(12px,2.5vw); bottom:calc(clamp(104px,15vh,168px) + env(safe-area-inset-bottom,0px)); width:clamp(84px,13vmin,120px); height:clamp(84px,13vmin,120px); }
-    #quickbar { right:max(10px,1.5vw); bottom:calc(clamp(10px,2.2vh,18px) + env(safe-area-inset-bottom,0px)); grid-template-columns:repeat(5,clamp(30px,8.5vw,42px)); max-width:calc(100vw - 20px); }
+    #quickbar { right:max(10px,1.5vw); bottom:calc(clamp(10px,2.2vh,18px) + env(safe-area-inset-bottom,0px)); grid-template-columns:repeat(5,clamp(48px,8.5vw,52px)); max-width:calc(100vw - 20px); }
     .chat-window { left:max(10px,1.5vw); bottom:calc(clamp(10px,2.2vh,18px) + env(safe-area-inset-bottom,0px)); max-height:42dvh; }
     .map-attack { right:clamp(84px,11vw,118px); bottom:calc(clamp(70px,11vh,104px) + env(safe-area-inset-bottom,0px)); width:clamp(52px,9vmin,76px); height:clamp(52px,9vmin,76px); }
     .map-jump { right:max(12px,2vw); bottom:calc(clamp(70px,11vh,104px) + env(safe-area-inset-bottom,0px)); width:clamp(52px,9vmin,76px); height:clamp(52px,9vmin,76px); }
@@ -1645,9 +1592,6 @@
     .st-sub,.st-foot,.st-knsub { color:rgba(232,220,192,.65); }
     .st-study { background:linear-gradient(180deg,#8a5a2b,#6e4520); border-color:#54381f; box-shadow:0 2px 8px rgba(40,25,8,.4); }
     .st-desc { background:#241708; border-color:rgba(169,126,70,.5); }
-    /* minimap zoom buttons */
-    .map-zoom-btn { border-color:#a97e46; background:rgba(42,29,16,.78); }
-    .map-zoom-btn:hover { background:rgba(62,42,22,.88); }
     /* gate: sign-in / notice modals */
     .modal {
       background-image:linear-gradient(180deg,rgba(46,29,15,.97),rgba(28,18,9,.96)),url("assets/tex/logwood.jpg");
@@ -1919,7 +1863,6 @@
          exit buttons are gone on touch. (#map-attack and
          #sprint-toggle are already display:none !important above.) */
       #move-row, #item-row, #kb-menu,
-      .map-zoom-controls,
       body.in-map #city-settings, body.in-map #city-exit { display:none !important; }
       /* The three kept controls paint above the quickbar cluster
          (equal z-index today, and the quickbar comes later in the
@@ -1953,7 +1896,6 @@
          the stack coherent if it ever returns. */
       body #espil-loc { top:calc(86px + env(safe-area-inset-top,0px)); }
       .map-status { top:calc(94px + env(safe-area-inset-top,0px)); }
-      #minimap-wrap { top:calc(120px + env(safe-area-inset-top,0px)); }
       /* Presence transients (their styles are injected later by
          presence.js - the !important here is what lets this earlier
          sheet win). HUD3 composition zones: portrait - the DM chip
@@ -2003,32 +1945,11 @@
        expanded mobile chat's log centre). Click-through everywhere. */
     #espil-map-guidance { pointer-events:none; }
 
-    /* ==== Mobile minimap size (Han 2026-11-06: smaller, tap to
-       expand) ====
-       On touch the resting (stage-1) minimap halves: 10vh a side
-       with a 52px floor (in a 390px-tall landscape viewport 10vh
-       alone is 39px - too small to read as a map at all). Tapping
-       the minimap toggles the .mm-big expanded view (the tap
-       handler lives in mmo-hud.js; Leaflet re-measures through the
-       monolith's own debounced window-resize path, so the canvas
-       follows the CSS size instead of stretching). The expanded
-       size is capped on BOTH viewport axes so the circle always
-       fits on screen - min(78vw, 78dvh), plus the height left
-       under its own 120px top edge (in a 390px-tall landscape
-       viewport 78dvh alone would push the circle 34px past the
-       bottom edge). Only the height shrank -
-       the top edge stays at 120px, so the location pill above it
-       (top:86 in the block above) does not move. Both rules are
-       scoped to data-stage="1" - the district and fullscreen
-       stages keep their own sizes - and the .mm-big rule outranks
-       the shrink rule while it is on. The tutorial chip's matching
-       right-column anchor (directly under this shrunk circle)
-       lives in tutorial.js; its coarse top is derived from this
-       exact size (120px top + max(52px,10vh) + 8px gap). */
-    @media (pointer:coarse) {
-      #minimap-wrap[data-stage="1"] { width:max(52px,10vh); height:max(52px,10vh); }
-      #minimap-wrap[data-stage="1"].mm-big { width:min(78vw,78dvh,calc(100dvh - 136px)); height:min(78vw,78dvh,calc(100dvh - 136px)); }
-    }
+    /* ==== Mobile minimap size REMOVED (2026-12-20): the minimap
+       surface was discarded whole (Scope A), so its coarse size
+       rules and the .mm-big expanded rule are gone with it. The
+       tutorial chip's coarse top in tutorial.js was derived from
+       the old size; the chip simply keeps its current offset. */
 
     /* ==== Landing restructure (Han 2026-11-11) ====
        The first landing step is a three-entry list (Login / Sign-up /

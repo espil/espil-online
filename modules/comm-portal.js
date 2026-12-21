@@ -99,6 +99,26 @@
    and its city branding; structure and tab grammar stay
    common. The market is untouched.
 
+   PAGE FORM (Han 2026-12-20, community-page package): the
+   center is no longer presented as the in-page dock. The
+   community button opens a NEW POPUP WINDOW on the community
+   PAGE, on the platform's own popup contract (the
+   store-page-link pattern): the parent opens /<city>/community/
+   in a named popup, the boot shell at that address marks the
+   child (espil_community_v1) and hands it to the city game
+   page, and the parent world PAUSES (rAF held, BGM parked,
+   overlay up) until the child posts its close or polls
+   closed. THIS module is both halves: in a street window it
+   is the opener + pause core; in the marked child it
+   presents the SAME window DOM as a full page (the .ep-page
+   form) - same tabs, same content sources, same buy path,
+   nothing forked. The visit actions hand back to the parent
+   (the street is there): the child posts
+   'espil-community-visit' and leaves; the parent resumes and
+   opens the stall view. lazyload.js carries the child's
+   arming branch (the presence bundle + this module); the
+   place-child allowlist is untouched.
+
    Module sources are TAGLESS (house rule) - no script tags here.
 
    V2 (2026-11-26, Han items 8 + 9): every string this module
@@ -137,6 +157,27 @@
     };
     return;
   }
+
+  /* COMMUNITY PAGE modes (Han 2026-12-20): PAGE is this
+     window carrying the boot shell's espil_community_v1
+     mark - the popup child, where the center presents as a
+     full page. Without the mark this is a street window,
+     where open() runs the popup opener further below. The
+     handoff (localStorage, written by the opener an instant
+     before window.open - the dungeon handoff's pattern)
+     carries the requested tab and the parent's own room id,
+     so the page's visit box can keep the parent's socket out
+     of its people list; it is honoured only while fresh
+     (5 min). */
+  var commMark = null;
+  try { commMark = JSON.parse(sessionStorage.getItem('espil_community_v1') || 'null'); } catch (e) {}
+  var PAGE = !!(commMark && commMark.city);
+  var commHandoff = null;
+  try { commHandoff = JSON.parse(localStorage.getItem('espil_community_handoff_v1') || 'null'); } catch (e) {}
+  if (commHandoff && (Date.now() - (commHandoff.at || 0) > 5 * 60 * 1000)) commHandoff = null;
+  function handoffTab() { return (commHandoff && (commHandoff.tab === 'main' || commHandoff.tab === 'market')) ? commHandoff.tab : null; }
+  function handoffParentSid() { return (commHandoff && commHandoff.parentSid) ? String(commHandoff.parentSid) : ''; }
+  var commChild = null, commPoll = null, commAcked = false, commChildCity = null;
 
   var LS_TAB = 'espil_portal_tab';
   var FEED_KEEP = 50;
@@ -367,9 +408,31 @@
       '.eph-album img{width:100%;border-radius:6px;border:1px solid #b7c9d8;display:block}' +
       '.eph-album figcaption{font-size:11.5px;color:#6b7683;padding-top:4px}';
     document.head.appendChild(st);
+    if (PAGE) {
+      /* PAGE FORM geometry: the window IS the page - it fills
+         the child window edge to edge over a dark wood ground,
+         the card framed in the batch's wood/gold game
+         treatment (wood border, gold ring), the body centred
+         as a page column, the avatar stage taller. The
+         center's own minihompy card language inside is
+         untouched. Hit areas already stand at the 48 px floor
+         (tabs 52 px, close 48 px, market controls 48 px). */
+      var pst = document.createElement('style');
+      pst.id = 'espil-portal-page-style';
+      pst.textContent =
+        '#espil-portal-window.ep-page{top:0;left:0;right:0;width:100vw;height:100dvh;z-index:99980;background:#241708}' +
+        '#espil-portal-window.ep-page .epw-card{border:3px solid #6b4a2f;border-radius:0;box-shadow:inset 0 0 0 2px #ffd97a;padding:20px 26px 16px}' +
+        '#espil-portal-window.ep-page .epw-body{width:100%;max-width:1160px;margin:0 auto}' +
+        '#espil-portal-window.ep-page .epw-close{background:#6b4a2f;border:2px solid #ffd97a;color:#ffe9b8;border-radius:8px}' +
+        '#espil-portal-window.ep-page .epw-close:hover{background:#7d5836}' +
+        '#espil-portal-window.ep-page .eph-stage{height:320px}' +
+        '@media (max-width:820px){#espil-portal-window.ep-page .epw-card{padding:12px 12px 10px}}';
+      document.head.appendChild(pst);
+    }
 
     winEl = document.createElement('div');
     winEl.id = 'espil-portal-window';
+    if (PAGE) winEl.classList.add('ep-page');
     winEl.setAttribute('aria-hidden', 'true');
     winEl.innerHTML =
       '<div class="epw-card" role="dialog" id="ep-card">' +
@@ -440,7 +503,14 @@
          the same press also open the settings panel (the
          pre-package outcome measured at the v2 gate). */
       if (e.key !== 'Escape' || e.__espilEscBacked) return;
-      if (winEl && winEl.classList.contains('open')) { e.__espilEscBacked = true; close(); }
+      if (winEl && winEl.classList.contains('open')) {
+        e.__espilEscBacked = true;
+        /* PAGE FORM: ESC is back ONE layer (the standing
+           canon) - an open market sheet backs to the list
+           before a press may leave the page. */
+        if (PAGE && curTab === 'market' && mkt.expanded) { mkt.expanded = null; mkt.confirmKey = null; renderMarket(); return; }
+        close();
+      }
     });
     renderComposer();
   }
@@ -559,9 +629,7 @@
     });
     Array.prototype.forEach.call(listEl.querySelectorAll('[data-ep-stall]'), function (b) {
       b.addEventListener('click', function () {
-        var sid = b.getAttribute('data-ep-stall');
-        close();
-        if (window.__espilStallView) window.__espilStallView(sid);
+        visitStall(b.getAttribute('data-ep-stall'));
       });
     });
   }
@@ -629,10 +697,15 @@
        state stay; only the open state ends. This listener is
        registered when the module lands - the arrival bundle is
        what loads it - so the entry dive itself never trips it. */
-    if (winEl && winEl.classList.contains('open')) close();
+    if (!PAGE && portalOpen()) close();
   });
   window.addEventListener('espil-dive-start', function () {
-    if (winEl && winEl.classList.contains('open')) close();
+    /* PAGE FORM: this window's own arrival dive is how the
+       page got here - it never closes the page. In a street
+       window the standing widget rule stands: a dive closes
+       the surface, which there means the page child
+       (close() carries that meaning in a street window). */
+    if (!PAGE && portalOpen()) close();
   });
 
   /* ---------------- market (phase 2) ----------------
@@ -941,9 +1014,7 @@
     });
     Array.prototype.forEach.call(mktRoot.querySelectorAll('[data-epm-visit]'), function (b) {
       b.addEventListener('click', function () {
-        var sid = b.getAttribute('data-epm-visit');
-        close();
-        if (window.__espilStallView) window.__espilStallView(sid);
+        visitStall(b.getAttribute('data-epm-visit'));
       });
     });
   }
@@ -1092,7 +1163,12 @@
     if (box) {
       var st = chatState();
       var me = mySid();
-      var others = ((st && st.users) || []).filter(function (u) { return u && String(u.id) !== me; });
+      /* PAGE FORM: the parent's socket is the same player
+         (the street window, paused under its overlay) - it
+         is not a person to visit, so the handoff's parent id
+         is filtered beside the page's own. */
+      var parentSid = PAGE ? handoffParentSid() : '';
+      var others = ((st && st.users) || []).filter(function (u) { return u && String(u.id) !== me && String(u.id) !== parentSid; });
       if (!st || !st.joined || !others.length) {
         box.innerHTML = '<div class="eph-visit-none">' + esc(T('ccVisitEmpty')) + '</div>';
       } else {
@@ -1109,9 +1185,7 @@
         });
         Array.prototype.forEach.call(box.querySelectorAll('[data-ep-visit]'), function (b) {
           b.addEventListener('click', function () {
-            var sid = b.getAttribute('data-ep-visit');
-            close();
-            if (window.__espilStallView) window.__espilStallView(sid);
+            visitStall(b.getAttribute('data-ep-visit'));
           });
         });
       }
@@ -1404,31 +1478,209 @@
     if (e && e.target && e.target.id === 'opt-lang') setTimeout(rerenderOpen, 0);
   });
 
-  /* ---------------- open / close ---------------- */
-  function portalEvent() {
+  /* ---------------- the popup page (Han 2026-12-20) --------
+     The street half follows the platform's popup contract
+     (store-page-link.js - the store / place pattern) step for
+     step: a named popup on the community address, the parent
+     world paused by holding rAF callbacks (timers - the
+     presence heartbeat included - deliberately keep running,
+     so the session stays alive), the BGM parked, an overlay
+     up, and resume on the child's own close message or on
+     the handle polling closed, whichever first. The pause
+     wrap composes with store-page-link's own wrap: each
+     holds only under its own flag and flushes through the
+     rAF it captured. Installed in street windows only - a
+     page child never pauses itself. */
+  var commOrigRAF = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : null;
+  var commOrigCancel = window.cancelAnimationFrame ? window.cancelAnimationFrame.bind(window) : null;
+  var commHeld = new Map();
+  var commNextId = 1 << 21;
+  var commPaused = false;
+  window.__espilCommunityPaused = false;
+  if (!PAGE && commOrigRAF) {
+    window.requestAnimationFrame = function (cb) {
+      if (commPaused) { var id = commNextId++; commHeld.set(id, cb); return id; }
+      return commOrigRAF(cb);
+    };
+    if (commOrigCancel) {
+      window.cancelAnimationFrame = function (id) {
+        if (commHeld.has(id)) { commHeld.delete(id); return; }
+        return commOrigCancel(id);
+      };
+    }
+  }
+  function setCommPaused(on) {
+    commPaused = on; window.__espilCommunityPaused = on;
+    if (!on && commOrigRAF) {
+      var cbs = Array.from(commHeld.values()); commHeld.clear();
+      cbs.forEach(function (cb) { commOrigRAF(cb); });
+    }
+  }
+  var commBgmState = null;
+  function pauseCommBgm() {
+    var a = document.getElementById('bgm');
+    if (!a || commBgmState) return;
+    commBgmState = { wasPlaying: !a.paused && !a.ended, volume: a.volume, muted: !!a.muted };
+    try { a.pause(); } catch (e) {}
+  }
+  function resumeCommBgm() {
+    var a = document.getElementById('bgm');
+    var st = commBgmState; commBgmState = null;
+    if (!a || !st) return;
+    try { a.volume = st.volume; a.muted = st.muted; } catch (e) {}
+    if (st.wasPlaying) { var p = null; try { p = a.play(); } catch (e) {} if (p && p.catch) p.catch(function () {}); }
+  }
+  var commOverlay = null;
+  function showCommOverlay() {
+    hideCommOverlay();
+    commOverlay = document.createElement('div');
+    commOverlay.id = 'espil-community-paused-overlay';
+    commOverlay.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(5,12,15,.72);' +
+      'display:flex;align-items:center;justify-content:center;font-family:Manrope,sans-serif;';
+    commOverlay.innerHTML = '<div style="text-align:center;color:#eafffd;max-width:420px;padding:24px;">' +
+      '<div style="font-weight:900;letter-spacing:.14em;font-size:1rem;color:#8ef7e8;">COMMUNITY IS OPEN</div>' +
+      '<p style="font-size:.86rem;line-height:1.6;opacity:.9;">The street world is paused while the community page is open.<br/>Close the community page to return - the world resumes exactly where it stopped.</p></div>';
+    document.body.appendChild(commOverlay);
+  }
+  function hideCommOverlay() { if (commOverlay) { commOverlay.remove(); commOverlay = null; } }
+  function commCityKey() {
+    var rk = roomKey();
+    if (rk) return rk;
+    try { return window.__espilCityKey || 'vancouver'; } catch (e) { return 'vancouver'; }
+  }
+  function pageChildOpen() { return !!(commChild && !commChild.closed); }
+  function openCommunityPage(tab) {
+    if (pageChildOpen()) { try { commChild.focus(); } catch (e) {} return; }
+    var city = commCityKey();
+    var wantTab = (tab === 'main' || tab === 'market') ? tab : null;
+    try { localStorage.setItem('espil_community_handoff_v1', JSON.stringify({ city: city, tab: wantTab, parentSid: mySid(), at: Date.now() })); } catch (e) {}
+    commChild = window.open('/' + city + '/community/', 'espil-community-' + city, 'popup,width=1280,height=820');
+    if (!commChild) {
+      commChild = null;
+      if (window.__espilToast) window.__espilToast('Popup blocked - allow popups to open the community page.');
+      return;
+    }
+    commChildCity = city;
+    commAcked = false;
+    pauseCommBgm();
+    setCommPaused(true);
+    showCommOverlay();
+    clearInterval(commPoll);
+    commPoll = setInterval(function () { if (!commChild || commChild.closed) resumeCommunity('poll'); }, 500);
+    portalEvent();
+  }
+  function resumeCommunity(how) {
+    if (!commChild && !commPaused) return;
+    clearInterval(commPoll); commPoll = null;
+    commChild = null; commChildCity = null;
+    hideCommOverlay();
+    setCommPaused(false);
+    resumeCommBgm();
+    if (window.__espilToast && how) window.__espilToast('Welcome back - the world resumed.');
+    portalEvent();
+  }
+  function closeCommunityPage() {
+    if (pageChildOpen()) { try { commChild.close(); } catch (e) {} }
+    resumeCommunity(null);
+  }
+  window.addEventListener('message', function (e) {
+    if (PAGE || !commChild || e.source !== commChild) return;
+    var d = e.data || {};
+    if (d.type === 'espil-community-open') commAcked = true;
+    else if (d.type === 'espil-community-close') resumeCommunity('message');
+    else if (d.type === 'espil-community-visit') {
+      var sid = d.sid;
+      resumeCommunity('message');
+      if (sid && window.__espilStallView) window.__espilStallView(sid);
+    }
+  });
+
+  /* ---------------- the page half (the marked child) ------- */
+  var COMM_CITY_ROUTES = { vancouver: '/Vancouver', auckland: '/Auckland', tokyo: '/Tokyo',
+                           newyork: '/NewYork', paris: '/Paris', london: '/London' };
+  function postToOpener(type, extra) {
     try {
-      window.dispatchEvent(new CustomEvent('espil-portal-state', {
-        detail: { open: !!(winEl && winEl.classList.contains('open')), tab: curTab }
-      }));
+      if (!window.opener || window.opener.closed) return;
+      var msg = { type: type, city: commMark ? commMark.city : '' };
+      if (extra) { for (var k in extra) msg[k] = extra[k]; }
+      window.opener.postMessage(msg, location.origin);
     } catch (e) {}
   }
-  function open(tab) {
+  function leavePage(viaVisit) {
+    ccsSetOpen(false);
+    stopMarketTimer();
+    if (!viaVisit) postToOpener('espil-community-close');
+    /* The mark dies before any same-window fallback, exactly
+       as the place-space door clears its own mark: a street
+       boot in this window must never read itself as a page
+       child. */
+    try { sessionStorage.removeItem('espil_community_v1'); } catch (e) {}
+    var route = COMM_CITY_ROUTES[commMark && commMark.city] || '/Vancouver';
+    if (window.opener && !window.opener.closed) {
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 60);
+      setTimeout(function () { if (!window.closed) location.replace(route); }, 1000);
+    } else {
+      location.replace(route);
+    }
+  }
+  function visitStall(sid) {
+    /* The one visit action (in-room, stall up - the feed's
+       rule). PAGE FORM: the stall stands in the street
+       window, so the visit is handed to the opener and the
+       page leaves; the parent resumes and opens the stall
+       view there. */
+    if (PAGE) { postToOpener('espil-community-visit', { sid: sid }); leavePage(true); return; }
+    close();
+    if (window.__espilStallView) window.__espilStallView(sid);
+  }
+  function presentPage(tab) {
     ensureDom();
     centerBeacon('center_view');
     winEl.classList.add('open');
     winEl.setAttribute('aria-hidden', 'false');
+    if (!tab) tab = handoffTab();
     if (!tab) {
-      /* v2: a first open lands on the minihome main (the
-         avatar); a stored tab still restores, and explicit-tab
-         callers are untouched. */
+      /* the standing restore: a stored tab still restores,
+         and a first open lands on the minihome main. */
       try { tab = localStorage.getItem(LS_TAB) || 'main'; } catch (e) { tab = 'main'; }
     }
     renderChrome();
     renderComposer();
     selectTab(tab);
+    postToOpener('espil-community-open');
     portalEvent();
   }
+  function portalOpen() {
+    if (PAGE) return !!(winEl && winEl.classList.contains('open'));
+    return pageChildOpen() || !!(winEl && winEl.classList.contains('open'));
+  }
+
+  /* ---------------- open / close ---------------- */
+  function portalEvent() {
+    try {
+      window.dispatchEvent(new CustomEvent('espil-portal-state', {
+        detail: { open: portalOpen(), tab: curTab }
+      }));
+    } catch (e) {}
+  }
+  function open(tab) {
+    /* PAGE FORM (Han 2026-12-20): there is no dock any more.
+       In the marked child, open() (re)presents the page; in a
+       street window it opens the popup page and pauses the
+       world. Callers asking for 'feed' or 'cash' still land
+       on Main, inside selectTab, exactly as before. */
+    if (PAGE) { presentPage(tab); return; }
+    openCommunityPage(tab);
+  }
   function close() {
+    /* PAGE FORM: in the child, close() leaves the page (the
+       door's contract: message the opener, close this window,
+       street fallback if the close does not take). In a
+       street window it closes the page child if one stands.
+       The dock branch below is defensive only - the dock is
+       never presented in a street window any more. */
+    if (PAGE) { leavePage(false); return; }
+    if (pageChildOpen()) { closeCommunityPage(); return; }
     if (!winEl) return;
     ccsSetOpen(false);
     stopMarketTimer();
@@ -1437,10 +1689,17 @@
     portalEvent();
   }
   function toggle(tab) {
-    if (winEl && winEl.classList.contains('open')) close();
-    else open(tab);
+    /* The HUD button's contract on the popup pattern: a
+       standing page is focused, never duplicated and never
+       closed from the street (the store pattern's rule);
+       the page closes from inside itself. */
+    if (PAGE) { presentPage(tab); return; }
+    if (pageChildOpen()) { try { commChild.focus(); } catch (e) {} return; }
+    openCommunityPage(tab);
   }
   function mountOf() {
+    if (PAGE) return 'page';
+    if (pageChildOpen()) return 'page';
     if (!winEl) return 'dock';
     if (winEl.classList.contains('espil-booked')) return 'book';
     try { if (window.innerWidth <= 820) return 'sheet'; } catch (e) {}
@@ -1453,9 +1712,12 @@
     toggle: toggle,
     state: function () {
       return {
-        open: !!(winEl && winEl.classList.contains('open')),
+        open: portalOpen(),
         tab: curTab,
         mount: mountOf(),
+        mode: PAGE ? 'page' : 'street',
+        page: { childOpen: pageChildOpen(), acked: commAcked, paused: commPaused,
+                city: PAGE ? (commMark && commMark.city) : commChildCity },
         posts: posts.length,
         room: roomKey(),
         cashHosted: cashHosted,
@@ -1473,4 +1735,25 @@
       };
     }
   };
+
+  /* PAGE FORM boot: the marked child exists to BE the page -
+     present it as soon as the module lands, then keep the
+     chrome and the Main pane fresh while this window's own
+     room join settles (the visit box, the city line and the
+     accent all read the joined state). The watcher stops at
+     the join or after a bounded minute; the avatar stage's
+     own selection poll keeps the stage current after that,
+     exactly as in the dock. */
+  if (PAGE) {
+    if (document.body) presentPage();
+    else document.addEventListener('DOMContentLoaded', function () { presentPage(); });
+    var joinTries = 0;
+    var joinTimer = setInterval(function () {
+      joinTries++;
+      var st = chatState();
+      renderChrome();
+      if (curTab === 'main') renderMain();
+      if ((st && st.joined) || joinTries >= 60) clearInterval(joinTimer);
+    }, 1000);
+  }
 })();

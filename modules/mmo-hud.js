@@ -45,8 +45,16 @@
   st.textContent =
     /* ---- quickbar: the client's current bottom bar (fine pointers) - */
     '@media (pointer:fine){' +
+      /* BUTTON PACKAGE (Han 2026-12-19): the scale(.8)
+         shrink on this bar RETIRES - at 0.8 the 42 px
+         slots rendered at 33.6 px and the 34 px menu
+         medallions at 27.2 px, which is the too-small
+         bottom row Han pointed at. The bar now renders
+         at full size and the slots grow at their source
+         (pair.css quickbar slots 42 -> 52, the menu
+         medallions below 34 -> 48). */
       '#quickbar{display:flex;align-items:flex-end;gap:12px;left:50%;right:auto;' +
-        'transform:translateX(-50%) scale(.8);transform-origin:bottom center;' +
+        'transform:translateX(-50%);transform-origin:bottom center;' +
         'bottom:var(--espil-attrib-h,0px);margin-bottom:0;' +
         'background:transparent;border:none;box-shadow:none;' +
         'backdrop-filter:none;-webkit-backdrop-filter:none;padding:0 4px}' +
@@ -64,11 +72,11 @@
         'position:relative;z-index:1;flex:none;margin-top:44px;margin-left:14px}' +
       '#quickbar .kb-main #kb-menu{display:flex;gap:5px;order:0;flex:none}' +
       /* menu: one row of 34px round pastels, icon shown */
-      '#quickbar #kb-menu .move-slot{position:relative;width:34px;height:34px;min-width:34px;border-radius:50%;' +
+      '#quickbar #kb-menu .move-slot{position:relative;width:48px;height:48px;min-width:48px;border-radius:50%;' +
         'padding:0;display:flex;align-items:center;justify-content:center;' +
         'border:2px solid #54381f;box-shadow:0 3px 6px rgba(30,15,0,.35),inset 0 1px 2px rgba(255,255,255,.9);' +
         'background:radial-gradient(circle at 33% 28%,#fff6dd,#ecd3a0 58%,#cfa96f)}' +
-      '#quickbar #kb-menu .move-slot .sicon{font-size:15px;line-height:1}' +
+      '#quickbar #kb-menu .move-slot .sicon{font-size:19px;line-height:1}' +
       '#quickbar #kb-menu .move-slot .mn{display:none}' +
       '#quickbar #kb-menu .move-slot:nth-child(2){background:radial-gradient(circle at 33% 28%,#fdf6ec,#e3d3ae 58%,#c2a878);border-color:#54381f}' +
       '#quickbar #kb-menu .move-slot:nth-child(3){background:radial-gradient(circle at 33% 28%,#f6f0dc,#dccfa4 58%,#b3a06b);border-color:#54381f}' +
@@ -118,9 +126,6 @@
     '#quickbar .move-slot:hover{border-color:#54381f}' +
     '#quickbar .move-slot.is-locked{background:linear-gradient(180deg,#d8c8a6,#c3ab7d);' +
       'border-color:#8a6f45;opacity:.62;box-shadow:none}' +
-    /* ---- minimap: circular, gold rim (stages 1-2) ------------------- */
-    '#minimap-wrap[data-stage="1"],#minimap-wrap[data-stage="2"]{border:4px solid #3a2416;' +
-      'border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 3px #d9b678,0 12px 28px rgba(0,0,0,.45),0 0 0 2px rgba(255,244,207,.24)}' +
     /* ---- location pill above the minimap (client #z-loc form) ------- */
     '#espil-loc{position:fixed;top:calc(30px + env(safe-area-inset-top));right:14px;width:148px;z-index:31;' +
       'pointer-events:none;text-align:center;font-family:"Manrope",sans-serif;font-size:13.5px;font-weight:700;' +
@@ -275,67 +280,6 @@
     });
   }, 800);
 
-  /* ---- mobile minimap tap-to-expand (Han 2026-11-06) -------------
-     Coarse pointers only, and only while the wrap sits at stage 1:
-     a tap on the minimap toggles the .mm-big expanded view (sized
-     in pair.css); a tap anywhere else on screen collapses it back.
-     The tutorial chip is excluded from the collapse - its own tap
-     keeps meaning minimize/restore - and the chip paints above the
-     expanded map (z-60 over the wrap's z-30), so it is never
-     trapped under it. A drag still pans the Leaflet map: only a
-     short, near-stationary press counts as a tap. Leaflet learns
-     the new CSS size through the monolith's own resize path -
-     synthetic window resize events feed its 200ms-debounced
-     invalidateSize on the same 60/350/800ms ladder setMapStage
-     uses, so the map re-measures the settled size instead of
-     stretching. A watchdog drops the class if the stage ladder
-     ever leaves stage 1 (M key / zoom buttons on a hybrid device),
-     so .mm-big can never leak into the district/fullscreen stages.
-     Desktop never sees any of this: every handler gates on coarse. */
-  var mmBig = false;
-  function mmCoarse() {
-    try { return !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches); } catch (e) { return false; }
-  }
-  function mmWrap() { return document.getElementById('minimap-wrap'); }
-  function mmKickResize() {
-    [60, 350, 800].forEach(function (ms) {
-      setTimeout(function () {
-        try { window.dispatchEvent(new Event('resize')); }
-        catch (e) {
-          try { var ev = document.createEvent('Event'); ev.initEvent('resize', true, true); window.dispatchEvent(ev); } catch (e2) {}
-        }
-      }, ms);
-    });
-  }
-  function mmSetBig(on) {
-    var w = mmWrap(); if (!w) return;
-    if (on && w.getAttribute('data-stage') !== '1') on = false;
-    mmBig = !!on;
-    if (w.classList.contains('mm-big') === mmBig) return;
-    w.classList.toggle('mm-big', mmBig);
-    mmKickResize();
-  }
-  var mmDownAt = null;
-  document.addEventListener('pointerdown', function (e) {
-    if (!mmCoarse()) return;
-    var w = mmWrap(); if (!w) return;
-    if (w.contains(e.target)) { mmDownAt = { x: e.clientX, y: e.clientY, t: Date.now() }; return; }
-    if (mmBig && !(e.target && e.target.closest && e.target.closest('#espil-tut'))) mmSetBig(false);
-  }, true);
-  document.addEventListener('pointerup', function (e) {
-    if (!mmCoarse() || !mmDownAt) return;
-    var d = mmDownAt; mmDownAt = null;
-    var dx = e.clientX - d.x, dy = e.clientY - d.y;
-    if (dx * dx + dy * dy > 100 || Date.now() - d.t > 500) return; /* a drag pans; only a tap toggles */
-    var w = mmWrap(); if (!w || !w.contains(e.target)) return;
-    if (w.getAttribute('data-stage') !== '1') return;
-    mmSetBig(!mmBig);
-  }, true);
-  setInterval(function () {
-    if (!mmBig) return;
-    var w = mmWrap();
-    if (w && w.getAttribute('data-stage') !== '1') mmSetBig(false);
-  }, 500);
 
   /* ---- Batch 5 (Han 2026-11-07): mobile combat cluster + menu row --
      Item 3: a left-side button cluster on coarse pointers -
@@ -400,15 +344,12 @@
   }, 700);
 
   window.__espilMMOHudState = function () {
-    var mw = document.getElementById('minimap-wrap');
     return {
       built: true,
       status: !!document.getElementById('espil-mmo-status'),
       strip: !!document.getElementById('espil-mmo-strip'),
       name: (document.getElementById('espil-mmo-name') || {}).textContent || '',
       leo: (document.getElementById('espil-mmo-leo') || {}).textContent || '',
-      minimapBig: mmBig,
-      minimapStage: mw ? mw.getAttribute('data-stage') : null,
       combatCluster: !!document.getElementById('espil-mmo-combat'),
       menu4: !!document.getElementById('espil-mmo-menu4'),
       attacksOff: (function () {
@@ -549,15 +490,34 @@
        below (landscape: left of the 118px minimap; portrait:
        the right column under the score line, the minimap
        being top-left there). */
-    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:100px;width:auto;height:76px;' +
+    /* BUTTON PACKAGE (Han 2026-12-19): the backing plate
+       behind the earth is REMOVED - no background, no
+       border, no shadow on the pill; the earth disc
+       carries its own game medallion frame (see the img
+       rule below) and the label rides beside it with a
+       dark outline. Centring, measured on the rig: pair.css
+       sets * box-sizing:border-box, so the minimap wrap's
+       border-box is 140 px tall (64..204, centre y 134),
+       not the 148 the V2 comment above assumed - the
+       button's centre sat 4 px low on desktop and its top
+       moves 100 -> 96 so the centre sits on 134 exactly.
+       Landscape centre y 69 = the 118 px minimap centre
+       (10..128) - its top moves 45 -> 31 in its own block
+       below (it sat 14 px low). Portrait centre y 126 =
+       the centre of its free slot (score ends 88, topbar
+       pills start 164) - already centred, unchanged. */
+    'body.in-map #espil-hud2-portal{display:flex;position:fixed;right:176px;top:96px;width:auto;height:76px;' +
       'border-radius:999px;z-index:45;align-items:center;justify-content:center;gap:7px;font-size:21px;line-height:1;' +
-      'background:rgba(20,26,22,.82);border:2px solid rgba(255,233,184,.55);color:#ffe9b8;cursor:pointer;' +
-      'box-shadow:0 4px 14px rgba(0,0,0,.4);padding:0 16px 0 0;touch-action:manipulation}' +
-    '#espil-hud2-portal img{width:76px;height:76px;flex:none;display:block;border-radius:50%;object-fit:cover;pointer-events:none}' +
+      'background:transparent;border:none;color:#ffe9b8;cursor:pointer;' +
+      'box-shadow:none;padding:0 16px 0 0;touch-action:manipulation}' +
+    '#espil-hud2-portal img{width:76px;height:76px;flex:none;display:block;border-radius:50%;object-fit:cover;pointer-events:none;' +
+      'box-sizing:border-box;border:3px solid #6b4a2f;box-shadow:0 0 0 2px #ffd97a,0 4px 10px rgba(0,0,0,.45)}' +
     /* Han 2026-12-01 item 3: the word "Community" rides small
        beside the community center icon */
-    '#espil-hud2-portal .h2-portal-label{font:800 11px/1 "Manrope",sans-serif;letter-spacing:.02em;pointer-events:none}' +
-    '#espil-hud2-portal.on{border-color:#ffd97a;background:#6d5836;color:#ffe9bd;box-shadow:0 0 0 3px rgba(255,217,122,.45),0 4px 14px rgba(0,0,0,.4)}' +
+    '#espil-hud2-portal .h2-portal-label{font:800 11px/1 "Manrope",sans-serif;letter-spacing:.02em;pointer-events:none;' +
+      'color:#ffe9b8;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5)}' +
+    '#espil-hud2-portal.on{color:#ffe9bd}' +
+    '#espil-hud2-portal.on img{box-shadow:0 0 0 3px #ffd97a,0 0 18px rgba(255,217,122,.65),0 4px 10px rgba(0,0,0,.45)}' +
     '#espil-hud2-portal:active{filter:brightness(1.3)}' +
     '@media (pointer:coarse){' +
       /* the superseded mobile scheme retires on touch screens */
@@ -613,12 +573,18 @@
         'color:#fff;text-shadow:0 1px 2px #000}' +
       /* action cluster */
       'body.in-map #espil-hud2-actions{display:block;position:fixed;z-index:36}' +
-      '#espil-hud2-actions button{position:absolute;border-radius:50%;border:2px solid rgba(255,220,150,.55);' +
+      /* BUTTON PACKAGE (Han 2026-12-19): ONE shared game
+         frame for every action button - gold border, wood
+         outer ring, cream label - the Zealandia cream/wood
+         grammar the .move-slot slots already speak. The
+         family fills (wood, slate, teal) stay as fills
+         only; the frame no longer varies per button. */
+      '#espil-hud2-actions button{position:absolute;border-radius:50%;border:2px solid rgba(255,217,122,.8);' +
         'background:radial-gradient(circle at 35% 30%,rgba(122,72,30,.92),rgba(48,29,11,.94));color:#ffe9ad;' +
         'display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;cursor:pointer;' +
-        'touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 7px rgba(0,0,0,.4)}' +
+        'touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 2px #6b4a2f,0 2px 7px rgba(0,0,0,.4)}' +
       '#espil-hud2-actions button .ci{line-height:1}' +
-      '#espil-hud2-actions button .al{font:800 8px/1.2 "Manrope",sans-serif;letter-spacing:.02em}' +
+      '#espil-hud2-actions button .al{font:800 9px/1.2 "Manrope",sans-serif;letter-spacing:.02em;color:#ffe9b8;text-shadow:0 1px 2px rgba(0,0,0,.8)}' +
       /* BUTTON SIZE REVISION (Han 2026-11-11, superseding the
          2026-11-08 small-button standard: "the buttons are too
          small to see"): every mobile control lands in the 44px+
@@ -626,10 +592,10 @@
          TELEPORT 44, menu icon 48, chat button 44. */
       '#espil-hud2-actions button[data-atk]{width:56px;height:56px}' +
       '#espil-hud2-actions button[data-atk] .ci{font-size:26px}' +
-      '#espil-hud2-actions button.h2-util{width:48px;height:48px;background:radial-gradient(circle at 35% 30%,rgba(52,66,80,.92),rgba(18,24,32,.94));border-color:rgba(180,220,255,.5)}' +
+      '#espil-hud2-actions button.h2-util{width:48px;height:48px;background:radial-gradient(circle at 35% 30%,rgba(52,66,80,.92),rgba(18,24,32,.94))}' +
       '#espil-hud2-actions button.h2-util .ci{font-size:20px}' +
-      '#espil-hud2-actions button[data-fly]{width:44px;height:44px;background:radial-gradient(circle at 35% 30%,rgba(20,90,96,.92),rgba(8,36,44,.94));border-color:rgba(125,252,230,.55)}' +
-      '#espil-hud2-actions button[data-fly] .ci{font-size:18px}' +
+      '#espil-hud2-actions button[data-fly]{width:52px;height:52px;background:radial-gradient(circle at 35% 30%,rgba(20,90,96,.92),rgba(8,36,44,.94))}' +
+      '#espil-hud2-actions button[data-fly] .ci{font-size:21px}' +
       '#espil-hud2-actions button:active{filter:brightness(1.35)}' +
       '#espil-hud2-actions button.h2-off{opacity:.35;border-color:rgba(200,200,200,.3);color:#cfd4d8;pointer-events:none}' +
       /* nearby-character list + chat button (portrait forms) */
@@ -639,27 +605,22 @@
         'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62px}' +
       '#espil-hud2-chat{border-radius:50%;border:1.5px solid rgba(255,255,255,.5);background:rgba(16,20,26,.68);' +
         'color:#fff;font-size:11px;line-height:1;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none}' +
-      /* minimap marker layer */
-      '#espil-hud2-mmlayer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}' +
-      '#espil-hud2-mmlayer .h2-mk{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;' +
-        'clip-path:polygon(50% 0,100% 100%,0 100%)}' +
-      '#espil-hud2-mmlayer .h2-mk.mon{background:#ff4747}' +
-      '#espil-hud2-mmlayer .h2-mk.blu{background:#57a8ff}' +
-      '#espil-hud2-mmlayer .h2-mkp{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;' +
-        'background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 0 2px #000)}' +
     '}' +
     /* ---- LANDSCAPE arrangement (reference 1) ---- */
     '@media (pointer:coarse) and (orientation:landscape){' +
       'body.in-map #espil-hud2-coin{left:10px;top:10px;flex-direction:column;gap:3px}' +
       '#espil-hud2-coin .h2-medal{width:30px;height:30px;font-size:13px}' +
       'body.in-map #espil-hud2-score{top:10px;width:320px;height:30px;padding:0 22px}' +
-      'body.in-map #minimap-wrap[data-stage="1"]{top:10px!important;right:10px!important;left:auto!important;' +
-        'width:118px!important;height:118px!important;border-radius:12px!important;transform:none}' +
       /* comm-center toggle: left of this minimap (its left
          edge rests at right:128). D2: at 76 px tall the
          shipped top (45) is kept and the pill grows downward
          (45..121), clear of the score box (ends y 40) */
-      'body.in-map #espil-hud2-portal{right:142px!important;top:45px!important}' +
+      /* BUTTON PACKAGE (Han 2026-12-19): centred on the
+         minimap axis - the 118 px minimap spans 10..128
+         (centre 69); at top 45 the button's centre sat at
+         83, 14 px low (toward the bottom). Top 31 puts
+         its centre on 69 exactly. */
+      'body.in-map #espil-hud2-portal{right:142px!important;top:31px!important}' +
       'body.in-map #espil-hud2-timefps{top:132px;right:10px;width:118px}' +
       'body.in-map #espil-hud2-menu{left:50%;transform:translateX(-50%);top:46px;flex-direction:row}' +
       'body.in-map #espil-hud2-bars{left:50%;transform:translateX(-50%);bottom:calc(14px + var(--espil-attrib-h,0px));width:min(210px,32vw)}' +
@@ -671,7 +632,7 @@
          44px button at top:62 clears it and stops 2px above the
          chat window's own top edge (108). Portrait keeps its
          bottom-left spot (see the portrait block). */
-      'body.in-map #espil-hud2-chat{display:flex;position:fixed;z-index:36;left:12px;top:62px;width:44px;height:44px;font-size:19px}' +
+      'body.in-map #espil-hud2-chat{display:flex;position:fixed;z-index:36;left:12px;top:62px;width:48px;height:48px;font-size:19px}' +
       /* __espilChatSwipe v1: the restore tab rests at the chat
          zone's top edge (zone top 108 + 12) while it is hidden. */
       '#espil-hud2-chat-tab{top:120px}' +
@@ -680,8 +641,6 @@
     '@media (pointer:coarse) and (orientation:portrait){' +
       'body.in-map .joystick{width:118px!important;height:118px!important;left:14px!important;bottom:calc(56px + var(--espil-attrib-h,0px))!important;opacity:.22!important}' +
       'body.in-map .joystick.joy-live{opacity:.55!important}' +
-      'body.in-map #minimap-wrap[data-stage="1"]{top:10px!important;left:10px!important;right:auto!important;' +
-        'width:92px!important;height:92px!important;border-radius:50%!important;transform:none}' +
       'body.in-map #espil-hud2-timefps{top:106px;left:10px;right:auto;width:92px;font-size:9px;padding:1px 5px}' +
       /* comm-center toggle: the portrait minimap is top-left,
          so the button keeps the right column but drops under
@@ -697,7 +656,7 @@
       'body.in-map #espil-hud2-chars{display:flex;position:fixed;z-index:36;right:8px;top:32%;width:94px;flex-direction:column;gap:5px}' +
       'body.in-map #espil-hud2-bars{left:50%;transform:translateX(-50%);bottom:calc(12px + var(--espil-attrib-h,0px));width:172px}' +
       'body.in-map #espil-hud2-actions{right:6px;bottom:calc(64px + var(--espil-attrib-h,0px));width:238px;height:132px}' +
-      'body.in-map #espil-hud2-chat{display:flex;position:fixed;z-index:36;left:8px;bottom:calc(6px + var(--espil-attrib-h,0px));width:44px;height:44px;font-size:19px}' +
+      'body.in-map #espil-hud2-chat{display:flex;position:fixed;z-index:36;left:8px;bottom:calc(6px + var(--espil-attrib-h,0px));width:48px;height:48px;font-size:19px}' +
       /* __espilChatSwipe v1: the restore tab rests at the chat
          zone's top edge (zone top 200 + 12) while it is hidden. */
       '#espil-hud2-chat-tab{top:212px}' +
@@ -706,8 +665,6 @@
          translucent glass, white glyphs, a flat green HP fill, plain
          white level text. Every rule below lives inside the portrait
          media block only; landscape keeps the reference-1 skin. */
-      'body.in-map #minimap-wrap[data-stage="1"]{border:1.5px solid rgba(255,255,255,.55)!important;' +
-        'box-shadow:0 2px 10px rgba(0,0,0,.35)!important}' +
       'body.in-map #espil-hud2-timefps{background:rgba(18,22,28,.45);border:1px solid rgba(255,255,255,.22);color:#fff}' +
       '#espil-hud2-coin .h2-medal{background:#f5b301;border:1px solid rgba(255,255,255,.65);color:#4a3200;box-shadow:none}' +
       '#espil-hud2-coin .h2-num{background:rgba(18,22,28,.45);color:#fff}' +
@@ -736,19 +693,12 @@
         'box-shadow:0 4px 12px rgba(0,0,0,.3)!important;text-shadow:none!important}' +
       '#espil-tut .kb{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.4)!important;color:#fff!important;box-shadow:none!important}' +
     '}' +
-    /* ---- MINIMAP EXPAND COUNTER-PIN + CHAT OFF (Han 2026-11-17) ---
-       The two orientation blocks above pin the stage-1 wrap size
-       with !important (118px landscape / 92px portrait), and
-       pair.css's .mm-big rule carries no !important - so the
-       2026-11-06 tap handler's class landed but the wrap never
-       grew, and the tap read as dead on phones. This counter-pin
-       (same body.in-map + attribute ladder plus the .mm-big class,
-       later in this sheet) restores pair.css's expanded size while
-       .mm-big is on; the resting pins are untouched when it is off.
+    /* ---- CHAT OFF (Han 2026-11-17) ---
        .chat-off is the chat toggle's hidden state: display:none on
-       the window only - the node, its log and its scroll survive. */
+       the window only - the node, its log and its scroll survive.
+       (The MINIMAP EXPAND COUNTER-PIN that shared this block was
+       removed with the minimap surface itself, 2026-12-20.) */
     '@media (pointer:coarse){' +
-      'body.in-map #minimap-wrap[data-stage="1"].mm-big{width:min(78vw,78dvh,calc(100dvh - 136px))!important;height:min(78vw,78dvh,calc(100dvh - 136px))!important}' +
       '.chat-window.chat-off{display:none!important}' +
       /* __espilChatSwipe v1 (Han 2026-11-19): the chat window takes
          vertical pans natively (the log scrolls) while horizontal
@@ -896,8 +846,6 @@
       '.bk-slot{position:absolute;inset:0}' +
       '.bk-scroll{height:100%;overflow-y:auto}' +
       '.bk-status{font:800 13px "Manrope",sans-serif;color:#ffe9a8;margin:2px 2px 12px}' +
-      '.bk-map-cur{font:700 14px "Manrope",sans-serif;margin:4px 2px 12px}' +
-      '.bk-map-note{font:600 12px/1.5 "Manrope",sans-serif;color:rgba(255,255,255,.7);margin:10px 2px}' +
       '.bk-pocket{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,.5),rgba(0,0,0,.12) 70%);opacity:0;pointer-events:none;z-index:4}' +
       '.bk-leaf{position:absolute;left:2.5vw;right:2.5vw;top:2dvh;bottom:2dvh;display:none;z-index:6;pointer-events:none;transform-style:preserve-3d;will-change:transform}' +
       '.bk-face{position:absolute;inset:0;overflow:hidden;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;' +
@@ -1166,10 +1114,11 @@
     { id: 'bag', icon: '🎒', label: 'Bag', fn: function () {
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
         else pressButton('inventory'); } },
-    { id: 'map', icon: '🗺️', label: 'Map', fn: function () { pressButton('map'); } },
     { id: 'stall', icon: '🧺', label: 'Stall', fn: function () { pressButton('stall'); } },
     { id: 'friends', icon: '👥', label: 'Friends', fn: function () { pressButton('friends'); } },
-    { id: 'fly', icon: '✈️', label: 'Fly', fn: function () { pressButton('fly'); } }
+    /* FPS MODE (Han 2026-12-20, D1): the sheet row for the FPS mode. buildSheet below is never built on coarse pointers (the flip book serves touch instead), so this row is desktop-only by construction - D5. */
+    { id: 'fps', icon: '🎯', label: 'FPS', fn: function () { pressButton('fps'); } }
+    /* INPUT-MODES FIX (Han 2026-12-19): the sheet's Fly row is removed - fly/ride is disabled. */
   ];
   function sheetOpen() { return sheet.classList.contains('open'); }
   function openSheet() {
@@ -1287,7 +1236,6 @@
         if (window.__espilGearWindow && window.__espilGearWindow.openBag) window.__espilGearWindow.openBag();
         else pressButton('inventory');
       } },
-    { id: 'map', title: 'Map' },
     { id: 'stall', title: 'Stall', panelId: 'stall-panel', closeId: 'stall-close',
       open: function () { pressButton('stall'); } },
     { id: 'friends', title: 'Friends / Party', panelId: 'friends-panel', closeId: 'friends-close',
@@ -1371,12 +1319,6 @@
     var leo = 1000;
     try { var lv = parseInt(localStorage.getItem('espil_leo_balance') || '1000', 10); if (!isNaN(lv)) leo = lv; } catch (e) {}
     s.textContent = 'Leo ' + leo.toLocaleString('en-US');
-  }
-  function bkPaintMapStage() {
-    var s = el('bk-map-stage');
-    if (!s) return;
-    var w = el('minimap-wrap');
-    s.textContent = (w && w.getAttribute('data-stage')) || '1';
   }
   function bkPaintRail() {
     if (!bkRailTitle) return;
@@ -1507,7 +1449,6 @@
     toP.el.style.zIndex = '2';
     fromP.el.style.zIndex = '1';
     bkView.classList.add('flipping');
-    if (toP.id === 'map') bkPaintMapStage();
     bkSetLeaf(dir, fromP, toP);
     void bkLeaf.offsetWidth; /* settle the start angle before the transition */
     bkAnimateTo(180, 520, bkFinishFlip);
@@ -1539,7 +1480,6 @@
     toP.el.classList.add('cur');
     toP.el.style.zIndex = '2';
     BK_PAGES[bkCur].el.style.zIndex = '1';
-    if (toP.id === 'map') bkPaintMapStage();
     document.addEventListener('pointermove', bkDragMove);
     document.addEventListener('pointerup', bkDragUp);
     document.addEventListener('pointercancel', bkDragUp);
@@ -1709,7 +1649,7 @@
     status.className = 'bk-status';
     idxWrap.appendChild(status);
     var rowMeta = {
-      bag: SHEET[0], map: SHEET[1], stall: SHEET[2],
+      bag: SHEET[0], stall: SHEET[1],
       friends: { icon: '👥' }, settings: { icon: '⚙️' }, portal: { icon: '💬' }
     };
     BK_PAGES.forEach(function (p, i) {
@@ -1726,21 +1666,6 @@
       idxWrap.appendChild(b);
     });
     BK_PAGES[0].slot.appendChild(idxWrap);
-    /* page 4 - the map control page: the minimap has no window
-       of its own; the page names its stage cycle and fires the
-       same button route the sheet uses today. */
-    var mapWrap = mk('div', null);
-    mapWrap.className = 'bk-scroll';
-    mapWrap.innerHTML =
-      '<p class="bk-map-cur">Map size: <b id="bk-map-stage">1</b> / 3</p>' +
-      '<button type="button" class="h2-sheet-row" id="bk-map-cycle">' +
-      '<span class="si">🗺️</span><span>Change map size</span></button>' +
-      '<p class="bk-map-note">Cycles the minimap through its three sizes.</p>';
-    BK_PAGES[3].slot.appendChild(mapWrap);
-    mapWrap.querySelector('#bk-map-cycle').addEventListener('click', function () {
-      pressButton('map');
-      setTimeout(bkPaintMapStage, 60);
-    });
     bkPrevBtn.addEventListener('click', function () { bkGoTo(bkCur - 1); });
     bkNextBtn.addEventListener('click', function () { bkGoTo(bkCur + 1); });
     bkCloseBtn.addEventListener('click', function () { bkCloseBook(); });
@@ -1792,8 +1717,7 @@
   }
   addAction('use', {}, '✋', 'USE', fireSurface('map-interact'), 'h2-util');
   addAction('jump', {}, '⬆️', 'JUMP', fireSurface('map-jump'), 'h2-util');
-  addAction('fly', { 'data-fly': '1' }, '✈️', '', function (e) { e.preventDefault(); pressButton('fly'); });
-  actBtns.fly.setAttribute('aria-label', 'TELEPORT');
+  /* INPUT-MODES FIX (Han 2026-12-19): the TELEPORT (fly) action button is not built - fly/ride is disabled. Its POS slots and data-fly CSS stay dormant in place. */
 
   var mounted = false;
   function mount() {
@@ -1805,11 +1729,6 @@
     [score, timefps, menu, chars, chatBtn, chatTab, actions, sheet, book, portalBtn].forEach(function (n) {
       if (n && !n.parentNode) document.body.appendChild(n);
     });
-    var wrap = el('minimap-wrap');
-    if (wrap && !el('espil-hud2-mmlayer')) {
-      var layer = mk('div', 'espil-hud2-mmlayer');
-      wrap.appendChild(layer);
-    }
     mounted = true;
     layoutActions();
   }
@@ -1859,69 +1778,7 @@
   }, 1000);
 
   var ZONE_NAMES = { tutorial: 'Tutorial', low: 'Low', mid: 'Mid', high: 'High' };
-  var cur = { zone: '-', active: 0, mkM: 0, mkB: 0, charN: 0, off: false };
-  var mkPool = { mon: [], blu: [] };
-  function mkDiv(cls) {
-    var d = document.createElement('div');
-    d.className = 'h2-mk ' + cls;
-    return d;
-  }
-  function paintMarkers() {
-    var layer = el('espil-hud2-mmlayer');
-    var wrap = el('minimap-wrap');
-    cur.mkM = 0; cur.mkB = 0;
-    if (!layer || !wrap) return;
-    var stage = wrap.getAttribute('data-stage');
-    layer.style.display = (stage === '1') ? 'block' : 'none';
-    if (stage !== '1') return;
-    var pose = null;
-    try { pose = window.__espilPlayerPose ? window.__espilPlayerPose() : null; } catch (e) {}
-    if (!pose) return;
-    var W = wrap.clientWidth, H = wrap.clientHeight;
-    if (!W || !H) return;
-    var i, d;
-    /* player: white marker at centre, rotated to facing */
-    var pm = layer.querySelector('.h2-mkp');
-    if (!pm) { pm = document.createElement('div'); pm.className = 'h2-mkp'; layer.appendChild(pm); }
-    var fx = -Math.sin(pose.a || 0), fz = -Math.cos(pose.a || 0);
-    var ang = Math.atan2(fz, fx) * 180 / Math.PI + 90;
-    pm.style.left = (W / 2) + 'px';
-    pm.style.top = (H / 2) + 'px';
-    pm.style.transform = 'rotate(' + ang + 'deg)';
-    function plot(list, cls, pool) {
-      var need = 0;
-      for (i = 0; i < list.length; i++) {
-        var dx = list[i].x - pose.x, dz = list[i].z - pose.z;
-        if (Math.abs(dx) > 55 || Math.abs(dz) > 55) continue;
-        if (!pool[need]) { pool[need] = mkDiv(cls); layer.appendChild(pool[need]); }
-        d = pool[need];
-        d.style.display = 'block';
-        d.style.left = ((0.5 + dx / 100) * W) + 'px';
-        d.style.top = ((0.5 + dz / 100) * H) + 'px';
-        need++;
-      }
-      for (i = need; i < pool.length; i++) pool[i].style.display = 'none';
-      return need;
-    }
-    var mons = [], blues = [];
-    try {
-      var ms = window.__espilMonsterState ? window.__espilMonsterState() : null;
-      if (ms) ms.monsters.forEach(function (m) { if (!m.gone && m.state !== 'leaving') mons.push(m); });
-    } catch (e) {}
-    try {
-      var ns = window.__espilNpcState ? window.__espilNpcState() : null;
-      if (ns) ns.npcs.forEach(function (n) { blues.push(n); });
-    } catch (e) {}
-    try {
-      var cs = window.__espilChatState ? window.__espilChatState() : null;
-      if (cs && cs.users) cs.users.forEach(function (u) {
-        if (u.id !== cs.myId && u.pos) blues.push({ x: u.pos.x, z: u.pos.z });
-      });
-    } catch (e) {}
-    cur.mkM = plot(mons, 'mon', mkPool.mon);
-    cur.mkB = plot(blues, 'blu', mkPool.blu);
-  }
-
+  var cur = { zone: '-', active: 0, charN: 0, off: false };
   var charSig = '';
   function paintChars(pose) {
     cur.charN = 0;
@@ -1993,7 +1850,6 @@
     var fe = timefps.querySelector('.h2-fps');
     var ft = 'FPS ' + (fpsHist.length ? fpsAvg : '-');
     if (fe && fe.textContent !== ft) fe.textContent = ft;
-    paintMarkers();
     paintChars(pose);
   }
   refresh();
@@ -2022,7 +1878,6 @@
     s.kills = kills;
     s.zone = cur.zone;
     s.activeMonsters = cur.active;
-    s.mmMarkers = { monsters: cur.mkM, blues: cur.mkB };
     s.charList = cur.charN;
     s.fps = fpsAvg;
     s.attacksOff = !!(actBtns.atk && actBtns.atk.classList.contains('h2-off'));

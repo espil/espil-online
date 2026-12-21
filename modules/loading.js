@@ -5,12 +5,45 @@
      screen, 8s hard cap so it never traps the reader. */
   (function(){
     var loader=document.getElementById('loader'); if(!loader) return;
+    var pctEl=document.getElementById('loader-pct'), statusEl=document.getElementById('loader-status'), lastStatus='';
     document.body.classList.add('loading');
     var shown=0, real=0, start=Date.now(), finished=false, earthReady=false, tick=null, mapMode=false, suspended=false;
     window.addEventListener('espil-earth-ready',function(){earthReady=true;});
     if(window.__espilEarthReady)earthReady=true;
     function render(){
       loader.style.setProperty('--p', shown);
+      if(pctEl)pctEl.textContent=String(Math.floor(shown));
+      paintStatus();
+    }
+    /* Status line (Han 2026-12-19): names a stage that is genuinely
+       still loading at this moment, read from the same signals that
+       drive the number - in map mode the city stage the bridge
+       publishes (__espilCityStage) and the Mapbox signal; on the
+       landing this driver's own image / Earth / document measures.
+       A stage is only ever named while its own signal is incomplete. */
+    function stageText(){
+      if(finished) return mapMode? 'Entering the world' : 'Ready';
+      if(mapMode){
+        var cs=window.__espilCityStage;
+        var mp=(typeof window.__espilMapProgress01==='number')?window.__espilMapProgress01:1;
+        if(typeof cs==='string'){
+          if(cs) return cs;
+          if(mp<1) return 'Loading the map';
+          return 'Entering the world';
+        }
+        if(window.__espilCitySettledFlag&&mp<1) return 'Loading the map';
+        return 'Loading the world';
+      }
+      var imgs=document.images;
+      for(var i=0;i<imgs.length;i++){ if(!imgs[i].complete) return 'Loading images'; }
+      if(!earthReady) return 'Loading the globe';
+      if(document.readyState!=='complete') return 'Loading the page';
+      return 'Ready';
+    }
+    function paintStatus(){
+      if(!statusEl) return;
+      var s=stageText();
+      if(s!==lastStatus){ lastStatus=s; statusEl.textContent=s; }
     }
     function measure(){
       if(mapMode){ /* map entry: progress is bound to real readiness -

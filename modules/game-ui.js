@@ -41,6 +41,18 @@
     '#stall-panel #stall-board>*{min-height:52px}' +
     '#stall-panel .st-foot{margin:8px 0 0;font-size:.6rem;line-height:1.5}' +
     '#stall-panel input,#stall-panel select{padding:6px 8px!important}' +
+    /* stall usability (Han 2026-12-19): every stall control is a
+       real target - 48px minimum hit area, plain field labels,
+       and a grid that may scroll inside the card on short
+       screens so no row is ever clipped out of reach. */
+    '#stall-panel .pill-btn{min-height:48px;padding:10px 16px}' +
+    '#stall-panel .st-close{width:48px;height:48px;min-width:48px}' +
+    '#stall-panel input{min-height:48px}' +
+    '#stall-panel select{min-height:48px}' +
+    '#stall-panel #stall-board>*{min-height:64px}' +
+    '#stall-panel .stall-lab{display:block;font-size:.72rem;font-weight:700;letter-spacing:.06em;color:#ffe9a8;margin:0 0 4px}' +
+    '#stall-panel .st-grid{overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(201,168,106,.6) transparent;padding-right:2px}' +
+    '#stall-panel .st-foot{font-size:.68rem}' +
     /* ---- friends / party ----------------------------------------- */
     '#friends-panel .st-card{width:min(560px,calc(100% - 24px))}' +
     '#friends-panel #espil-social-body{overflow:hidden;min-height:0}' +

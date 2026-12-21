@@ -363,6 +363,7 @@ async function tintedLayer(src, rgb) {
   const key = src + "|" + rgb.join(",");
   if (tintCache.has(key)) return tintCache.get(key);
   const img = await loadImg(src);
+  if (!img) { const c0 = document.createElement("canvas"); c0.width = 1024; c0.height = 1024; return c0; }
   const c = document.createElement("canvas");
   c.width = img.naturalWidth; c.height = img.naturalHeight;
   const ctx = c.getContext("2d");
@@ -392,7 +393,7 @@ async function buildComposite(skin) {
   const c = document.createElement("canvas");
   c.width = 1024; c.height = 1024;
   const ctx = c.getContext("2d");
-  const draw = async src => { const im = await loadImg(src); ctx.drawImage(im, 0, 0, 1024, 1024); };
+  const draw = async src => { const im = await loadImg(src); if (im) ctx.drawImage(im, 0, 0, 1024, 1024); };
   if (state.gender === "female") {
     await draw(`assets/customizer/base/female_under_front${skin.suffix}.png`);
     for (const slot of ["shoes", "bottom", "top"]) {
@@ -438,6 +439,7 @@ function loadImg(src) {
   if (!imgCache.has(src)) imgCache.set(src, new Promise(res => {
     const im = new Image();
     im.onload = () => res(im);
+    im.onerror = () => res(null);
     im.src = src;
   }));
   return imgCache.get(src);
@@ -485,11 +487,31 @@ function preloadIdle() {
   for (let i = 0; i < idleCount(); i++) loadImg(frameSrc(i));
 }
 
+async function buildDirectional(skin, dirEntry) {
+  const c = document.createElement("canvas");
+  c.width = 1024; c.height = 1024;
+  const ctx = c.getContext("2d");
+  const draw = async src => { const im = await loadImg(src); if (im) { ctx.drawImage(im, 0, 0, 1024, 1024); return true; } return false; };
+  const view = dirEntry.view; // "side" | "back"
+  await draw(`assets/customizer/base/female_blank_${view}${skin.suffix}.png`);
+  if (view === "side") {
+    await draw(`assets/customizer/parts/female_side_garment${skin.suffix}.png`);
+    await draw(`assets/customizer/parts/female_side_face.png`);
+  } else {
+    await draw(`assets/customizer/parts/female_back_garment${skin.suffix}.png`);
+  }
+  let haired = false;
+  if (state.hairStyle !== "default") haired = await draw(`assets/customizer/parts/female_${view}_hair_${state.hairStyle}.png`);
+  if (!haired) await draw(`assets/customizer/parts/female_${view}_hair.png`);
+  return c;
+}
+
 async function buildCanvas(dirEntry, frameIdx = -1) {
   if (state.attack && frameIdx >= 0) {
     const atk = attackSetFor(dirEntry);
     if (atk) {
       const img = await loadImg(`assets/customizer/attack/${atk.set}/${atk.set}_${String(frameIdx % atk.n).padStart(2, "0")}.webp`);
+      if (!img) { const c0 = document.createElement("canvas"); c0.width = 1024; c0.height = 1024; return c0; }
       const c = document.createElement("canvas");
       c.width = img.naturalWidth; c.height = img.naturalHeight;
       const actx = c.getContext("2d");
@@ -515,12 +537,15 @@ async function buildCanvas(dirEntry, frameIdx = -1) {
   let c;
   if (dirEntry.view === "front" && !useIdle && clothesActive()) {
     c = await buildComposite(skin);
+  } else if (state.gender === "female" && dirEntry.view !== "front" && !useIdle) {
+    c = await buildDirectional(skin, dirEntry);
   } else {
     let srcPath;
     if (useIdle) srcPath = frameSrc(frameIdx);
     else if (dirEntry.view === "front" && (activeSet() || outfitSet())) srcPath = frameSrc(0);
     else srcPath = `assets/customizer/base/${state.gender}_${dirEntry.view}${skin.suffix}.png`;
     const img = await loadImg(srcPath);
+    if (!img) { const c0 = document.createElement("canvas"); c0.width = 1024; c0.height = 1024; return c0; }
     c = document.createElement("canvas");
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext("2d").drawImage(img, 0, 0);
@@ -530,7 +555,7 @@ async function buildCanvas(dirEntry, frameIdx = -1) {
         const col = state.outfitM[slot];
         if (col !== "original") {
           const im = await loadImg(`assets/customizer/tint_layers/${slot}_${col}/f${String(frameIdx % 24).padStart(2, "0")}.webp`);
-          octx.drawImage(im, 0, 0, c.width, c.height);
+          if (im) octx.drawImage(im, 0, 0, c.width, c.height);
         }
       }
     }
@@ -547,7 +572,13 @@ async function buildCanvas(dirEntry, frameIdx = -1) {
       const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
       const p = i / 4, x = p % W, y = (p / W) | 0;
       const zw = state.gender === "female" ? [0.36, 0.62, 0.80] : [0.30, 0.68, 0.74];
-      const inHairZone = y < H * 0.535 || (y < H * zw[2] && (x < W * zw[0] || x > W * zw[1]));
+      let inHairZone = y < H * 0.535 || (y < H * zw[2] && (x < W * zw[0] || x > W * zw[1]));
+      if (state.gender === "female") {
+        // per-style measured hair extents (sides, centre) as fractions of H:
+        // default .70/.57, hair2 .60/.56, hair3 .91/.89, hair4 .71/.58
+        const hz = { default: [0.73, 0.60], hair2: [0.63, 0.60], hair3: [0.93, 0.90], hair4: [0.74, 0.61] }[state.hairStyle] || [0.73, 0.60];
+        inHairZone = y < H * 0.575 || (y < H * hz[0] && (x < W * 0.38 || x > W * 0.62)) || (y < H * hz[1] && x > W * 0.30 && x < W * 0.70);
+      }
       if (hair.rgb && inHairZone && b > r + 6 && b > g + 2 && lum > 0.015 && lum < 0.75) {
         const k = lum / HAIR_LUM_REF;
         px[i] = Math.min(255, hair.rgb[0] * k);
@@ -626,7 +657,9 @@ async function buildCanvas(dirEntry, frameIdx = -1) {
 
 function frontFrameIdx() { return (state.idle && (!clothesActive() || clothesAnimSet() || maleTintActive())) ? idleFrame % idleCount() : -1; }
 
+let renderGen = 0;
 async function render() {
+  const gen = ++renderGen;
   preloadIdle();
   const dirEntry = DIRS.find(d => d.id === state.dir);
   const built = await buildCanvas(dirEntry, state.attack && attackSetFor(dirEntry) ? attackFrame : (dirEntry.view === "front" ? frontFrameIdx() : -1));
@@ -636,7 +669,10 @@ async function render() {
   const z = state.zoom / 100;
   const w = view.width * z, h = view.height * z;
   ctx.drawImage(built, (view.width - w) / 2, view.height - h, w, h);
+  if (gen !== renderGen) return;
   document.getElementById("nametag").textContent = state.name || "모험가";
+  await new Promise(r => setTimeout(r, 30));
+  if (gen !== renderGen) return;
   const strip = document.getElementById("strip");
   strip.innerHTML = "";
   for (const d of DIRS) {
@@ -778,6 +814,7 @@ function refreshPanel() {
   });
 
   accs.querySelectorAll(".thumb").forEach(b => b.onclick = () => {
+    if (!b.dataset.kind) return; // outfit-style / kind thumbs have their own handlers
     if (b.dataset.kind === "hair") state.hairStyle = b.dataset.id;
     else state.eyeStyle = b.dataset.id;
     refreshAll();
@@ -790,7 +827,7 @@ function refreshPanel() {
     }
     refreshAll();
   });
-  accs.querySelectorAll("[data-skin]").forEach(b => b.onclick = () => { state.skin = b.dataset.id; refreshAll(); });
+  accs.querySelectorAll("[data-skin]").forEach(b => b.onclick = () => { state.skin = b.dataset.skin; refreshAll(); });
 
   const pvImg = document.getElementById("previewImg");
   const pvCat = document.getElementById("previewCat");
@@ -924,6 +961,32 @@ document.getElementById("createBtn").onclick = (e) => {
   setTimeout(() => { btn.textContent = "만들기"; }, 1400);
 };
 let spinning = false, spinTimer = null;
+let bobPhase = 0;
+function paintBobbed(built, target, size) {
+  const ctx = target.getContext("2d");
+  ctx.clearRect(0, 0, size, size);
+  const sy = 1 + Math.sin(bobPhase) * 0.008;
+  const h = size * sy;
+  ctx.drawImage(built, 0, size - h, size, h);
+}
+async function bobTick() {
+  bobPhase += (Math.PI * 2) / 19;
+  const d = DIRS.find(x => x.id === state.dir);
+  const built = await buildCanvas(d, -1);
+  const view = document.getElementById("view");
+  const vctx = view.getContext("2d");
+  vctx.clearRect(0, 0, view.width, view.height);
+  const z = state.zoom / 100;
+  const w = view.width * z, h0 = view.height * z;
+  const sy = 1 + Math.sin(bobPhase) * 0.008;
+  vctx.drawImage(built, (view.width - w) / 2, view.height - h0 * sy, w, h0 * sy);
+  for (const d2 of DIRS) {
+    const sc = document.getElementById("strip_" + d2.id);
+    if (!sc) continue;
+    const b2 = await buildCanvas(d2, d2.view === "front" ? frontFrameIdx() : -1);
+    paintBobbed(b2, sc, 256);
+  }
+}
 document.getElementById("spinBtn").onclick = (e) => {
   spinning = !spinning;
   e.currentTarget.classList.toggle("on", spinning);
@@ -951,7 +1014,8 @@ async function idleTick() {
       return;
     }
   }
-  if (!state.idle || state.dir !== "S" || (clothesActive() && !clothesAnimSet() && !maleTintActive())) return;
+  if (!state.idle) return;
+  if (state.dir !== "S" || (clothesActive() && !clothesAnimSet() && !maleTintActive())) { bobTick(); return; }
   idleFrame = (idleFrame + 1) % idleCount();
   const d = DIRS.find(x => x.id === "S");
   const built = await buildCanvas(d, idleFrame);

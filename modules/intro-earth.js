@@ -127,8 +127,10 @@
       setTimeout(function(){if(intro.parentNode)intro.parentNode.removeChild(intro);},2600);
     }
     /* City switch reload (2026-10-16): after the reload startCityEntry
-       requests, re-select the pending city and click through its
-       ENTER button so the switch lands back at the entry sequence. */
+       requests, re-select the pending city so the switch lands back
+       at the entry sequence. The click through its ENTER button is
+       retired with the DIVE button (Han 2026-12-19): the approach
+       arrival starts the entry itself. */
     (function(){
       var name=null;
       try{ name=sessionStorage.getItem('espil_pending_city'); if(name)sessionStorage.removeItem('espil_pending_city'); }catch(e){}
@@ -150,13 +152,9 @@
         if(window.__espilCityKey)return; // an entry already began (manual or ours); stop.
         if(!window.__espilSelectCityByName||!window.__espilSelectCityByName(name)){ setTimeout(poll,250); return; }
         window.__espilHandoffEntry=true; /* startCityEntry takes the fast path: no landing theatre, the gate opens at once */
-        var et=0;
-        (function clickEnter(){
-          if(++et>2400)return;
-          var info=document.getElementById('city-info'),btn=document.getElementById('city-info-enter');
-          if(info&&btn&&(getComputedStyle(info).display!=='none'||document.documentElement.classList.contains('espil-handoff'))&&!btn.disabled){ btn.click(); return; }
-          setTimeout(clickEnter,250);
-        })();
+        /* No click-through follows (DIVE button removed, Han
+           2026-12-19): the selection's approach arrival starts
+           the entry itself, on the handoff fast path above. */
       })();
     })();
     function boot(){
@@ -202,11 +200,10 @@
             var ee=document.getElementById('city-entry');
             if(ee&&ee.getAttribute('aria-hidden')==='false')return; /* entry already started */
             if(!pending&&window.__espilSelectCityByName&&window.__espilSelectCityByName(pathCity)){
-              /* Auto-click ENTER CITY after info panel shows */
-              setTimeout(function(){
-                var btn=document.getElementById('city-info-enter');
-                if(btn&&!btn.classList.contains('is-disabled'))btn.click();
-              },800);
+              /* Selection is the whole trigger (DIVE button
+                 removed, Han 2026-12-19): the approach arrival
+                 starts the entry itself - no ENTER button is
+                 clicked through any more. */
               return;
             }
           }catch(e){console.warn('Direct entry failed:',e);}
@@ -237,7 +234,56 @@
           document.addEventListener('visibilitychange',__visStart);
         }else startTyping();
       }
-      beginTyping();
+      /* ENTRY STAGING (Han 2026-12-19): the entry sequence must read
+         as distinct stages, not one continuous animation - and the
+         correction Han gave the same day: it is NOT the typewriter's
+         speed (its 50-100ms per char and the 850ms breathe between
+         the words stay exactly as they are); the delays belong
+         BETWEEN the stages. The glass loading screen (#loader,
+         z-index 200, opaque) covers this intro (z-index 60), so
+         until now the typewriter ran UNDER the glass from boot and
+         was already partway through - or finished - when the glass
+         lifted: the glass stage and the typing stage overlapped into
+         one blur. Now the typing waits for the glass stage to
+         complete: the loader reports done, its own 600ms fade
+         (pair.css #loader transition) plays out, and then the
+         starter's 600ms pre-delay is the held beat on the revealed
+         sign before the first letter lands. First character =
+         loader-done + ~1200ms (fade 600 + beat 600). Nothing about
+         loading changes: the glass still finishes on real progress
+         exactly as before and the globe keeps loading behind the
+         intro - the beat sits between the stages, never after
+         everything is ready (the intro's own completion still gates
+         on typing + Earth exactly as before). Failsafe: the loader
+         driver's own hard cap is 8s; if its done signal somehow
+         never lands within 12s of boot, typing starts anyway - the
+         sequence can never be trapped by the staging. Handoff
+         arrivals (a Dive continuation or a city switch) never paint
+         this intro (html.espil-handoff hides it), so they keep the
+         immediate start exactly as today: no beat is added to a
+         stage nobody sees. A page with no #loader at all also keeps
+         today's immediate start. */
+      var LOADER_FADE_MS=600; /* #loader.done fade duration, pair.css */
+      var STAGE_FAILSAFE_MS=12000;
+      function loaderStageDone(){
+        var l=document.getElementById('loader');
+        return !l||l.classList.contains('done');
+      }
+      (function stageTypingStart(){
+        if(document.documentElement.classList.contains('espil-handoff')){ beginTyping(); return; }
+        if(!document.getElementById('loader')){ beginTyping(); return; }
+        var bootAt=Date.now();
+        var iv=setInterval(function(){
+          if(typingStarted){ clearInterval(iv); return; }
+          if(loaderStageDone()){
+            clearInterval(iv);
+            setTimeout(beginTyping,LOADER_FADE_MS);
+          }else if(Date.now()-bootAt>=STAGE_FAILSAFE_MS){
+            clearInterval(iv);
+            beginTyping();
+          }
+        },100);
+      })();
       if(window.__espilEarthReady){earthReady=true;maybeShowContinue();}      if(window.__espilEarthReady){earthReady=true;maybeShowContinue();}
       else window.addEventListener('espil-earth-ready',function(){earthReady=true;maybeShowContinue();});
       setTimeout(function(){earthReady=true;maybeShowContinue();},45000);
