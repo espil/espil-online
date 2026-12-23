@@ -1679,6 +1679,165 @@
       }
       return g;
     }
+    /* BUILDING NAME SIGNS (Han 2026-12-22: paint the building
+       names the game already loads onto the walls). The marked
+       population is UNCHANGED again - the same espilMarkMarked
+       predicate, the same 80 m cull, the same hide-inside-the-
+       Use-range rule (signs ride the same vis list as the discs
+       and the doorway glows, so a sign hides exactly when its
+       disc and glow hide) - and every marked building whose
+       baked record carries a NAME (bp.name, baked-places record
+       field 4, resolved by espilSignResolveName) gets ONE plaque
+       on the same wall the glow frame hangs on, above the frame:
+       a wood board in the label/stall family (dark wood gradient,
+       gold border, cream Manrope bold text) whose canvas texture
+       is drawn per name - font size fitted first, then a balanced
+       two-line wrap for long names; the name is NEVER truncated
+       and NEVER ellipsised. The address fallback the floating
+       labels use (bp.name || bp.addr) is NOT used here: no name
+       in the data, no sign - nothing is invented or substituted.
+       Several footprint records can resolve to the same baked
+       building (a split footprint): those share one sign, hung
+       at the marked entrance nearest the cluster centroid of
+       that building's marked entrances, so a building never
+       wears two plaques. Texture scale is ESPIL_SIGN_PPM px per
+       metre of board; one canvas texture per name, cached by
+       name, created when the name first enters the cull and
+       disposed under an LRU cap once names leave it. The board
+       is unlit (MeshBasicMaterial - it reads like a lit sign at
+       night) with fog ON so distance haze still applies, and
+       depthTest ON: a building in front hides the sign like it
+       hides the wall behind it. ENLARGED 2026-12-23 on Han's
+       order (sign BIG): type start 0.40 -> 0.64 m (fit floor
+       0.27 -> 0.43 m), two-line 0.34 -> 0.54 m (floor 0.20 ->
+       0.32 m), board width cap 9.5 -> 13 m, padding 0.28/0.15
+       -> 0.45/0.24 m, texture scale 200 -> 256 px/m - sized so
+       the plaque reads over the weakened entrance-glow pillar
+       (see the Batch 5 note). */
+    /* ESPIL_SIGN_STAND: wall stand-off in metres. 0.60 since
+       2026-12-23 (was 0.10): at 0.10 the plaque lost the depth
+       test to the wall behind it in the Mapbox mercator depth
+       range and never rasterized in the live view (probes
+       photo25-32 in the package work log); 0.50 is the measured
+       first live point, 0.60 carries margin. */
+    var ESPIL_SIGN_PPM=256, ESPIL_SIGN_MAXW=13, ESPIL_SIGN_MINW=2.6, ESPIL_SIGN_PAD=0.45, ESPIL_SIGN_GAP=0.18, ESPIL_SIGN_TEXCAP=40, ESPIL_SIGN_STAND=0.60;
+    var ESPIL_SIGN_FONT='Manrope,"Segoe UI",Arial,sans-serif';
+    var espilSignGroup=null, espilSignPool=[], espilSignVisible=0, espilSignNames=[];
+    var espilSignGeo=null, espilSignTexCache={}, espilSignTexClock=0, espilSignScratch=null;
+    function espilSignResolveName(rec){
+      if(rec._espilSignName!==undefined||rec._espilSignBusy)return;
+      if(typeof window.__espilBakedFor!=='function'){rec._espilSignName=null;rec._espilSignKey='rec:'+rec.cx+':'+rec.cz;return;}
+      rec._espilSignBusy=true;
+      window.__espilBakedFor({x:rec.cx,z:rec.cz,w:rec.x1-rec.x0,d:rec.z1-rec.z0}).then(function(bp){
+        rec._espilSignBusy=false;
+        var nm=(bp&&bp.name)?String(bp.name):'';
+        rec._espilSignName=nm?nm:null; /* bp.name ONLY - never bp.addr */
+        var key=null;
+        try{
+          var stores=(bp&&bp.stores)||[];
+          var m=stores.length?/^baked:(\d+):/.exec(String(stores[0].id||'')):null;
+          if(m)key='baked:'+m[1];
+        }catch(err){ key=null; }
+        rec._espilSignKey=key||('rec:'+rec.cx+':'+rec.cz);
+      }).catch(function(){ rec._espilSignBusy=false; rec._espilSignName=null; rec._espilSignKey='rec:'+rec.cx+':'+rec.cz; });
+    }
+    function espilSignMeasure(s,fpx){
+      if(!espilSignScratch){ var cv=document.createElement('canvas'); espilSignScratch={cv:cv,c:cv.getContext('2d')}; }
+      espilSignScratch.c.font='700 '+fpx+'px '+ESPIL_SIGN_FONT;
+      return espilSignScratch.c.measureText(s).width;
+    }
+    function espilSignLayout(name){
+      var PPM=ESPIL_SIGN_PPM, maxTextPx=(ESPIL_SIGN_MAXW-2*ESPIL_SIGN_PAD)*PPM;
+      var f=Math.round(0.64*PPM), w=espilSignMeasure(name,f), lines=[name];
+      if(w>maxTextPx){
+        var fFit=Math.floor(f*maxTextPx/w);
+        if(fFit>=Math.round(0.43*PPM)){ f=fFit; w=espilSignMeasure(name,f); }
+        else{
+          var words=name.split(/\s+/), best=null, f2=Math.round(0.54*PPM);
+          for(var si=1;si<words.length;si++){
+            var l1=words.slice(0,si).join(' '), l2=words.slice(si).join(' ');
+            var mx=Math.max(espilSignMeasure(l1,f2),espilSignMeasure(l2,f2));
+            if(!best||mx<best.mx)best={l1:l1,l2:l2,mx:mx};
+          }
+          f=f2;
+          if(best){ lines=[best.l1,best.l2]; w=best.mx; }
+          if(w>maxTextPx){
+            f=Math.max(Math.round(0.32*PPM),Math.floor(f*maxTextPx/w));
+            w=Math.max(espilSignMeasure(lines[0],f),espilSignMeasure(lines[1],f));
+          }
+        }
+      }
+      var padPx=Math.round(ESPIL_SIGN_PAD*PPM), padY=Math.round(0.24*PPM);
+      var blockH=(lines.length===1)?f:Math.round(f*2.3);
+      var W=Math.max(Math.round(ESPIL_SIGN_MINW*PPM),Math.ceil(w)+2*padPx);
+      var H=blockH+2*padY;
+      return {lines:lines,f:f,W:W,H:H,wM:W/PPM,hM:H/PPM};
+    }
+    function espilSignTexture(name){
+      var ent=espilSignTexCache[name];
+      if(ent){ ent.used=++espilSignTexClock; return ent; }
+      var lay=espilSignLayout(name);
+      var cv=document.createElement('canvas'); cv.width=lay.W; cv.height=lay.H;
+      var c=cv.getContext('2d');
+      var W=lay.W, H=lay.H, R=Math.round(0.09*ESPIL_SIGN_PPM);
+      c.beginPath();
+      if(c.roundRect)c.roundRect(1,1,W-2,H-2,R); else c.rect(1,1,W-2,H-2);
+      c.save(); c.clip();
+      var g=c.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#6d4a2a'); g.addColorStop(0.5,'#54381e'); g.addColorStop(1,'#38220d');
+      c.fillStyle=g; c.fillRect(0,0,W,H);
+      c.fillStyle='rgba(255,224,170,0.20)'; c.fillRect(0,0,W,Math.round(ESPIL_SIGN_PPM*0.016));
+      c.restore();
+      c.beginPath();
+      if(c.roundRect)c.roundRect(2,2,W-4,H-4,Math.max(2,R-2)); else c.rect(2,2,W-4,H-4);
+      c.strokeStyle='#a97e46'; c.lineWidth=Math.round(ESPIL_SIGN_PPM*0.027); c.stroke();
+      c.beginPath();
+      var IN=Math.round(ESPIL_SIGN_PPM*0.047);
+      if(c.roundRect)c.roundRect(IN,IN,W-2*IN,H-2*IN,Math.max(2,R-6)); else c.rect(IN,IN,W-2*IN,H-2*IN);
+      c.strokeStyle='rgba(255,217,122,0.85)'; c.lineWidth=Math.round(ESPIL_SIGN_PPM*0.012); c.stroke();
+      c.font='700 '+lay.f+'px '+ESPIL_SIGN_FONT;
+      c.textAlign='center'; c.textBaseline='middle';
+      c.shadowColor='rgba(0,0,0,0.65)'; c.shadowBlur=3; c.shadowOffsetY=2;
+      c.fillStyle='#f5e6c8';
+      if(lay.lines.length===1){ c.fillText(lay.lines[0],W/2,H/2+1); }
+      else{ var pitch=lay.f*1.28; c.fillText(lay.lines[0],W/2,H/2-pitch/2+1); c.fillText(lay.lines[1],W/2,H/2+pitch/2+1); }
+      var tex=new THREE.CanvasTexture(cv);
+      tex.anisotropy=4;
+      ent={tex:tex,wM:lay.wM,hM:lay.hM,used:++espilSignTexClock,bytes:W*H*4};
+      espilSignTexCache[name]=ent;
+      var names=Object.keys(espilSignTexCache);
+      if(names.length>ESPIL_SIGN_TEXCAP){
+        var live={}; for(var li=0;li<espilSignNames.length;li++)live[espilSignNames[li]]=1;
+        names.sort(function(a,b){return espilSignTexCache[a].used-espilSignTexCache[b].used;});
+        for(var ni=0;ni<names.length&&Object.keys(espilSignTexCache).length>ESPIL_SIGN_TEXCAP;ni++){
+          var nm2=names[ni]; if(live[nm2])continue;
+          espilSignTexCache[nm2].tex.dispose(); delete espilSignTexCache[nm2];
+        }
+      }
+      return ent;
+    }
+    function espilSignEnsurePool(){
+      if(espilSignGroup)return true;
+      var sc=(typeof mapScene!=='undefined'&&mapScene)?mapScene:null;
+      if(!sc||typeof THREE==='undefined')return false;
+      espilSignGeo=new THREE.PlaneGeometry(1,1);
+      espilSignGroup=new THREE.Group();
+      sc.add(espilSignGroup);
+      return true;
+    }
+    function espilSignUnit(i){
+      var m=espilSignPool[i];
+      if(!m){
+        m=new THREE.Mesh(espilSignGeo,new THREE.MeshBasicMaterial({fog:true,alphaTest:0.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+        m.renderOrder=5; m.visible=false; m.userData.signName=null;
+        espilSignGroup.add(m); espilSignPool[i]=m;
+      }
+      return m;
+    }
+    function espilSignTexStats(){
+      var n=0,b=0; for(var k in espilSignTexCache){ if(espilSignTexCache.hasOwnProperty(k)){ n++; b+=espilSignTexCache[k].bytes; } }
+      return {count:n,mb:+(b/1048576).toFixed(2)};
+    }
     function espilStoreMarksRefresh(px,pz,uiOpen,labelEntries){
       var vis=[];
       var on=false;
@@ -1690,6 +1849,7 @@
           var rec=recs[i]; if(rec.tree)continue;
           espilMarkResolve(rec);
           if(!espilMarkMarked(rec))continue;
+          espilSignResolveName(rec);
           var a=espilLabelAnchor(rec);
           var d=Math.hypot(px-a.x,pz-a.z);
           if(d>ESPIL_MARK_CULL)continue;
@@ -1724,11 +1884,50 @@
         for(var gk=vis.length;gk<espilGlowPool.length;gk++){ if(espilGlowPool[gk])espilGlowPool[gk].visible=false; }
         espilGlowVisible=vis.length;
       } else espilGlowVisible=0;
+      if(espilSignGroup||(vis.length&&espilSignEnsurePool())){
+        /* one sign per NAMED building: group the vis entries by
+           baked building; the sign hangs at the marked entrance
+           nearest the cluster centroid of that building's marked
+           entrances, so a split footprint never double-signs */
+        var sgroups={}, sgorder=[];
+        for(var si2=0;si2<vis.length;si2++){
+          var srec=vis[si2].rec;
+          if(!srec._espilSignName)continue;
+          var skey=srec._espilSignKey||('rec:'+srec.cx+':'+srec.cz);
+          if(!sgroups[skey]){ sgroups[skey]={list:[],cx:0,cz:0}; sgorder.push(skey); }
+          sgroups[skey].list.push(vis[si2]); sgroups[skey].cx+=vis[si2].ax; sgroups[skey].cz+=vis[si2].az;
+        }
+        var schosen=[];
+        for(var gi2=0;gi2<sgorder.length;gi2++){
+          var sgr=sgroups[sgorder[gi2]], smx=sgr.cx/sgr.list.length, smz=sgr.cz/sgr.list.length, sbent=null, sbd=1e18;
+          for(var bi=0;bi<sgr.list.length;bi++){ var sdd=Math.hypot(sgr.list[bi].ax-smx,sgr.list[bi].az-smz); if(sdd<sbd){ sbd=sdd; sbent=sgr.list[bi]; } }
+          if(sbent)schosen.push(sbent);
+        }
+        schosen.sort(function(p,q){return p.d-q.d;});
+        var snewNames=[];
+        for(var ci=0;ci<schosen.length;ci++){
+          var crec=schosen[ci].rec, cname=crec._espilSignName;
+          var cent=espilSignTexture(cname);
+          var cm=espilSignUnit(ci);
+          if(cm.userData.signName!==cname){ cm.material.map=cent.tex; cm.material.needsUpdate=true; cm.userData.signName=cname; }
+          var ca=espilGlowAnchor(crec);
+          var sbottom=ESPIL_GLOW_H+ESPIL_SIGN_GAP, stop= sbottom+cent.hM;
+          if(crec.h&&crec.h>0&&stop>crec.h-0.25){ stop=crec.h-0.25; sbottom=stop-cent.hM; }
+          cm.scale.set(cent.wM,cent.hM,1);
+          cm.position.set(ca.x+ca.nx*ESPIL_SIGN_STAND,(sbottom+stop)/2,ca.z+ca.nz*ESPIL_SIGN_STAND);
+          cm.rotation.y=Math.atan2(ca.nx,ca.nz);
+          cm.visible=true;
+          snewNames.push(cname);
+        }
+        for(var ck=schosen.length;ck<espilSignPool.length;ck++){ if(espilSignPool[ck])espilSignPool[ck].visible=false; }
+        espilSignVisible=schosen.length;
+        espilSignNames=snewNames;
+      } else { espilSignVisible=0; espilSignNames=[]; }
       espilMarkVisible=vis;
     }
     window.__espilStoreMarksState=function(){
       var on=false; try{ on=espilVillageActive(); }catch(e){}
-      return { gate:on, sidecar:espilMarkSidecar.status, cull:ESPIL_MARK_CULL, size:ESPIL_MARK_SIZE, glows:espilGlowVisible,
+      return { gate:on, sidecar:espilMarkSidecar.status, cull:ESPIL_MARK_CULL, size:ESPIL_MARK_SIZE, glows:espilGlowVisible, signs:espilSignVisible, signNames:espilSignNames, signTex:espilSignTexStats(),
         discs:espilMarkVisible.map(function(v){ return {x:+v.ax.toFixed(1),z:+v.az.toFixed(1),d:+v.d.toFixed(1)}; }) };
     };
     function espilLabelLayerGet(){
@@ -5064,12 +5263,14 @@
       var mode=espilGuestBodyMode();
       if(espilGuestNow()){
         if(espilBodyChoice()==='neutral')return 'neutral'; /* NAME-ONLY ENTRY: the entrant slot's own key */
+        if(mode==='variant')return 'variant:style'+espilCbStyleNum(espilBodyChoice()); /* GLB AVATAR RETURN: the key names the variant the builder will build */
         if(mode==='chibi')return 'chibi:'+espilBodyChoice();
         if(mode==='kaykit')return 'kaykit';
         return 'sprite';
       }
       var bc=espilBodyChoice();
       if(mode==='sprite')return 'sprite'; /* CHAR2D SWITCH: the signed-in sprite keys like the guest sprite */
+      if(mode==='variant')return 'variant:style'+espilCbStyleNum(bc); /* GLB AVATAR RETURN: 'master' keys as style1, the body the variant builder builds for it */
       if(bc!=='master'&&mode==='chibi')return 'chibi:'+bc;
       return 'master';
     }
@@ -5293,7 +5494,7 @@
         var p=(typeof walkPlayer!=='undefined')?walkPlayer:null;
         if(p&&p.av){
           var av=p.av, ca=av.actions[av.curAnim];
-          out.local={family:av.__lunaris?'lunaris':(av.__chibi?'chibi':(av.__kaykit?'kaykit':'master')),gender:av.__gender||null,anim:av.curAnim,
+          out.local={family:av.__lunaris?'lunaris':(av.__variant?'variant':(av.__chibi?'chibi':(av.__kaykit?'kaykit':'master'))),gender:av.__gender||null,anim:av.curAnim,
             walkStride:(typeof av.__strideWalk==='number')?av.__strideWalk:null,
             runStride:(typeof av.__strideRun==='number')?av.__strideRun:null,
             currentTimeScale:ca?ca.timeScale:null,
@@ -7862,7 +8063,13 @@
        can see which buildings open before reaching the Use point.
        The Konbiniya keeps its own permanent glow - the marker
        hides when the nearest anchor is the Konbiniya's, and while
-       the player is inside. */
+       the player is inside. PILLARS WEAKENED 2026-12-23 on Han's
+       order (light WEAK): the 80 m beams at pulse 0.08..0.13 /
+       0.13..0.19 washed the building name signs on the same
+       walls to white; the beams are now 24 m at pulse
+       0.028..0.046 / 0.048..0.070. The ground pool pulse is
+       unchanged, and the Konbiniya's own permanent pillar
+       (Batch D8 above) is a separate system, left as built. */
     var espilEntryGlow=null, espilEntryGlowName=null;
     window.__espilEntryGlowState=function(){
       return { built: !!espilEntryGlow,
@@ -7886,10 +8093,10 @@
         base.rotation.x=-Math.PI/2; base.position.set(0,0.25,0); base.renderOrder=3;
         g.add(base);
         function beam(rTop,rBot,op){
-          var m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBot,80,20,1,true),new THREE.MeshBasicMaterial({color:0xffdf8e,transparent:true,opacity:op,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false,fog:false}));
-          m.position.set(0,40,0); m.renderOrder=3; return m;
+          var m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBot,24,20,1,true),new THREE.MeshBasicMaterial({color:0xffdf8e,transparent:true,opacity:op,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+          m.position.set(0,12,0); m.renderOrder=3; return m;
         }
-        g.add(beam(3,4.6,0.10)); g.add(beam(1.3,2.2,0.16));
+        g.add(beam(3,4.6,0.045)); g.add(beam(1.3,2.2,0.065));
         g.visible=false;
         sc.add(g);
         espilEntryGlow={group:g,base:base};
@@ -7926,7 +8133,7 @@
         if(show){
           espilEntryGlow.group.position.set(ax,0,az);
           var s=0.5+0.5*Math.sin(Date.now()/1400);
-          espilEntryGlow.group.children.forEach(function(m,i){ if(i===1)m.material.opacity=0.08+0.05*s; if(i===2)m.material.opacity=0.13+0.06*s; });
+          espilEntryGlow.group.children.forEach(function(m,i){ if(i===1)m.material.opacity=0.028+0.018*s; if(i===2)m.material.opacity=0.048+0.022*s; });
           espilEntryGlow.base.material.opacity=0.45+0.18*s;
         }
       },300);
@@ -10355,6 +10562,19 @@
       var peerBody=(info&&typeof info.body==='string'&&ESPIL_BODY_CHOICES.indexOf(info.body)>=0)?info.body:null;
       var mode=espilGuestBodyMode();
       if(mode==='sprite')return __espilBuildSpriteRemote(gender); /* CHAR2D SWITCH (Han 2026-12-12): every peer renders as the 2D sprite of their gender; the carried body value stays on the frame (the nameplate accent reads the look as before) and the Lunaris branch above is untouched */
+      if(mode==='variant'){
+        /* GLB AVATAR RETURN (Han 2026-12-22): peers render as
+           their carried style's variant body. The frame's body
+           value IS the selection (style1..style4 -> variant
+           v1..v4 of the peer's gender); 'master' carries no
+           variant in the selection model and builds style 1;
+           with no carried choice the viewer's own saved choice
+           applies, the same fallback the pre-selection guest
+           path used. The neutral entrant slot takes its interim
+           style-1 variant, as the local builder does. */
+        if(info&&info.body==='neutral')return __espilBuildVariantRemote(gender,ESPIL_NEUTRAL_INTERIM_STYLE);
+        return __espilBuildVariantRemote(gender,espilCbStyleNum(peerBody||espilBodyChoice()));
+      }
       if(info&&info.body==='neutral'){
         /* NAME-ONLY ENTRY (Han 2026-11-24): an entrant peer wears
            the neutral slot - the same interim binding as the local
@@ -11252,7 +11472,18 @@
         av=buildLunarisAvatar(gender);
       }else if(espilGuestNow()){
         var mode=espilGuestBodyMode();
-        if(mode==='sprite'){
+        if(mode==='variant'){
+          /* GLB AVATAR RETURN (Han 2026-12-22): guests ride the
+             variant body of their saved style choice - the
+             selection is gender + style 1-of-4, nothing else.
+             The neutral entrant slot keeps its interim-binding
+             discipline: variant style 1 stands in until the monk
+             asset lands, exactly as the chibi style 1 did before
+             it; the 'neutral' id and the body key do not change. */
+          if(espilBodyChoice()==='neutral')av=buildVariantAvatar(gender,ESPIL_NEUTRAL_INTERIM_STYLE);
+          else av=buildVariantAvatar(gender,espilCbStyleNum(espilBodyChoice()));
+        }
+        else if(mode==='sprite'){
           /* CHAR2D SWITCH (Han 2026-12-12): under the sprite
              mode every guest record - the 'neutral' entrant
              slot included (design G4: the entrant renders the
@@ -11280,6 +11511,7 @@
       }else{
         var bc=espilBodyChoice();
         if(espilGuestBodyMode()==='sprite')av=buildSpriteAvatar(gender); /* CHAR2D SWITCH: signed-in sessions ride the same 2D sprite; the master GLB branch below is the revert path */
+        else if(espilGuestBodyMode()==='variant')av=buildVariantAvatar(gender,espilCbStyleNum(bc)); /* GLB AVATAR RETURN (Han 2026-12-22): a signed-in record's style choice builds its variant; 'master' carries no variant in the selection model and builds style 1 (espilCbStyleNum's default), the master bodies staying reachable through the revert modes */
         else if(bc!=='master'&&espilGuestBodyMode()==='chibi')av=buildChibiAvatar(gender,espilCbStyleNum(bc));
         else av=buildWalkerAvatar(gender);
       }
@@ -11316,6 +11548,16 @@
         }
         var cbm=/^style([1-4])$/.exec(bodyKey||'');
         if(cbm){
+          if(espilGuestBodyMode()==='variant'){
+            /* GLB AVATAR RETURN (Han 2026-12-22): the gate
+               preview service serves the variant body for a
+               style key, through the same save/restore of the
+               local-player slot the chibi path uses. */
+            var keepVv=ESPIL_VAR_LOCAL;
+            var vav=buildVariantAvatar(gender,+cbm[1]);
+            ESPIL_VAR_LOCAL=keepVv;
+            return vav;
+          }
           var keepCb=ESPIL_CB_LOCAL;
           var cav=buildChibiAvatar(gender,+cbm[1]);
           ESPIL_CB_LOCAL=keepCb;
@@ -11748,10 +11990,10 @@
        carrying the read - the same contract as a master clip that
        has not loaded. No slot ever points at a missing clip.
        ================================================================ */
-    var ESPIL_GUEST_BODY='sprite'; /* CHAR2D SWITCH (Han 2026-12-12): the web character is the 2D sprite for every population; 'chibi' / 'kaykit' remain the revert values of this same switch */
+    var ESPIL_GUEST_BODY='variant'; /* GLB AVATAR RETURN (Han 2026-12-22): the web character is the GLB variant body for every population (gender + style 1-of-4, see the variant block below); 'sprite' (the CHAR2D SWITCH value, Han 2026-12-12), 'chibi' and 'kaykit' remain the revert values of this same switch - set this constant back to 'sprite', or window.__ESPIL_GUEST_BODY__='sprite' before this file loads, and the 2D sprite builders serve every population again */
     function espilGuestBodyMode(){
       var w=window.__ESPIL_GUEST_BODY__;
-      if(w==='chibi'||w==='kaykit'||w==='sprite')return w;
+      if(w==='chibi'||w==='kaykit'||w==='sprite'||w==='variant')return w;
       if(window.__ESPIL_KAYKIT_PLACEHOLDER__===true)return 'kaykit'; /* the order-5 override still honoured */
       return ESPIL_GUEST_BODY;
     }
@@ -12345,6 +12587,392 @@
       });
       return R;
     }
+    /* ================================================================
+       GLB AVATAR RETURN (Han 2026-12-22) - the variant bodies.
+       Han's order: "캐릭터 그냥 glb사용해" - the in-world avatar
+       goes back to GLB, built from the already-made 3D character
+       variants (male_v1..v4 / female_v1..v4, the Zealandia
+       character-variants production line, optimised animated
+       builds), and the selection is exactly gender + style 1-of-4
+       (Han's spec, same day): the saved bodyChoice 'styleN' IS
+       variant vN of the saved gender. Nothing else is a selection:
+       the look record's skin / hair / hairColor / outfit indices
+       have no per-region material to land on (each variant file
+       is ONE skinned mesh under ONE material with a baked KTX2
+       atlas - hair, eyes, skin and clothes are the variant's own
+       baked look), so they are NOT applied to the body; they keep
+       driving the surfaces that already read them (the profile
+       portrait painter, the nameplate accent). 'master' carries
+       no variant in this model and builds style 1, the same
+       default espilCbStyleNum gives it everywhere else; the
+       in-tree masters stay reachable through the revert modes.
+       REVERT: ESPIL_GUEST_BODY back to 'sprite' (or
+       window.__ESPIL_GUEST_BODY__ = 'sprite' before this file
+       loads) - buildSpriteAvatar / __espilBuildSpriteRemote serve
+       every population again and nothing in this block runs. The
+       sprite builders and the char2d sets are NOT deleted.
+       The build mirrors the Chibi / Lunaris pattern beside it:
+       per-(gender, style) templates parsed at most once through
+       the shared Basis/KTX2 loader, skeleton-rebind clones,
+       root-motion strip, the shared stride registration, and the
+       shared espilCb* players for the avatar contract (the
+       variant sets hold locomotion only - Idle / Walk /
+       RunBasic; attack / hit / jump / death follow the standing
+       Chibi-family fallback: playOneShot honestly reports the
+       miss and the FX / lunge / death-UI paths carry the read.
+       The clip named 'Run' is NOT used: the locomotion build
+       measured its Hips track exploding (z 1 -> 207); RunBasic
+       is this family's run).
+       ================================================================ */
+    var ESPIL_VAR_TARGET_H=1.7; /* the game's player height, as the KayKit / Chibi bodies */
+    var ESPIL_VAR_CLIPS={idle:'Idle',walk:'Walk',run:'RunBasic'};
+    function espilVarFile(gender,style){
+      var g=(gender==='female')?'female':'male';
+      var n=(style===2||style===3||style===4)?style:1;
+      return 'assets/characters/'+g+'_v'+n+'.glb';
+    }
+    function espilVarFilesAll(){
+      var out={male:{},female:{}};
+      for(var n=1;n<=4;n++){ out.male['style'+n]=espilVarFile('male',n); out.female['style'+n]=espilVarFile('female',n); }
+      return out;
+    }
+    var ESPIL_VAR_LOCAL=null, ESPIL_VAR_REMOTES_BUILT=0;
+    window.__espilVariantAvatarState=function(){
+      var L=ESPIL_VAR_LOCAL;
+      return {mode:espilGuestBodyMode(),files:espilVarFilesAll(),targetH:ESPIL_VAR_TARGET_H,
+        bodyChoice:(typeof espilBodyChoice==='function')?espilBodyChoice():null,
+        local:L?{ready:!!L.ready,anim:L.curAnim||null,acts:Object.keys(L.actions||{}),gender:L.__gender||null,
+          style:L.__varStyle||null,styleWanted:L.__varStyleWanted||null,bodyKey:L.__bodyKey||null,dead:!!L.__cbDead,
+          span:(typeof L.__varSpan==='number')?L.__varSpan:null,
+          walkStride:(typeof L.__strideWalk==='number')?L.__strideWalk:null,
+          runStride:(typeof L.__strideRun==='number')?L.__strideRun:null,
+          weapon:{fam:espilVarWeaponCur.fam,attached:!!espilVarWeaponCur.mesh}}:null,
+        remotesBuilt:ESPIL_VAR_REMOTES_BUILT};
+    };
+    /* Measure, in the Lunaris measure's shape (the recorded
+       precedent for this file family): these files are
+       KHR_mesh_quantization builds - position and skinWeight are
+       NORMALIZED integer attributes and the game's three (r128)
+       getters return the RAW integers for them, so
+       SkinnedMesh.boneTransform reads a span millions of times
+       too large (the Lunaris build hit exactly this, 2026-11-18).
+       Sample manually: raw array reads denormalized by type,
+       then the same bind-matrix + weighted bone-matrix sum
+       boneTransform performs - but WITHOUT the final
+       skinned-mesh matrixWorld composition the Lunaris sampler
+       applies: the two files compose differently. On the
+       variant files the bone matrices already carry the world
+       scale (a 0.01 scene root over centimetre bones, the mesh
+       node's quantization scale living in the bind matrix), so
+       composing sk.matrixWorld on top applies the root x mesh
+       scales one extra time - measured on the gate rig
+       (2026-12-22): male_v1's span read 1.76e-06 with the
+       composition, exactly 1.70 x 0.01 x 0.000104, and ~1.70
+       without it. The span is read with the file's authored
+       node transforms in place, so the returned s is a
+       MULTIPLIER on the authored root scale (espilVarSetup
+       composes it instead of replacing the scale - the variant
+       files carry a 0.01 scene-root scale the Chibi files do
+       not, and replacing it would tear the rig's unit chain). */
+    function espilVarMeasure(model){
+      var out={s:1,groundOff:0,span:0};
+      var sk=null;
+      model.traverse(function(o){ if(o.isSkinnedMesh&&!sk)sk=o; });
+      if(!sk||!sk.geometry||!sk.geometry.attributes||!sk.geometry.attributes.position)return out;
+      try{
+        model.updateMatrixWorld(true);
+        if(sk.skeleton)sk.skeleton.update();
+        var posA=sk.geometry.attributes.position;
+        var idxA=sk.geometry.attributes.skinIndex;
+        var wgtA=sk.geometry.attributes.skinWeight;
+        if(!idxA||!wgtA||!sk.skeleton||!sk.skeleton.boneMatrices)return out;
+        function denormDiv(attr){
+          if(!attr||!attr.normalized)return 1;
+          var a=attr.array;
+          if(a instanceof Int16Array)return 32767;
+          if(a instanceof Uint16Array)return 65535;
+          if(a instanceof Int8Array)return 127;
+          if(a instanceof Uint8Array)return 255;
+          return 1;
+        }
+        var pDiv=denormDiv(posA), wDiv=denormDiv(wgtA);
+        var pArr=posA.array, iArr=idxA.array, wArr=wgtA.array;
+        var boneMats=sk.skeleton.boneMatrices;
+        var v=new THREE.Vector3(), acc=new THREE.Vector3(), wv=new THREE.Vector3();
+        var bm=new THREE.Matrix4();
+        var mnY=Infinity,mxY=-Infinity;
+        for(var i=0;i<posA.count;i++){
+          v.set(pArr[i*3]/pDiv,pArr[i*3+1]/pDiv,pArr[i*3+2]/pDiv);
+          v.applyMatrix4(sk.bindMatrix);
+          acc.set(0,0,0);
+          for(var k=0;k<4;k++){
+            var w=wArr[i*4+k]/wDiv;
+            if(!w)continue;
+            bm.fromArray(boneMats,iArr[i*4+k]*16);
+            wv.copy(v).applyMatrix4(bm);
+            acc.addScaledVector(wv,w);
+          }
+          if(acc.y<mnY)mnY=acc.y;
+          if(acc.y>mxY)mxY=acc.y;
+        }
+        var h=mxY-mnY;
+        out.span=h;
+        if(h>0.2&&isFinite(h)){
+          out.s=ESPIL_VAR_TARGET_H/h;
+          out.groundOff=-mnY*out.s;
+        }
+      }catch(e){}
+      return out;
+    }
+    /* Templates keyed per (gender, style): eight possible
+       templates, each parsed at most once and cloned per avatar,
+       the Chibi pattern. */
+    var __espilVariantTemplates={};
+    (function(){
+      ['m','f'].forEach(function(gk){
+        for(var si=1;si<=4;si++){
+          __espilVariantTemplates[gk+si]={state:0,scene:null,clips:null,waiters:[],s:1,groundOff:0,span:0,
+            style:si,gender:(gk==='f'?'female':'male')};
+        }
+      });
+    })();
+    function __espilEnsureVariant(gender,style,cb){
+      var key=((gender==='f'||gender==='female')?'f':'m')+((style===2||style===3||style===4)?style:1);
+      var T=__espilVariantTemplates[key];
+      if(T.state===2){ cb(T); return; }
+      T.waiters.push(cb);
+      if(T.state===1)return;
+      T.state=1;
+      function fail(){
+        T.state=0;
+        var ws=T.waiters; T.waiters=[];
+        /* Fail-soft (selection), the Chibi discipline: a style
+           file that fails to load falls back to style1 of the
+           same gender - the avatar still renders a variant body,
+           and espilVarSetup records the style actually built.
+           Style1 failing hands the waiters null and the builders
+           report the miss. */
+        if(T.style!==1){
+          for(var i=0;i<ws.length;i++){ __espilEnsureVariant(gender,1,ws[i]); }
+          return;
+        }
+        for(var i=0;i<ws.length;i++){ try{ ws[i](null); }catch(_){} }
+      }
+      try{
+        if(typeof THREE.GLTFLoader==='undefined')throw new Error('no GLTFLoader');
+        espilCbBasis().then(function(basisMod){
+          espilCbLoader(basisMod).load(espilVarFile(T.gender,T.style),function(gltf){
+            T.scene=gltf.scene;
+            T.clips=(gltf.animations||[]).map(espilCbStripRoot);
+            /* Globe View material tag, same as the other body
+               loaders: avatar materials are CPU-anchored instead
+               of shader-bent, so the sweep must skip them. */
+            T.scene.traverse(function(o){ if(o&&o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(mm){ mm.userData=mm.userData||{}; mm.userData.espilAvatarMat=true; }); } });
+            var meas=espilVarMeasure(T.scene);
+            T.s=meas.s; T.groundOff=meas.groundOff; T.span=meas.span;
+            T.state=2;
+            var ws=T.waiters; T.waiters=[];
+            for(var i=0;i<ws.length;i++){ try{ ws[i](T); }catch(_){} }
+          },undefined,fail);
+        }).catch(fail);
+      }catch(e){ fail(); }
+    }
+    /* RUN PLAYBACK CORRECTION (measured on the gate rig,
+       2026-12-22, the runfix method of ESPIL_CB_RUN_STRIDE_F /
+       ESPIL_LUNARIS_RUN_STRIDE_F): RunBasic has a flight phase,
+       so the stride estimator's wide contact set dilutes the
+       stance mean and the registered stride reads low against
+       the tight near-ground band (15%). The factor below is the
+       measured tight/game ratio for this family's RunBasic
+       (male_v1 and female_v1 templates, sampled in-page through
+       a hand-stepped mixer); it is applied to the shared
+       template clip's cached stride, guarded, once per clip, so
+       every clone inherits it. Measured (gate rig, 2026-12-22,
+       the estimator replicated exactly - its 0.35 band reproduced
+       the cached game strides to 0 error - with the band
+       tightened to 0.15): RunBasic tight/game = 1.263 (male_v1),
+       1.258 (female_v1), 1.268 (male_v3), 1.311 (female_v4),
+       mean 1.275 -> 1.28 below, the same correction size as the
+       Chibi (1.23) and Lunaris (1.28) factors. Walk is NOT
+       corrected: its tight/game ratio measured 1.02-1.05 across
+       the same four templates, inside the noise the family
+       leaves alone. */
+    var ESPIL_VAR_RUN_STRIDE_F=1.28;
+    function espilVarRunStrideFix(av){
+      var act=av&&av.actions&&av.actions.run;
+      if(!act)return;
+      var clip=act.getClip();
+      if(!clip||typeof clip.__espilStride!=='number')return;
+      if(!clip.__espilVarRunFixed){
+        clip.__espilStride*=ESPIL_VAR_RUN_STRIDE_F;
+        clip.__espilVarRunFixed=true;
+      }
+      act.__espilStride=clip.__espilStride;
+      av.__strideRun=clip.__espilStride;
+    }
+    function espilVarSetup(av,model,clips,T){
+      av.__varStyle=(T&&T.style)||1; /* the style actually built (post fail-soft) */
+      av.__varSpan=(T&&T.span)||0;
+      /* Authored facing: the family precedent (masters, Chibi,
+         KayKit, Lunaris) is +z against the facing law's -z front,
+         so the model takes the PI counter-rotation, on the model,
+         never the group. The gate rig verifies the toe direction
+         on the built avatar (build report). */
+      model.rotation.y=Math.PI;
+      model.traverse(function(o){ if(o.isMesh)o.castShadow=true; });
+      /* Scale composes with the authored root scale (see
+         espilVarMeasure): final root scale = authored x T.s. */
+      var authored=model.scale.x||1;
+      model.scale.setScalar(authored*(T.s||1));
+      model.position.y+=(T.groundOff||0);
+      av.__visualRoot=model;
+      model.userData.__avBaseScale=model.scale.x;
+      model.userData.__avBaseY=model.position.y;
+      av.group.add(model);
+      var mixer=new THREE.AnimationMixer(model);
+      av.mixer=mixer;
+      function findClip(name){ for(var i=0;i<clips.length;i++){ if(clips[i].name===name)return clips[i]; } return null; }
+      for(var key in ESPIL_VAR_CLIPS){
+        var clip=findClip(ESPIL_VAR_CLIPS[key]);
+        if(!clip)continue;
+        av.actions[key]=mixer.clipAction(clip);
+      }
+      espilStrideRegister(av,model,'walk'); /* FOOT-SLIDE SYNC: strides cached on the shared template clips */
+      espilStrideRegister(av,model,'run');
+      espilVarRunStrideFix(av); /* RUN PLAYBACK CORRECTION: see ESPIL_VAR_RUN_STRIDE_F above */
+      /* The weapon placeholder's hand: the rig's RightHand bone
+         (both genders, all four styles - one rig family). */
+      var hand=null;
+      model.traverse(function(o){ if(!hand&&(o.name==='RightHand'||o.name==='rightHand'))hand=o; });
+      av.__varHand=hand;
+      try{ mixer.update(0); }catch(_){}
+      av.ready=true;
+      av.playAnim('idle');
+    }
+    function buildVariantAvatar(gender,style){
+      gender=(gender==='female')?'female':'male';
+      style=(style===2||style===3||style===4)?style:1;
+      var g=new THREE.Group();
+      var shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,20),
+        new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.26,depthWrite:false}));
+      shadow.rotation.x=-Math.PI/2;
+      var av={group:g,shadow:shadow,ready:false,mixer:null,actions:{},curAnim:null,__gender:gender,__variant:true,__varStyleWanted:style};
+      av.playAnim=function(name){ espilCbPlayAnim(av,name); };
+      av.playOneShot=function(name,durMs){ return espilCbPlayOneShot(av,name,durMs); };
+      av.playJump=function(isDouble){ return espilCbPlayJump(av,isDouble); };
+      av.__espilSetState=function(s){ espilCbSetState(av,s); };
+      ESPIL_VAR_LOCAL=av;
+      __espilEnsureVariant(gender,style,function(T){
+        if(!T||!T.scene){ if(window.__espilToast)window.__espilToast('Character failed to load'); return; }
+        try{ espilVarSetup(av,__espilCloneModel(T),T.clips,T); }
+        catch(e){ if(window.__espilToast)window.__espilToast('Character failed to load'); }
+      });
+      return av;
+    }
+    function __espilBuildVariantRemote(gender,style){
+      gender=(gender==='female')?'female':'male';
+      style=(style===2||style===3||style===4)?style:1;
+      var g=new THREE.Group();
+      var shadow=new THREE.Mesh(new THREE.CircleGeometry(.55,20),
+        new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.26,depthWrite:false}));
+      shadow.rotation.x=-Math.PI/2;
+      /* Same field contract as the Chibi remote: the remote tick
+         drives playAnim + mixer.update with its tiered stride.
+         visual stays null on purpose - the tick would force the
+         masters' 1.5 scale onto R.visual; the variant model
+         carries its own measured scale from espilVarSetup. */
+      var R={group:g,shadow:shadow,mixer:null,actions:{},curAnim:null,ready:false,visual:null,baseY:0,
+             cur:{x:0,y:0,z:0},tgt:{x:0,y:0,z:0,a:0},faceY:0,speed:0,fixSpeed:0,fixAt:0,lastAt:0,plate:null,
+             phase:(__espilPhaseSeq++)%7,acc:0,gone:false,bubble:null,bubbleCv:null,bubbleTex:null,bubbleUntil:0,
+             __variant:true,__gender:gender,__varStyleWanted:style};
+      R.playAnim=function(name){ espilCbPlayAnim(R,name); };
+      ESPIL_VAR_REMOTES_BUILT++;
+      __espilEnsureVariant(gender,style,function(T){
+        if(R.gone||!T||!T.scene)return;
+        try{ espilVarSetup(R,__espilCloneModel(T),T.clips,T); }catch(e){}
+      });
+      return R;
+    }
+    /* ---- WEAPON EQUIP PLACEHOLDER (Han 2026-12-22: weapon
+       equipping is a PLACEHOLDER only) ----
+       While a weapon is equipped, ONE simple mesh in the family's
+       panel colours (panels.js app.shape / c1 / c2) rides the
+       avatar's RightHand bone. No weapon GLB exists anywhere in
+       the tree (census, build report) - these are plain built
+       boxes/spheres, placeholder art for a placeholder seam,
+       labelled as such. The mesh lives inside the avatar group,
+       so every surface that hides the avatar (interior FPV,
+       zoom-FPV, FPS) hides it with the body, and it comes off
+       the moment the weapon is unequipped or the player dies.
+       Sizes are in bone units: the rig's bone space runs 100
+       units to the metre at the hand (the 0.01 scene-root
+       scale), so a 75-unit blade reads ~0.75 m. Grip at the
+       origin, business end along the bone's +Y. Remote players'
+       weapons are NOT shown: the presence frame carries no
+       equip field (recorded as a server gap in the build
+       report), the same limit the sprite overlay had. */
+    var ESPIL_VAR_WPH={
+      sword:{c1:0xcfd8de,c2:0x5d6d78},
+      staff:{c1:0x8a6844,c2:0x57a7e8},
+      bow:{c1:0x8a6844,c2:0xe8e0cc},
+      dagger:{c1:0xe8eef2,c2:0x7a4a8c},
+      gun:{c1:0xcfd8de,c2:0x3a3f45}
+    };
+    function espilVarWeaponBuild(fam){
+      var spec=ESPIL_VAR_WPH[fam]||ESPIL_VAR_WPH.sword;
+      var m1=new THREE.MeshBasicMaterial({color:spec.c1});
+      var m2=new THREE.MeshBasicMaterial({color:spec.c2});
+      var g=new THREE.Group();
+      function box(w,h,d,x,y,z,mat,rz){
+        var ms=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||m1);
+        ms.position.set(x,y,z);
+        if(rz)ms.rotation.z=rz;
+        g.add(ms);
+        return ms;
+      }
+      if(fam==='staff'){
+        box(4,120,4,0,45,0,m1);
+        var orb=new THREE.Mesh(new THREE.SphereGeometry(9,10,8),m2);
+        orb.position.set(0,112,0);
+        g.add(orb);
+      }else if(fam==='bow'){
+        box(4,58,4,-7,26,0,m1,0.22);
+        box(4,58,4,7,-26,0,m1,0.22);
+        box(1.2,118,1.2,10,0,0,m2);
+      }else if(fam==='dagger'){
+        box(3.4,11,2.6,0,1,0,m2);
+        box(5,30,1.8,0,21,0,m1);
+      }else if(fam==='gun'){
+        box(5,15,7,0,3,0,m2);
+        box(4,6,26,0,9,11,m1);
+      }else{ /* sword */
+        box(4,12,3,0,0,0,m2);
+        box(10,3,5,0,8,0,m2);
+        box(5,74,1.8,0,47,0,m1);
+      }
+      g.name='espil-var-wph-'+fam;
+      return g;
+    }
+    var espilVarWeaponCur={av:null,fam:null,mesh:null};
+    function espilVarWeaponTick(){
+      requestAnimationFrame(espilVarWeaponTick);
+      var av=ESPIL_VAR_LOCAL;
+      var fam=null;
+      if(av&&av.__variant&&av.ready&&av.__varHand&&!av.__cbDead){
+        try{ fam=espilFamilyEquipped(); }catch(e){}
+        if(fam&&!ESPIL_VAR_WPH[fam])fam=null; /* an unknown shape gets no placeholder - never faked */
+      }
+      if(fam!==espilVarWeaponCur.fam||av!==espilVarWeaponCur.av){
+        if(espilVarWeaponCur.mesh&&espilVarWeaponCur.mesh.parent)espilVarWeaponCur.mesh.parent.remove(espilVarWeaponCur.mesh);
+        espilVarWeaponCur={av:av,fam:fam,mesh:null};
+        if(fam&&av&&av.__varHand){
+          var mesh=espilVarWeaponBuild(fam);
+          av.__varHand.add(mesh);
+          espilVarWeaponCur.mesh=mesh;
+        }
+      }
+    }
+    requestAnimationFrame(espilVarWeaponTick);
     /* Item B appearance half: the equipped weapon rides on the
        sprite as the EP weapon part layer (assets/ep-parts weapon
        frames - the only delivered per-weapon art), front view,
