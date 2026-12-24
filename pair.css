@@ -522,6 +522,70 @@
     .ms-hp > i { background:linear-gradient(90deg,#ff5f6d,#ff9a5a); width:100%; }
     .ms-mp > i { background:linear-gradient(90deg,#3fa7ff,#7dfce6); width:100%; }
     .ms-exp > i { background:linear-gradient(90deg,#a3e635,#4ade80); width:0%; }
+    /* QA #7 (2026-10-09): minimap top-right, player-centered. */
+    /* Minimap restore (2026-12-23): the stage-1 disc only - the
+       stage-2 / stage-3 size rules of the 3-stage ladder are NOT
+       restored; the wrap never leaves stage 1. */
+    #minimap-wrap {
+      /* Han 2026-10-16 #15: minimap copies the cauldron-test frame -
+         wood border, gold inner ring, cream outer ring (stages unchanged). */
+      position:fixed; z-index:30; top:calc(64px + env(safe-area-inset-top)); right:14px;
+      width:140px; height:140px; border-radius:50%; overflow:hidden;
+      border:4px solid #3a2416;
+      background:#07130e;
+      box-shadow:inset 0 0 0 3px #d9b678, 0 12px 28px rgba(0,0,0,.45), 0 0 0 2px rgba(255,244,207,.24);
+      transition:width .3s, height .3s, border-radius .3s;
+    }
+    #minimap { width:100%; height:100%; }
+    /* Minimap attribution - minimum form (Han 2026-11-26 item 5):
+       the credit is a licence obligation and stays - full text,
+       both links, legible at all times - but the stock Leaflet
+       strip (white 80% box, 12px, margin 0) spanned the full
+       width of the stage-1 disc (100% wide, 25.5% high on the
+       132px desktop frame; 30.5% high on mobile landscape) and
+       in mobile portrait its box ran 4.7px past the frame's
+       left edge (94.7px on a 90px frame). Minimum form: 9px
+       cream on the frame's own dark green at half alpha,
+       right-aligned, wrapped inside the frame; the Leaflet
+       corner and the control are both capped at the frame
+       width so the box can never exceed it. Mapbox permits
+       adjusting the attribution's font color and size to
+       match the theme while it stays legible
+       (docs.mapbox.com/help/dive-deeper/attribution). */
+    #minimap .leaflet-bottom.leaflet-right { max-width:100%; }
+    #minimap .leaflet-control-attribution {
+      background:rgba(7,19,14,.55);
+      color:rgba(246,240,224,.94);
+      font-size:9px; line-height:1.35;
+      padding:1px 5px;
+      max-width:100%; box-sizing:border-box;
+      white-space:normal; text-align:right;
+      border-radius:7px 0 0 0;
+    }
+    #minimap .leaflet-control-attribution a { color:inherit; text-decoration:none; }
+    #minimap .leaflet-control-attribution a:hover,
+    #minimap .leaflet-control-attribution a:focus { text-decoration:underline; }
+    /* Minimap restore (2026-12-23): with the stages gone, the +/-
+       buttons belong to the disc itself - they sit on the circle's
+       bottom border and are always shown (the stage-1 display:none
+       that hid them, and their old top-right stage placement, are
+       not restored). */
+    .map-zoom-controls {
+      /* z-index 1001 (was 10 in the stage CSS): Leaflet's panes
+         carry z-index 200-1000 flattened into the wrap's stacking
+         context and painted OVER a z-10 control - diag3/diag5
+         evidence: the buttons hit-tested topmost and a real mouse
+         click zoomed, yet no screenshot showed them. 1001 puts
+         them above the attribution corners (1000). */
+      position:absolute; z-index:1001; left:50%; bottom:5px; transform:translateX(-50%); display:flex; gap:6px;
+    }
+    .map-zoom-btn {
+      width:32px; height:32px; border-radius:50%; border:2px solid #d9b678;
+      background:rgba(8,8,12,.66); color:#fff4cf; font:700 18px/1 "Manrope",sans-serif;
+      cursor:pointer; display:grid; place-items:center;
+    }
+    .map-zoom-btn:hover { background:rgba(60,44,20,.8); }
+    body:not(.in-map) #minimap-wrap { display:none !important; }
     /* QA hotbar (2026-10-08): desktop = keyboard layout (1234/QWER/ASDF) + menu keys on right. */
     /* Han 2026-10-09: left/right split — keyboard left, menu right (center clear for interact UI). */
     /* Han 2026-10-11 #8: 10% more space from border. */
@@ -602,6 +666,24 @@
         0 8px 24px rgba(0,0,0,.5),
         0 16px 40px rgba(0,0,0,.3);
     }
+    /* 3D minimap */
+    #minimap-wrap {
+      box-shadow:
+        0 0 18px rgba(80,232,220,.15),
+        inset 0 2px 6px rgba(0,0,0,.4),
+        0 10px 30px rgba(0,0,0,.5),
+        0 20px 50px rgba(0,0,0,.3);
+      transform:perspective(800px) rotateY(3deg);
+    }
+    .map-zoom-btn {
+      box-shadow:
+        inset 0 2px 3px rgba(255,255,255,.15),
+        inset 0 -2px 4px rgba(0,0,0,.4),
+        0 4px 8px rgba(0,0,0,.4);
+      transition:transform .15s ease;
+    }
+    .map-zoom-btn:hover { transform:translateZ(4px) scale(1.1); }
+    .map-zoom-btn:active { transform:translateZ(-1px) scale(.95); }
     /* 3D pill buttons (topbar) */
     .pill-btn {
       box-shadow:
@@ -1157,6 +1239,7 @@
       #quickbar .move-slot .sicon { font-size:.8rem; }
       #quickbar .move-slot .mn { font-size:.34rem; }
       .map-status { width:30vw; }
+      #minimap-wrap { width:20vh; height:20vh; }
       .chat-window { left:2vw; bottom:3vh; width:27vw; padding:8px; }
       .chat-head { display:none; }
       .chat-log { min-height:0; max-height:24vh; gap:2px; padding:0 0 4px; font-size:.68rem; }
@@ -1592,6 +1675,9 @@
     .st-sub,.st-foot,.st-knsub { color:rgba(232,220,192,.65); }
     .st-study { background:linear-gradient(180deg,#8a5a2b,#6e4520); border-color:#54381f; box-shadow:0 2px 8px rgba(40,25,8,.4); }
     .st-desc { background:#241708; border-color:rgba(169,126,70,.5); }
+    /* minimap zoom buttons */
+    .map-zoom-btn { border-color:#a97e46; background:rgba(42,29,16,.78); }
+    .map-zoom-btn:hover { background:rgba(62,42,22,.88); }
     /* gate: sign-in / notice modals */
     .modal {
       background-image:linear-gradient(180deg,rgba(46,29,15,.97),rgba(28,18,9,.96)),url("assets/tex/logwood.jpg");
@@ -1896,6 +1982,7 @@
          the stack coherent if it ever returns. */
       body #espil-loc { top:calc(86px + env(safe-area-inset-top,0px)); }
       .map-status { top:calc(94px + env(safe-area-inset-top,0px)); }
+      #minimap-wrap { top:calc(120px + env(safe-area-inset-top,0px)); }
       /* Presence transients (their styles are injected later by
          presence.js - the !important here is what lets this earlier
          sheet win). HUD3 composition zones: portrait - the DM chip
@@ -1945,11 +2032,21 @@
        expanded mobile chat's log centre). Click-through everywhere. */
     #espil-map-guidance { pointer-events:none; }
 
-    /* ==== Mobile minimap size REMOVED (2026-12-20): the minimap
-       surface was discarded whole (Scope A), so its coarse size
-       rules and the .mm-big expanded rule are gone with it. The
-       tutorial chip's coarse top in tutorial.js was derived from
-       the old size; the chip simply keeps its current offset. */
+    /* ==== Mobile minimap size (Han 2026-11-06: smaller on
+       mobile) - RESTORED 2026-12-23 with the disc ====
+       On touch the resting minimap halves: 10vh a side with a
+       52px floor (in a 390px-tall landscape viewport 10vh alone
+       is 39px - too small to read as a map at all). The .mm-big
+       tap-to-expand rule that shared this block is NOT restored
+       (the expanded view stays removed with the stages); HUD2's
+       own coarse pins (92px portrait / 118px landscape,
+       mmo-hud.js) outrank this rule where they apply. The
+       tutorial chip's coarse top in tutorial.js was derived
+       from this exact size (120px top + max(52px,10vh) + 8px
+       gap) - the restore makes that derivation true again. */
+    @media (pointer:coarse) {
+      #minimap-wrap[data-stage="1"] { width:max(52px,10vh); height:max(52px,10vh); }
+    }
 
     /* ==== Landing restructure (Han 2026-11-11) ====
        The first landing step is a three-entry list (Login / Sign-up /

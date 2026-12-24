@@ -110,6 +110,8 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
   <link rel="stylesheet" href="pair.css">
   <script src="modules/espil-ui-theme.js"></script>
   <noscript><style>#loader{display:none}</style></noscript>
+  <!-- Leaflet for the minimap disc (QA #7, 2026-10-09; restored 2026-12-23) -->
+  <link rel="stylesheet" href="assets/leaflet/leaflet.css" />
   <style id="espil-mobile-fit">
     /* Mobile fit (Han 2026-10-29): action buttons are never off screen. */
     .city-info{display:flex;flex-direction:column;overflow:hidden}
@@ -456,6 +458,15 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     <button class="map-jump" id="map-jump" type="button" aria-label="Jump">JUMP</button>
     <button class="map-jump map-interact" id="map-interact" type="button" aria-label="Interact">USE</button>
     <button class="map-attack" id="map-attack" type="button" aria-label="Attack">&#9876;&#65039;</button>
+    <!-- Minimap disc (QA #7, 2026-10-09; restored 2026-12-23): the
+         stage-1 Leaflet disc only - the expanded stages stay removed. -->
+    <div id="minimap-wrap" data-stage="1" aria-label="Map">
+      <div id="minimap"></div>
+      <div class="map-zoom-controls">
+        <button class="map-zoom-btn" id="map-zoom-out" type="button" aria-label="Zoom out">−</button>
+        <button class="map-zoom-btn" id="map-zoom-in" type="button" aria-label="Zoom in">+</button>
+      </div>
+    </div>
     <section id="quickbar" aria-label="Quick slots">
       <div class="kb-main">
         <!-- QA #13 (UI room, 2026-10-06): 1234 item bar. -->
@@ -687,6 +698,7 @@ window.__ESPIL_ENV_READY__=(window.fetch?fetch('/.env').then(function(r){return 
     <span class="sr-only">Drag to orbit the camera around the fixed Earth. Scroll to move closer or farther away. Select a city landmark or city name to approach its boundary in a tilted, forward-looking navigation view.</span>
   </main>
 
+  <script src="assets/leaflet/leaflet.js"></script>
   <!-- Han 2026-10-10: Mapbox for Cauldron minimap -->
   <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css">
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js"></script>

@@ -2435,10 +2435,11 @@
       if(espilStyleDone)return; espilStyleDone=true;
       var st=document.createElement('style'); st.id='espil-bridge-style';
       st.textContent=
-        '#map-hint{transition:transform 1s cubic-bezier(.22,.9,.26,1),opacity 1s cubic-bezier(.22,.9,.26,1);}' +
+        '#minimap-wrap,#map-hint{transition:transform 1s cubic-bezier(.22,.9,.26,1),opacity 1s cubic-bezier(.22,.9,.26,1);}' +
+        'body.espil-ui-pre #minimap-wrap{transform:translateY(30px);opacity:0;pointer-events:none;}' +
         'body.espil-ui-pre #map-hint{transform:translateY(30px);opacity:0;pointer-events:none;transition-delay:.26s;}' +
-        'body.espil-store-space #map-hint,body.espil-store-space #interact-prompt,body.espil-store-space #espil-store-labels{display:none !important;}' +
-        '@media (prefers-reduced-motion: reduce){#map-hint{transition:none;}}';
+        'body.espil-store-space #minimap-wrap,body.espil-store-space #map-hint,body.espil-store-space #interact-prompt,body.espil-store-space #espil-store-labels{display:none !important;}' +
+        '@media (prefers-reduced-motion: reduce){#minimap-wrap,#map-hint{transition:none;}}';
       document.head.appendChild(st);
     }
     function espilUiRise(){
@@ -10047,6 +10048,21 @@
     window.addEventListener('espil-chat-recv',function(e){
       if(e&&e.detail)addChatMsg(e.detail.who||'',e.detail.text||'',!!e.detail.sys);
     });
+    var __espilRemoteMarkers={};
+    window.__espilMinimapSet=function(id,x,z,info){
+      if(typeof L==='undefined'||!leafletMap||typeof gameToLatLng!=='function')return;
+      var ll=gameToLatLng(x,z);
+      var mk=__espilRemoteMarkers[id];
+      if(!mk){
+        var nm=((info&&info.name)||'Guest').replace(/[<>&"']/g,'');
+        var col=(info&&info.gender==='f')?'#e77fc0':'#7fc97f';
+        mk=L.marker(ll,{interactive:false,icon:L.divIcon({className:'',html:'<div style="text-align:center;"><div style="width:12px;height:12px;margin:0 auto;border-radius:50%;background:'+col+';border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5);"></div><div style="font-size:9px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;">'+nm+'</div></div>',iconSize:[42,26],iconAnchor:[21,6]})}).addTo(leafletMap);
+        __espilRemoteMarkers[id]=mk;
+      } else mk.setLatLng(ll);
+    };
+    window.__espilMinimapRemove=function(id){ var mk=__espilRemoteMarkers[id]; if(mk){ try{ leafletMap.removeLayer(mk); }catch(_){} delete __espilRemoteMarkers[id]; } };
+    window.__espilMinimapClear=function(){ for(var k in __espilRemoteMarkers)window.__espilMinimapRemove(k); };
+    window.__espilMinimapCount=function(){ return Object.keys(__espilRemoteMarkers).length; };
     window.__espilPlayerPose=function(){ if(typeof walkPlayer==='undefined'||!walkPlayer||!walkPlayer.pos)return null; return {x:walkPlayer.pos.x,y:walkPlayer.pos.y,z:walkPlayer.pos.z,a:(typeof walkPlayer.faceY==='number'?walkPlayer.faceY:0)}; };
     /* ============ INTERIOR CAMERA + FACING + GRAFFITI + OWNER (Han 2026-10-26, UI-room spec W2-W5) ============ */
     window.__espilOpenShop=function(){ espilOpenShop(); }; /* HUD hook for the UI bridge */
@@ -13171,6 +13187,16 @@
         if(inp)inp.value='';
         if(window.__espilToast)window.__espilToast(name+' added locally. Server sync coming.');
       });
+      /* Minimap restore (2026-12-23): init the Leaflet disc when
+         entering map mode. ONLY the init interval returns - the
+         stage-stepping zoom-button listeners that shared this
+         chunk are not restored (D2: the buttons bind once, in
+         initLeafletMap). */
+      if(typeof initLeafletMap==='function'){
+        setInterval(function(){
+          if(document.body.classList.contains('in-map'))initLeafletMap();
+        },1000);
+      }
     }());
     /* Camera-look drag + pinch/wheel zoom, only while the map is open. */
     function mapPointerDown(e){
@@ -13207,7 +13233,7 @@
     var gameDragId=null,gameDragX=0,gameDragY=0;
     function gameDragBlocked(t){
       if(!t||!t.closest)return true;
-      return !!t.closest('button,input,textarea,select,a,[role="dialog"],.modal-backdrop,.joystick,#espil-custmerge');
+      return !!t.closest('button,input,textarea,select,a,[role="dialog"],.modal-backdrop,.joystick,#minimap-wrap,#espil-custmerge');
     }
     document.addEventListener('pointerdown',function(e){
       if(typeof espilFpsActive==='function'&&espilFpsActive())return; /* FPS MODE: the pointer is captured by the lock - no drag state starts */
@@ -15064,6 +15090,313 @@
 
     var worldPoint=new THREE.Vector3(),cameraDirection=new THREE.Vector3();
     function shortestAngle(from,to){return Math.atan2(Math.sin(to-from),Math.cos(to-from));}
+    /* ==== MINIMAP DISC RESTORED (Han's order, 2026-12-23) ====
+       The stage-1 Leaflet disc returns (QA #7, 2026-10-09). The
+       expanded stages, the MAP-button cycle and the address
+       search stay removed (2026-12-20 Scope A discard, reversed
+       for the disc only), and the D8 dead Mapbox-GL minimap pair
+       is not restored. The restore closes the minimap-audit
+       defects that motivated the discard:
+       D1 - gameToLatLng resolves the point's OWN city (below);
+       D2 - the +/- buttons carry ONE binding (the zoom ladder,
+       in initLeafletMap), direction corrected to the labels;
+       D3 - the ladder labels are true at the disc: the zoom is
+       computed from the level's metres, the disc's live pixel
+       size and the city's latitude, and re-applied on every
+       re-measure (espilMinimapResize);
+       D4 - Leaflet dragging is disabled: the disc is a follow
+       view and no longer offers a pan the 200 ms re-centre
+       would erase within a fifth of a second;
+       D5 - the mmo-hud overlay reads __espilMinimapViewMetres()
+       below, so both marker systems share the tiles' scale;
+       D6 - the player marker carries a facing wedge, rotated
+       on this block's tick (initLeafletMap / updateLeafletMap). */
+    var leafletMap=null,playerMarker=null,lastMapCenter=0;
+    var CAULDRON_MINIMAP_LEVELS=[
+      {label:'50m', metres:50, zoom:18.35},
+      {label:'100m', metres:100, zoom:17.35},
+      {label:'500m', metres:500, zoom:15.05},
+      {label:'1km', metres:1000, zoom:14.05},
+      {label:'5km', metres:5000, zoom:11.75},
+    ];
+    var minimapLevelIdx=1; // 100m default
+    /* D1: the conversion is PER POINT. The city's pair-frame
+       offset and baked bounds come from ESPIL_CITIES, its
+       real-world centre from ESPIL_P1_ANCHORS - the same two
+       tables the world map itself uses, so the disc can never
+       plot a different city from the one the point stands in.
+       Bounds first (the district extent); outside every bound,
+       the nearest offset centre owns the point. The table is
+       read live on first use; the literal copy below is only a
+       scope fallback and is never reached while the world's
+       own tables are in scope. */
+    var ESPIL_MINIMAP_CITIES=null;
+    function espilMinimapCities(){
+      if(ESPIL_MINIMAP_CITIES)return ESPIL_MINIMAP_CITIES;
+      var t={};
+      try{
+        for(var k in ESPIL_CITIES){
+          var c=ESPIL_CITIES[k],a=ESPIL_P1_ANCHORS[k];
+          if(c&&a)t[k]={ox:c.ox,oz:c.oz,bounds:c.bounds,lat:a.lat,lng:a.lng};
+        }
+      }catch(e){}
+      if(!t.vancouver){
+        t={
+          vancouver:{ox:0,oz:0,bounds:{x0:-1799,z0:-2028,x1:2027,z1:1956},lat:49.2827,lng:-123.1207},
+          auckland:{ox:10000,oz:0,bounds:{x0:9243,z0:-1595,x1:11024,z1:1080},lat:-36.8523,lng:174.7635},
+          tokyo:{ox:5000,oz:0,bounds:{x0:3010,z0:-2032,x1:7034,z1:2011},lat:35.68124,lng:139.76714},
+          newyork:{ox:-5000,oz:0,bounds:{x0:-6906,z0:-2063,x1:-2972,z1:2058},lat:40.75800,lng:-73.98554},
+          paris:{ox:-10000,oz:0,bounds:{x0:-12016,z0:-2049,x1:-7946,z1:2042},lat:48.86272,lng:2.28756},
+          london:{ox:0,oz:-10000,bounds:{x0:-1996,z0:-12051,x1:2074,z1:-7957},lat:51.50804,lng:-0.12807}
+        };
+      }
+      ESPIL_MINIMAP_CITIES=t;
+      return t;
+    }
+    function espilMinimapCityFor(x,z){
+      var T=espilMinimapCities(),best=null,bd=Infinity;
+      for(var k in T){
+        var c=T[k],b=c.bounds;
+        if(b&&x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1)return k;
+        var dx=x-c.ox,dz=z-c.oz,d=dx*dx+dz*dz;
+        if(d<bd){bd=d;best=k;}
+      }
+      return best||'vancouver';
+    }
+    function gameToLatLng(x,z){
+      var T=espilMinimapCities(),c=T[espilMinimapCityFor(x,z)]||T.vancouver;
+      var lat=c.lat+(-(z-c.oz)/111320);
+      var lng=c.lng+((x-c.ox)/(111320*Math.cos(c.lat*Math.PI/180)));
+      return [lat,lng];
+    }
+    /* D3: the zoom that makes the current level's metres span
+       exactly the disc's live width at the player's latitude
+       (Web Mercator metres-per-pixel inverted). Falls back to
+       the level's legacy fixed zoom while the wrap has no
+       measurable size or the player is not placed yet. */
+    function espilMinimapZoom(){
+      var lv=CAULDRON_MINIMAP_LEVELS[minimapLevelIdx];
+      var wrap=document.getElementById('minimap-wrap');
+      var d=wrap?wrap.clientWidth:0;
+      if(!d||typeof walkPlayer==='undefined'||!walkPlayer||!walkPlayer.pos)return lv.zoom;
+      var T=espilMinimapCities(),c=T[espilMinimapCityFor(walkPlayer.pos.x,walkPlayer.pos.z)]||T.vancouver;
+      var z=Math.log2(156543.03392*Math.cos(c.lat*Math.PI/180)/(lv.metres/d));
+      return Math.max(3,Math.min(19,z));
+    }
+    /* D5 seam: the width in metres the tiles currently show -
+       the mmo-hud overlay plots on this, not on its own scale. */
+    window.__espilMinimapViewMetres=function(){
+      return CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].metres;
+    };
+    window.__espilMinimapState=function(){
+      var st={ready:!!leafletMap,level:CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].label,
+        viewMetres:CAULDRON_MINIMAP_LEVELS[minimapLevelIdx].metres,
+        zoom:(leafletMap?leafletMap.getZoom():null),city:null,lat:null,lng:null,centreLat:null,centreLng:null};
+      if(typeof walkPlayer!=='undefined'&&walkPlayer&&walkPlayer.pos){
+        st.city=espilMinimapCityFor(walkPlayer.pos.x,walkPlayer.pos.z);
+        var ll=gameToLatLng(walkPlayer.pos.x,walkPlayer.pos.z);
+        st.lat=ll[0]; st.lng=ll[1];
+      }
+      if(leafletMap){ var ctr=leafletMap.getCenter(); st.centreLat=ctr.lat; st.centreLng=ctr.lng; }
+      return st;
+    };
+    /* ==== MINIMAP THEME (Mapbox navigation day/night) - BEGIN ====
+       Han 2026-11-25 15:39 (option 1, decided): the minimap follows
+       the game's clock - Mapbox NAVIGATION DAY tiles by day,
+       NAVIGATION NIGHT tiles by night. Route B (census
+       minimap-theme/CENSUS.md): the Leaflet map, its markers,
+       stages and zoom ladder are untouched; only the TILE SUPPLY
+       changes. The 2026-10-12 move to Leaflet + OSM happened
+       because the in-code token was a placeholder; the token now
+       arrives through the same channel the world map uses
+       (window.__ESPIL_ENV__, read via espilP1Token() once
+       __ESPIL_ENV_READY__ resolves), so the OSM layer stays as
+       the permanent no-token floor: the minimap opens on OSM
+       exactly as today, and if the token is empty, errors or
+       never lands, OSM is what ships - never a blank box.
+       Driver: window.__espilNightState().factor ONLY (the same
+       hemisphere-derived state the night glow and the ground
+       tint read; 0 = day, 1 = night plateau, forced 0 indoors).
+       The swap is binary, so it borrows the glow pattern's
+       hysteresis pair verbatim: night tiles at factor >= 0.45,
+       day tiles back at factor <= 0.30 - between the two the
+       current tiles stay, so dawn/dusk shimmer cannot flap the
+       layer. The check rides updateLeafletMap's existing 200 ms
+       cadence; a swap adds the new tile layer before removing
+       the old one, so the frame is never empty, and markers
+       (player dot, peer dots, the Konbiniya badge) live in the
+       marker pane above the tile pane and are never touched.
+       Tiles: the styles v1 endpoint serves 512 px tiles on the
+       bare /tiles/{z}/{x}/{y} form (measured 2026-11-25), so the
+       layers use the standard tileSize 512 + zoomOffset -1 pair -
+       the ground scale on screen is exactly today's 256 px OSM
+       read, only sharper. Attribution: the map was created with
+       attributionControl:false and the tiles carried none; the
+       theme adds Leaflet's attribution control (prefix off) and
+       drives its string manually on every swap - Leaflet's own
+       per-layer attribution tracking was measured in the rig to
+       keep a removed layer's credit on the control (both credits
+       showed after a swap), so the layers carry no attribution
+       option and espilMinimapSetTiles moves the string itself:
+       the frame credits exactly the ACTIVE source (Mapbox + OSM
+       on Mapbox tiles, OSM alone on the fallback). */
+    var ESPIL_MINIMAP_STYLE_DAY='navigation-day-v1', ESPIL_MINIMAP_STYLE_NIGHT='navigation-night-v1';
+    var ESPIL_MINIMAP_NIGHT_ON=0.45, ESPIL_MINIMAP_NIGHT_OFF=0.30;
+    var ESPIL_MINIMAP_ATTR_OSM='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+    var ESPIL_MINIMAP_ATTR_MB='&copy; <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+    var espilMinimapTheme={mode:'osm',layer:null,osm:null,mbDay:null,mbNight:null,mbReady:false,armed:false,f:-1,swaps:0,attr:null,attrCtl:null};
+    function espilMinimapTilesUrl(style,tok){
+      return 'https://api.mapbox.com/styles/v1/mapbox/'+style+'/tiles/{z}/{x}/{y}?access_token='+tok;
+    }
+    function espilMinimapSetTiles(layer,mode){
+      var T=espilMinimapTheme;
+      if(!leafletMap||!layer||T.layer===layer)return;
+      layer.addTo(leafletMap); /* new layer first: no blank frame while it loads */
+      if(T.layer)leafletMap.removeLayer(T.layer);
+      T.layer=layer; T.mode=mode; T.swaps++;
+      if(T.attrCtl){
+        var wantAttr=(mode==='osm')?ESPIL_MINIMAP_ATTR_OSM:ESPIL_MINIMAP_ATTR_MB;
+        if(T.attr&&T.attr!==wantAttr)T.attrCtl.removeAttribution(T.attr);
+        if(T.attr!==wantAttr)T.attrCtl.addAttribution(wantAttr);
+        T.attr=wantAttr;
+      }
+    }
+    function espilMinimapThemeTick(force){
+      var T=espilMinimapTheme;
+      if(!leafletMap||!T.mbReady)return;
+      var st=null;
+      try{ st=window.__espilNightState?window.__espilNightState():null; }catch(e){}
+      if(!st||typeof st.factor!=='number'||st.factor<0)return;
+      var f=st.factor; if(f>1)f=1;
+      T.f=f;
+      var night=(T.mode==='night')?(f>ESPIL_MINIMAP_NIGHT_OFF):(f>=ESPIL_MINIMAP_NIGHT_ON);
+      var want=night?'night':'day';
+      if(!force&&want===T.mode)return;
+      espilMinimapSetTiles(night?T.mbNight:T.mbDay,want);
+    }
+    function espilMinimapThemeArm(){
+      var T=espilMinimapTheme;
+      if(T.armed)return;
+      T.armed=true;
+      var build=function(){
+        if(T.mbReady||!leafletMap)return;
+        var tok='';
+        try{ tok=(typeof espilP1Token==='function')?String(espilP1Token()||''):''; }catch(e){}
+        if(!tok)return; /* no token: OSM stays - the fallback IS the shipped behaviour */
+        T.mbDay=L.tileLayer(espilMinimapTilesUrl(ESPIL_MINIMAP_STYLE_DAY,tok),{tileSize:512,zoomOffset:-1,maxZoom:19});
+        T.mbNight=L.tileLayer(espilMinimapTilesUrl(ESPIL_MINIMAP_STYLE_NIGHT,tok),{tileSize:512,zoomOffset:-1,maxZoom:19});
+        T.mbReady=true;
+        espilMinimapThemeTick(true);
+      };
+      try{ (window.__ESPIL_ENV_READY__||Promise.resolve()).then(build,build); }catch(e){}
+      build(); /* the env may already be populated - init can run after it landed */
+    }
+    window.__espilMinimapThemeState=function(){
+      var T=espilMinimapTheme;
+      var url=(T.layer&&T.layer._url)?String(T.layer._url):null;
+      if(url)url=url.replace(/access_token=[^&]+/,'access_token=*');
+      return {mode:T.mode,mbReady:T.mbReady,f:T.f,swaps:T.swaps,url:url};
+    };
+    /* ==== MINIMAP THEME - END ==== */
+    function initLeafletMap(){
+      /* 2026-10-12 fix (Han): the Mapbox minimap never rendered — the access
+         token in code was the '__PUT_YOUR_MAPBOX_TOKEN_HERE__' placeholder
+         (build_inject_tokens.py only patches cauldron/static-config.js, not
+         this file), so the style request failed and the box stayed blank.
+         The minimap now uses Leaflet + OpenStreetMap tiles: free, no token. */
+      if(leafletMap||typeof L==='undefined')return;
+      var el=document.getElementById('minimap');
+      if(!el)return;
+      /* Minimap restore (2026-12-23): zoomSnap:0 lets Leaflet hold
+         the fractional zoom the D3 computation produces; dragging
+         is off (D4) - the disc follows the player and offers no
+         pan for the 200 ms re-centre to erase. */
+      leafletMap=L.map('minimap',{zoomControl:false,attributionControl:false,doubleClickZoom:false,scrollWheelZoom:false,zoomSnap:0,dragging:false});
+      /* MINIMAP THEME (2026-11-25): the OSM layer is created exactly
+         as before and stays the floor - the Mapbox navigation pair
+         replaces it only once the token lands (espilMinimapThemeArm),
+         and any token failure leaves this layer up for good. */
+      espilMinimapTheme.osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
+      espilMinimapTheme.osm.addTo(leafletMap);
+      espilMinimapTheme.layer=espilMinimapTheme.osm;
+      espilMinimapTheme.attrCtl=L.control.attribution({prefix:false}).addTo(leafletMap);
+      espilMinimapTheme.attrCtl.addAttribution(ESPIL_MINIMAP_ATTR_OSM);
+      espilMinimapTheme.attr=ESPIL_MINIMAP_ATTR_OSM;
+      espilMinimapThemeArm();
+      var ll0=(typeof walkPlayer!=='undefined'&&walkPlayer&&walkPlayer.pos)?gameToLatLng(walkPlayer.pos.x,walkPlayer.pos.z):gameToLatLng(3,31);
+      leafletMap.setView(ll0,espilMinimapZoom());
+      /* D6 (minimap restore, 2026-12-23): the dot gains a facing
+         wedge - a white triangle the update tick rotates to
+         walkPlayer.faceY, on the same convention the mmo-hud
+         overlay marker uses - so facing reads on the map
+         itself at every size and pointer type. */
+      playerMarker=L.marker(ll0,{interactive:false,icon:L.divIcon({className:'',
+        html:'<div style="position:relative;width:30px;height:30px;"><div class="espil-pm-rot" style="position:absolute;left:0;top:0;width:30px;height:30px;"><div style="position:absolute;left:50%;top:-1px;transform:translateX(-50%);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid #fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));"></div></div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:#4f7ed9;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);"></div></div>',
+        iconSize:[30,30],iconAnchor:[15,15]})}).addTo(leafletMap);
+      /* Batch D9 (Han 2026-11-03): the Konbiniya carries a distinct
+         "?" marker on the map - this one Leaflet map serves the
+         small minimap stages and the fullscreen stage alike, so the
+         marker shows on both, at every zoom. Placed with the
+         world's own gameToLatLng transform of the Konbiniya anchor
+         (lat 49.2827 + (-z)/111320, lng -123.1207 + x/(111320 *
+         cos(49.2827 deg))). */
+      try{
+        var kbLL=gameToLatLng(ESPIL_KONBINIYA.x,ESPIL_KONBINIYA.z);
+        L.marker(kbLL,{interactive:false,icon:L.divIcon({className:'espil-kb-q',html:'<div style="width:22px;height:22px;border-radius:50%;background:#ffb020;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.55);color:#5a3200;font:800 14px/18px Manrope,sans-serif;text-align:center;">?</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(leafletMap);
+      }catch(e){}
+      /* D2 (minimap restore, 2026-12-23): these onclick handlers
+         are the buttons' ONLY binding - the wireSkillHud listeners
+         that stepped the stage on the same click are not restored
+         with the stages. Direction corrected to the labels: the
+         shipped pair stepped the ladder backwards (+ raised the
+         level index, which lowers the zoom and widens the view);
+         + now zooms IN, toward the 50 m level. */
+      var zin=document.getElementById('map-zoom-in');
+      var zout=document.getElementById('map-zoom-out');
+      if(zin)zin.onclick=function(){
+        minimapLevelIdx=Math.max(0,minimapLevelIdx-1);
+        if(leafletMap)leafletMap.setZoom(espilMinimapZoom());
+      };
+      if(zout)zout.onclick=function(){
+        minimapLevelIdx=Math.min(CAULDRON_MINIMAP_LEVELS.length-1,minimapLevelIdx+1);
+        if(leafletMap)leafletMap.setZoom(espilMinimapZoom());
+      };
+      /* The wrap is display:none until in-map; Leaflet needs a size refresh
+         once it becomes visible. */
+      setTimeout(function(){espilMinimapResize();},350);
+      setTimeout(function(){espilMinimapResize();},1500);
+    }
+    function updateLeafletMap(){
+      if(!leafletMap||!walkPlayer||!walkPlayer.pos)return;
+      var now=performance.now();
+      if(now-lastMapCenter<200)return;
+      lastMapCenter=now;
+      espilMinimapThemeTick(false); /* MINIMAP THEME: day/night tile check on the same 200 ms cadence */
+      var ll=gameToLatLng(walkPlayer.pos.x,walkPlayer.pos.z);
+      leafletMap.setView(ll,leafletMap.getZoom(),{animate:false});
+      if(playerMarker){
+        playerMarker.setLatLng(ll);
+        /* D6: rotate the facing wedge (the overlay marker's
+           convention: forward = (-sin(faceY), -cos(faceY))). */
+        var pmEl=playerMarker.getElement();
+        if(pmEl){
+          var pmRot=pmEl.querySelector('.espil-pm-rot');
+          if(pmRot){
+            var pfa=(typeof walkPlayer.faceY==='number')?walkPlayer.faceY:0;
+            var pfx=-Math.sin(pfa),pfz=-Math.cos(pfa);
+            pmRot.style.transform='rotate('+(Math.atan2(pfz,pfx)*180/Math.PI+90)+'deg)';
+          }
+        }
+      }
+    }
+    function espilMinimapResize(){
+      if(leafletMap){ try{ leafletMap.invalidateSize(); leafletMap.setZoom(espilMinimapZoom()); }catch(e){} }
+    }
+    var espilMinimapResizeT=null;
+    window.addEventListener('resize',function(){
+      if(espilMinimapResizeT)clearTimeout(espilMinimapResizeT);
+      espilMinimapResizeT=setTimeout(espilMinimapResize,200);
+    });
     var lastFrameT=performance.now();
     function animate(){
       requestAnimationFrame(animate);
@@ -15093,6 +15426,7 @@
         updateProps();
         updateTraffic(dt);
         if(typeof updateTrafficLightVisuals==='function')updateTrafficLightVisuals();
+        updateLeafletMap();
         if(espilP1.layerLive&&espilP1.map&&!espilP1.failed){ /* CUSTOM LAYER: mapScene is drawn inside the map's render pass this frame - the game's own context stays idle (CarInMap conversion, 2026-10-17) */ }
         else renderer.render(mapScene,mapCamera);
         return;

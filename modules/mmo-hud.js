@@ -126,6 +126,9 @@
     '#quickbar .move-slot:hover{border-color:#54381f}' +
     '#quickbar .move-slot.is-locked{background:linear-gradient(180deg,#d8c8a6,#c3ab7d);' +
       'border-color:#8a6f45;opacity:.62;box-shadow:none}' +
+    /* ---- minimap: circular, gold rim (stages 1-2) ------------------- */
+    '#minimap-wrap[data-stage="1"],#minimap-wrap[data-stage="2"]{border:4px solid #3a2416;' +
+      'border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 3px #d9b678,0 12px 28px rgba(0,0,0,.45),0 0 0 2px rgba(255,244,207,.24)}' +
     /* ---- location pill above the minimap (client #z-loc form) ------- */
     '#espil-loc{position:fixed;top:calc(30px + env(safe-area-inset-top));right:14px;width:148px;z-index:31;' +
       'pointer-events:none;text-align:center;font-family:"Manrope",sans-serif;font-size:13.5px;font-weight:700;' +
@@ -605,12 +608,22 @@
         'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62px}' +
       '#espil-hud2-chat{border-radius:50%;border:1.5px solid rgba(255,255,255,.5);background:rgba(16,20,26,.68);' +
         'color:#fff;font-size:11px;line-height:1;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none}' +
+      /* minimap marker layer */
+      '#espil-hud2-mmlayer{position:absolute;inset:0;pointer-events:none;z-index:1000;overflow:hidden}' +
+      '#espil-hud2-mmlayer .h2-mk{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;' +
+        'clip-path:polygon(50% 0,100% 100%,0 100%)}' +
+      '#espil-hud2-mmlayer .h2-mk.mon{background:#ff4747}' +
+      '#espil-hud2-mmlayer .h2-mk.blu{background:#57a8ff}' +
+      '#espil-hud2-mmlayer .h2-mkp{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;' +
+        'background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 0 2px #000)}' +
     '}' +
     /* ---- LANDSCAPE arrangement (reference 1) ---- */
     '@media (pointer:coarse) and (orientation:landscape){' +
       'body.in-map #espil-hud2-coin{left:10px;top:10px;flex-direction:column;gap:3px}' +
       '#espil-hud2-coin .h2-medal{width:30px;height:30px;font-size:13px}' +
       'body.in-map #espil-hud2-score{top:10px;width:320px;height:30px;padding:0 22px}' +
+      'body.in-map #minimap-wrap[data-stage="1"]{top:10px!important;right:10px!important;left:auto!important;' +
+        'width:118px!important;height:118px!important;border-radius:12px!important;transform:none}' +
       /* comm-center toggle: left of this minimap (its left
          edge rests at right:128). D2: at 76 px tall the
          shipped top (45) is kept and the pill grows downward
@@ -641,6 +654,8 @@
     '@media (pointer:coarse) and (orientation:portrait){' +
       'body.in-map .joystick{width:118px!important;height:118px!important;left:14px!important;bottom:calc(56px + var(--espil-attrib-h,0px))!important;opacity:.22!important}' +
       'body.in-map .joystick.joy-live{opacity:.55!important}' +
+      'body.in-map #minimap-wrap[data-stage="1"]{top:10px!important;left:10px!important;right:auto!important;' +
+        'width:92px!important;height:92px!important;border-radius:50%!important;transform:none}' +
       'body.in-map #espil-hud2-timefps{top:106px;left:10px;right:auto;width:92px;font-size:9px;padding:1px 5px}' +
       /* comm-center toggle: the portrait minimap is top-left,
          so the button keeps the right column but drops under
@@ -665,6 +680,8 @@
          translucent glass, white glyphs, a flat green HP fill, plain
          white level text. Every rule below lives inside the portrait
          media block only; landscape keeps the reference-1 skin. */
+      'body.in-map #minimap-wrap[data-stage="1"]{border:1.5px solid rgba(255,255,255,.55)!important;' +
+        'box-shadow:0 2px 10px rgba(0,0,0,.35)!important}' +
       'body.in-map #espil-hud2-timefps{background:rgba(18,22,28,.45);border:1px solid rgba(255,255,255,.22);color:#fff}' +
       '#espil-hud2-coin .h2-medal{background:#f5b301;border:1px solid rgba(255,255,255,.65);color:#4a3200;box-shadow:none}' +
       '#espil-hud2-coin .h2-num{background:rgba(18,22,28,.45);color:#fff}' +
@@ -1729,6 +1746,11 @@
     [score, timefps, menu, chars, chatBtn, chatTab, actions, sheet, book, portalBtn].forEach(function (n) {
       if (n && !n.parentNode) document.body.appendChild(n);
     });
+    var wrap = el('minimap-wrap');
+    if (wrap && !el('espil-hud2-mmlayer')) {
+      var layer = mk('div', 'espil-hud2-mmlayer');
+      wrap.appendChild(layer);
+    }
     mounted = true;
     layoutActions();
   }
@@ -1778,7 +1800,76 @@
   }, 1000);
 
   var ZONE_NAMES = { tutorial: 'Tutorial', low: 'Low', mid: 'Mid', high: 'High' };
-  var cur = { zone: '-', active: 0, charN: 0, off: false };
+  var cur = { zone: '-', active: 0, mkM: 0, mkB: 0, charN: 0, off: false };
+  var mkPool = { mon: [], blu: [] };
+  function mkDiv(cls) {
+    var d = document.createElement('div');
+    d.className = 'h2-mk ' + cls;
+    return d;
+  }
+  function paintMarkers() {
+    var layer = el('espil-hud2-mmlayer');
+    var wrap = el('minimap-wrap');
+    cur.mkM = 0; cur.mkB = 0;
+    if (!layer || !wrap) return;
+    var stage = wrap.getAttribute('data-stage');
+    layer.style.display = (stage === '1') ? 'block' : 'none';
+    if (stage !== '1') return;
+    var pose = null;
+    try { pose = window.__espilPlayerPose ? window.__espilPlayerPose() : null; } catch (e) {}
+    if (!pose) return;
+    var W = wrap.clientWidth, H = wrap.clientHeight;
+    if (!W || !H) return;
+    /* D5 fix (minimap restore, 2026-12-23): the overlay plots
+       on the SAME scale as the tiles beneath it - the
+       monolith's current level width - not the fixed 100 m
+       assumption the discarded surface carried. */
+    var viewM = 100;
+    try { if (window.__espilMinimapViewMetres) viewM = window.__espilMinimapViewMetres() || 100; } catch (e) {}
+    var halfM = viewM / 2 + 5;
+    var i, d;
+    /* player: white marker at centre, rotated to facing */
+    var pm = layer.querySelector('.h2-mkp');
+    if (!pm) { pm = document.createElement('div'); pm.className = 'h2-mkp'; layer.appendChild(pm); }
+    var fx = -Math.sin(pose.a || 0), fz = -Math.cos(pose.a || 0);
+    var ang = Math.atan2(fz, fx) * 180 / Math.PI + 90;
+    pm.style.left = (W / 2) + 'px';
+    pm.style.top = (H / 2) + 'px';
+    pm.style.transform = 'rotate(' + ang + 'deg)';
+    function plot(list, cls, pool) {
+      var need = 0;
+      for (i = 0; i < list.length; i++) {
+        var dx = list[i].x - pose.x, dz = list[i].z - pose.z;
+        if (Math.abs(dx) > halfM || Math.abs(dz) > halfM) continue;
+        if (!pool[need]) { pool[need] = mkDiv(cls); layer.appendChild(pool[need]); }
+        d = pool[need];
+        d.style.display = 'block';
+        d.style.left = ((0.5 + dx / viewM) * W) + 'px';
+        d.style.top = ((0.5 + dz / viewM) * H) + 'px';
+        need++;
+      }
+      for (i = need; i < pool.length; i++) pool[i].style.display = 'none';
+      return need;
+    }
+    var mons = [], blues = [];
+    try {
+      var ms = window.__espilMonsterState ? window.__espilMonsterState() : null;
+      if (ms) ms.monsters.forEach(function (m) { if (!m.gone && m.state !== 'leaving') mons.push(m); });
+    } catch (e) {}
+    try {
+      var ns = window.__espilNpcState ? window.__espilNpcState() : null;
+      if (ns) ns.npcs.forEach(function (n) { blues.push(n); });
+    } catch (e) {}
+    try {
+      var cs = window.__espilChatState ? window.__espilChatState() : null;
+      if (cs && cs.users) cs.users.forEach(function (u) {
+        if (u.id !== cs.myId && u.pos) blues.push({ x: u.pos.x, z: u.pos.z });
+      });
+    } catch (e) {}
+    cur.mkM = plot(mons, 'mon', mkPool.mon);
+    cur.mkB = plot(blues, 'blu', mkPool.blu);
+  }
+
   var charSig = '';
   function paintChars(pose) {
     cur.charN = 0;
@@ -1850,6 +1941,7 @@
     var fe = timefps.querySelector('.h2-fps');
     var ft = 'FPS ' + (fpsHist.length ? fpsAvg : '-');
     if (fe && fe.textContent !== ft) fe.textContent = ft;
+    paintMarkers();
     paintChars(pose);
   }
   refresh();
@@ -1878,6 +1970,7 @@
     s.kills = kills;
     s.zone = cur.zone;
     s.activeMonsters = cur.active;
+    s.mmMarkers = { monsters: cur.mkM, blues: cur.mkB };
     s.charList = cur.charN;
     s.fps = fpsAvg;
     s.attacksOff = !!(actBtns.atk && actBtns.atk.classList.contains('h2-off'));
